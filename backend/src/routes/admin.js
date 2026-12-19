@@ -1,0 +1,282 @@
+import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
+import { supaRest, supaStorageDelete } from '../lib/supabaseAdmin.js';
+import { requireAdmin } from '../middleware/auth.js';
+import { env } from '../config/env.js';
+import { checkDatabaseHealth } from '../lib/dbHealth.js';
+import {
+  PRICE_LIMITS,
+  formatPlanForResponse,
+  isCanonicalPlanId,
+  mergeCanonicalPlans,
+  validateAdminPlanUpdate,
+} from '../config/pricing.js';
+
+export async function handleAdminRoutes(req, res, url, query, send) {
+  if (!url.startsWith('/api/admin')) return false;
+
+  // Enforce server-side admin verification on all /api/admin/* endpoints
+  await requireAdmin(req);
+
+  // 1. Platform Analytics & BI
+  if (req.method === 'GET' && url === '/api/admin/analytics') {
+    const [profiles, surprises, orders, payments, occasions, templates] = await Promise.all([
+      supaRest('profiles?select=id'),
+      supaRest('surprises?select=id,status,occasion_id,template_id,is_paid'),
+      supaRest('orders?select=id,status,final_amount_paise'),
+      supaRest('payments?select=id,status,amount_paise'),
+      supaRest('occasions?select=id,name,slug'),
+      supaRest('templates?select=id,name,slug'),
+    ]);
+
+    const totalUsers = profiles?.length || 0;
+    const totalSurprises = surprises?.length || 0;
+    const publishedSurprises = (surprises || []).filter((s) => s.status === 'published' || s.is_paid).length;
+    const totalOrders = orders?.length || 0;
+
+    const successfulPayments = (payments || []).filter((p) => p.status === 'captured');
+    const failedPayments = (payments || []).filter((p) => p.status === 'failed');
+    const revenuePaise = successfulPayments.reduce((sum, p) => sum + (p.amount_paise || 0), 0);
+
+    const conversionRate = totalSurprises > 0 ? Number(((publishedSurprises / totalSurprises) * 100).toFixed(2)) : 0;
+    const averageOrderValuePaise =
+      successfulPayments.length > 0 ? Math.round(revenuePaise / successfulPayments.length) : 0;
+
+    const occasionCounts = {};
+    const templateCounts = {};
+    for (const s of surprises || []) {
+      if (s.occasion_id) occasionCounts[s.occasion_id] = (occasionCounts[s.occasion_id] || 0) + 1;
+      if (s.template_id) templateCounts[s.template_id] = (templateCounts[s.template_id] || 0) + 1;
+    }
+
+    const occasionMap = Object.fromEntries((occasions || []).map((o) => [o.id, o.name]));
+    const templateMap = Object.fromEntries((templates || []).map((t) => [t.id, t.name]));
+
+    const popularOccasions = Object.entries(occasionCounts)
+      .map(([id, count]) => ({ id, name: occasionMap[id] || id, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    const popularTemplates = Object.entries(templateCounts)
+      .map(([id, count]) => ({ id, name: templateMap[id] || id, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    const orderStatusBreakdown = {};
+    for (const o of orders || []) {
+      const st = o.status || 'created';
+      orderStatusBreakdown[st] = (orderStatusBreakdown[st] || 0) + 1;
+    }
+
+    return send(200, {
+      analytics: {
+        totalUsers,
+        totalSurprises,
+        publishedSurprises,
+        totalOrders,
+        successfulPayments: successfulPayments.length,
+        failedPayments: failedPayments.length,
+        revenuePaise,
+        revenueInr: Number((revenuePaise / 100).toFixed(2)),
+        conversionRatePercent: conversionRate,
+        averageOrderValuePaise,
+        popularOccasions,
+        popularTemplates,
+        orderStatusBreakdown,
+      },
+    });
+  }
+
+  // 1b. Database Health & Migration Sync Diagnostics (Admin-Only)
+  if (req.method === 'GET' && url === '/api/admin/db-health') {
+    const report = await checkDatabaseHealth();
+    return send(200, report);
+  }
+
+  // 2. Occasion Management handled in occasions.js
+
+  // 3. Template Management handled in templates.js
+
+  // 4. Centralized Fixed Global Plan Management (Basic / Premium / Ultimate, ₹49–₹99)
+  if (req.method === 'GET' && url === '/api/admin/plans') {
+    const rows = await supaRest('plans?order=sort_order.asc&select=*').catch(() => []);
+    return send(200, {
+      plans: mergeCanonicalPlans(rows || [], { includeInactive: true }),
+      limits: {
+        minPricePaise: PRICE_LIMITS.MIN_PAISE,
+        maxPricePaise: PRICE_LIMITS.MAX_PAISE,
+        minPriceInr: PRICE_LIMITS.MIN_INR,
+        maxPriceInr: PRICE_LIMITS.MAX_INR,
+      },
+    });
+  }
+
+  if (req.method === 'POST' && url === '/api/admin/plans') {
+    throw new AppError(
+      400,
+      'This platform uses a fixed 3-plan global pricing system (Basic, Premium, Ultimate). Update existing plans instead.',
+      'FIXED_PLAN_SYSTEM'
+    );
+  }
+
+  if (req.method === 'PATCH' && url.startsWith('/api/admin/plans/')) {
+    const id = String(url.split('/').pop() || '').toLowerCase();
+    if (!isCanonicalPlanId(id)) {
+      throw new AppError(400, 'Only Basic, Premium, and Ultimate plans can be modified', 'INVALID_PLAN');
+    }
+    const body = await readJsonBody(req);
+    const patch = validateAdminPlanUpdate(body);
+    const updated = await supaRest(`plans?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: patch,
+    });
+    return send(200, { plan: updated?.[0] ? formatPlanForResponse(updated[0]) : null });
+  }
+
+  // 5. Coupon Management
+  if (req.method === 'GET' && url === '/api/admin/coupons') {
+    const rows = await supaRest('coupons?order=created_at.desc&select=*');
+    return send(200, { coupons: rows || [] });
+  }
+
+  if (req.method === 'POST' && url === '/api/admin/coupons') {
+    const body = await readJsonBody(req);
+    const created = await supaRest('coupons', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: {
+        code: sanitizeText(body.code).toUpperCase(),
+        discount_type: body.discountType || 'percentage',
+        discount_value: Number(body.discountValue),
+        min_order_paise: Number(body.minOrderPaise || 0),
+        max_uses: body.maxUses ?? null,
+        expires_at: body.expiresAt || null,
+        is_active: body.isActive ?? true,
+      },
+    });
+    return send(201, { coupon: created?.[0] || null });
+  }
+
+  if (req.method === 'PATCH' && url.startsWith('/api/admin/coupons/')) {
+    const id = url.split('/').pop();
+    const body = await readJsonBody(req);
+    const updated = await supaRest(`coupons?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: { is_active: Boolean(body.isActive ?? body.is_active) },
+    });
+    return send(200, { coupon: updated?.[0] || null });
+  }
+
+  if (req.method === 'DELETE' && url.startsWith('/api/admin/coupons/')) {
+    const id = url.split('/').pop();
+    await supaRest(`coupons?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    return send(200, { deleted: true });
+  }
+
+  // 6. Users, Orders, Payments, Surprises, Reviews (Paginated)
+  const limit = Math.min(Number(query.get('limit') || 50), 100);
+  const offset = Math.max(Number(query.get('offset') || 0), 0);
+
+  if (req.method === 'GET' && url === '/api/admin/users') {
+    const rows = await supaRest(`profiles?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`);
+    return send(200, { users: rows || [] });
+  }
+  if (req.method === 'GET' && url === '/api/admin/orders') {
+    const rows = await supaRest(`orders?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`);
+    return send(200, { orders: rows || [] });
+  }
+  if (req.method === 'GET' && url === '/api/admin/payments') {
+    const rows = await supaRest(`payments?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`);
+    return send(200, { payments: rows || [] });
+  }
+  if (req.method === 'POST' && /^\/api\/admin\/payments\/[^/]+\/refund$/.test(url)) {
+    const paymentId = url.split('/')[4];
+    if (!env.razorpayKeyId || !env.razorpayKeySecret) {
+      throw new AppError(500, 'Razorpay keys missing in backend/.env', 'CONFIG_ERROR');
+    }
+    const rows = await supaRest(`payments?id=eq.${encodeURIComponent(paymentId)}&select=*`);
+    const pay = rows?.[0];
+    if (!pay) throw new AppError(404, 'Payment not found', 'NOT_FOUND');
+    if (pay.status === 'refunded') throw new AppError(400, 'Payment already refunded', 'ALREADY_REFUNDED');
+
+    const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
+    const rzpRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(pay.razorpay_payment_id)}/refund`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: pay.amount_paise }),
+    });
+    const rzpData = await rzpRes.json().catch(() => ({}));
+    if (!rzpRes.ok) {
+      throw new AppError(rzpRes.status, rzpData?.error?.description || 'Razorpay refund failed', 'RAZORPAY_ERROR');
+    }
+    await supaRest(`payments?id=eq.${encodeURIComponent(pay.id)}`, {
+      method: 'PATCH',
+      body: { status: 'refunded' },
+    });
+    if (pay.order_id) {
+      await supaRest(`orders?id=eq.${encodeURIComponent(pay.order_id)}`, {
+        method: 'PATCH',
+        body: { status: 'refunded', updated_at: new Date().toISOString() },
+      }).catch(() => {});
+    }
+    return send(200, { refunded: true, refund: rzpData });
+  }
+  if (req.method === 'GET' && url === '/api/admin/surprises') {
+    const rows = await supaRest(`surprises?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`);
+    return send(200, { surprises: rows || [] });
+  }
+  if (req.method === 'GET' && url === '/api/admin/reviews') {
+    const rows = await supaRest(`reviews?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`);
+    return send(200, { reviews: rows || [] });
+  }
+  if (req.method === 'PATCH' && url.startsWith('/api/admin/reviews/')) {
+    const id = url.split('/').pop();
+    const body = await readJsonBody(req);
+    const updated = await supaRest(`reviews?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: { is_approved: Boolean(body.isApproved) },
+    });
+    return send(200, { review: updated?.[0] || null });
+  }
+
+  if (req.method === 'GET' && url === '/api/admin/support') {
+    const rows = await supaRest(`support_tickets?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`).catch(() => []);
+    return send(200, { tickets: rows || [] });
+  }
+
+  if (req.method === 'PATCH' && url.startsWith('/api/admin/support/')) {
+    const id = url.split('/').pop();
+    const body = await readJsonBody(req);
+    const updated = await supaRest(`support_tickets?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: {
+        ...(body.status ? { status: body.status } : {}),
+        ...(body.adminNotes !== undefined ? { admin_notes: body.adminNotes } : {}),
+        updated_at: new Date().toISOString(),
+      },
+    });
+    return send(200, { ticket: updated?.[0] || null });
+  }
+
+  // 7. Cleanup Abandoned Draft Assets (older than 7 days, not linked to any surprise)
+  if (req.method === 'POST' && url === '/api/admin/storage/cleanup') {
+    const cutoff = new Date(Date.now() - 7 * 86400_000).toISOString();
+    const orphans = await supaRest(
+      `surprise_assets?surprise_id=is.null&created_at=lt.${encodeURIComponent(cutoff)}&limit=100&select=*`
+    );
+
+    let deletedCount = 0;
+    for (const asset of orphans || []) {
+      await supaStorageDelete(asset.bucket, asset.object_path).catch(() => {});
+      await supaRest(`surprise_assets?id=eq.${encodeURIComponent(asset.id)}`, { method: 'DELETE' }).catch(() => {});
+      deletedCount += 1;
+    }
+
+    return send(200, { cleanedAssets: deletedCount });
+  }
+
+  return false;
+}
