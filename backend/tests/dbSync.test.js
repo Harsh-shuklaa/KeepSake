@@ -107,7 +107,7 @@ test('Catalog definitions have no duplicate IDs/slugs and all required fields', 
   const all = getAllCatalogTemplates();
   const result = validateCatalogDefinitions(all);
   assert.equal(result.valid, true, JSON.stringify(result.errors));
-  assert.equal(all.length, 32);
+  assert.equal(all.length, 50);
 });
 
 test('SCENARIO A: All migrations applied and catalog synced reports Healthy', async () => {

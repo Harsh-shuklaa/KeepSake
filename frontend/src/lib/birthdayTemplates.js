@@ -1,0 +1,283 @@
+export const BIRTHDAY_TEMPLATE_CATEGORIES = [
+  { id: 'all', label: 'All Designs' },
+  { id: 'Pinterest Aesthetic', label: 'Pinterest Aesthetic' },
+  { id: 'Scrapbook', label: 'Scrapbook' },
+  { id: 'Interactive', label: 'Interactive' },
+  { id: 'Photo Based', label: 'Photo Based' },
+  { id: 'Celebration', label: 'Celebration' },
+];
+
+export const BIRTHDAY_TEMPLATES = [
+  {
+    id: 'birthday-moodboard',
+    name: 'Birthday Moodboard',
+    slug: 'birthday-moodboard',
+    occasionSlug: 'birthday',
+    category: 'Pinterest Aesthetic',
+    description:
+      'Pinterest-inspired asymmetric photo collage with varied frame sizes, decorative stickers, paper textures, handwritten typography, and small captions.',
+    tier: 'classic',
+    price_paise: 4900,
+    is_premium: false,
+    theme: 'romantic',
+    includedFeatures: [
+      'Asymmetric Pinterest collage',
+      'Decorative stickers & paper texture',
+      'Handwritten birthday typography',
+      'Birthday date badge & personal note',
+    ],
+    layout_configuration: {
+      layout: 'birthday-moodboard',
+      category: 'Pinterest Aesthetic',
+      styleTags: ['Pinterest Aesthetic', 'Photo Based'],
+      imageFirst: true,
+      palette: { bg: '#FAF7F2', accent: '#E06D7A', text: '#24211F', secondary: '#F4D8CD' },
+      demo: {
+        senderName: 'Harsh',
+        recipientName: 'Mallika',
+        heading: 'Happy Birthday, Mallika',
+        subtitle: 'Six little snapshots of why you make every day brighter.',
+        message:
+          'A curated board of your brightest smiles, golden afternoons, and all the little moments that make you unforgettable.',
+        birthdayDate: '2026-12-25',
+      },
+    },
+    supported_sections: ['hero', 'gallery', 'personal_message'],
+    customization_options: {
+      maxPhotos: 12,
+      allowMusic: false,
+      allowTimeline: false,
+      fields: [
+        { key: 'senderName', label: 'Sender Name', type: 'text', required: true, placeholder: 'Your name', maxLength: 60 },
+        { key: 'recipientName', label: 'Recipient Name', type: 'text', required: true, placeholder: 'Birthday star name', maxLength: 60 },
+        { key: 'heading', label: 'Main Heading', type: 'text', required: true, placeholder: 'e.g. Happy Birthday Mallika', maxLength: 100 },
+        { key: 'subtitle', label: 'Moodboard Tagline', type: 'text', required: false, placeholder: 'Short caption below the heading...', maxLength: 140 },
+        { key: 'birthdayDate', label: 'Birthday Date', type: 'date', required: false },
+        { key: 'photos', label: 'Moodboard Photographs & Captions (6 slots recommended)', type: 'photos', required: false, allowCaptions: true, maxPhotos: 12 },
+        { key: 'message', label: 'Personal Message', type: 'textarea', required: true, placeholder: 'Write a warm, heartfelt birthday note...', maxLength: 600 },
+      ],
+    },
+    is_featured: true,
+    display_order: 1,
+  },
+  {
+    id: 'birthday-scrapbook',
+    name: 'Memory Scrapbook',
+    slug: 'birthday-scrapbook',
+    occasionSlug: 'birthday',
+    category: 'Scrapbook',
+    description:
+      'Tactile digital scrapbook with Polaroid photographs, diagonal washi tape, paper textures, handwritten notes, doodles, and special memory cards.',
+    tier: 'classic',
+    price_paise: 4900,
+    is_premium: false,
+    theme: 'playful',
+    includedFeatures: [
+      'Polaroid frames & washi tape',
+      'Handwritten notes & SVG doodles',
+      'Special memories highlight cards',
+      'Final scrapbook closing note',
+    ],
+    layout_configuration: {
+      layout: 'birthday-scrapbook',
+      category: 'Scrapbook',
+      styleTags: ['Scrapbook', 'Photo Based'],
+      imageFirst: true,
+      palette: { bg: '#F7F0E3', accent: '#B85D43', text: '#2C241E', secondary: '#E7D5BA' },
+      demo: {
+        senderName: 'Aarav',
+        recipientName: 'Ananya',
+        heading: 'Pages of Us & Your Birthday',
+        subtitle: 'Collected & taped together with love by Aarav',
+        memories: [
+          'Our spontaneous midnight chai run after the rain',
+          'Laughing until our cheeks hurt on the road trip',
+          'Every inside joke only the two of us understand',
+        ],
+        notes:
+          'I taped all my favorite snapshots here so you can flip through them whenever you want a reminder of how loved you are.',
+        finalMessage:
+          'Here is to another chapter of messy adventures and unforgettable memories. Happy Birthday!',
+      },
+    },
+    supported_sections: ['hero', 'gallery', 'reasons', 'letter', 'final_message'],
+    customization_options: {
+      maxPhotos: 12,
+      allowMusic: false,
+      allowTimeline: false,
+      fields: [
+        { key: 'senderName', label: 'Sender Name', type: 'text', required: true, placeholder: 'Your name', maxLength: 60 },
+        { key: 'recipientName', label: 'Recipient Name', type: 'text', required: true, placeholder: 'Birthday star name', maxLength: 60 },
+        { key: 'heading', label: 'Scrapbook Cover Heading', type: 'text', required: true, placeholder: 'e.g. Pages of Us & Your Birthday', maxLength: 100 },
+        { key: 'subtitle', label: 'Cover Subtitle', type: 'text', required: false, placeholder: 'Short line under the heading...', maxLength: 140 },
+        { key: 'photos', label: 'Polaroid Photos & Captions (6 slots recommended)', type: 'photos', required: false, allowCaptions: true, maxPhotos: 12 },
+        { key: 'memories', label: 'Special Memories', type: 'list', required: false, placeholder: 'Add a favorite memory...', maxItems: 6 },
+        { key: 'notes', label: 'Personal Notes', type: 'textarea', required: true, placeholder: 'Write a handwritten-style scrapbook note...', maxLength: 600 },
+        { key: 'finalMessage', label: 'Final Message', type: 'textarea', required: true, placeholder: 'Closing birthday wish...', maxLength: 400 },
+      ],
+    },
+    is_featured: true,
+    display_order: 2,
+  },
+  {
+    id: 'birthday-surprise-box',
+    name: 'Surprise Box',
+    slug: 'birthday-surprise-box',
+    occasionSlug: 'birthday',
+    category: 'Interactive',
+    description:
+      'Interactive gift box reveal with lid-opening animation, confetti burst, hidden birthday message, photo reveal, and celebratory interactive buttons.',
+    tier: 'premium',
+    price_paise: 4900,
+    is_premium: false,
+    theme: 'dreamy',
+    includedFeatures: [
+      'Interactive 3D-style gift box reveal',
+      'Confetti burst & animated unwrapping',
+      'Hidden message & photo reveal',
+      'Interactive celebration buttons',
+    ],
+    layout_configuration: {
+      layout: 'birthday-surprise-box',
+      category: 'Interactive',
+      styleTags: ['Interactive', 'Celebration'],
+      imageFirst: false,
+      palette: { bg: '#FFF7F9', accent: '#D9467A', text: '#241B2F', secondary: '#FCE7F3' },
+      demo: {
+        senderName: 'Rohan',
+        recipientName: 'Meera',
+        giftBoxMessage: 'A little birthday box wrapped with all my favorite wishes for you. Tap to unwrap!',
+        hiddenMessage:
+          'Happy Birthday! You deserve every ounce of joy, laughter, and magic coming your way this year.',
+        personalNote:
+          'Thank you for bringing so much warmth into every room you walk into. Open the photos below for a trip down memory lane.',
+        finalGreeting: 'Make a wish and celebrate big today!',
+      },
+    },
+    supported_sections: ['hero', 'gift_reveal', 'gallery', 'personal_message', 'final_message'],
+    customization_options: {
+      maxPhotos: 10,
+      allowMusic: false,
+      allowTimeline: false,
+      fields: [
+        { key: 'senderName', label: 'Sender Name', type: 'text', required: true, placeholder: 'Your name', maxLength: 60 },
+        { key: 'recipientName', label: 'Recipient Name', type: 'text', required: true, placeholder: 'Recipient name', maxLength: 60 },
+        { key: 'giftBoxMessage', label: 'Gift Box Message (Before Opening)', type: 'text', required: true, placeholder: 'Tap to unwrap your birthday surprise!', maxLength: 140 },
+        { key: 'hiddenMessage', label: 'Hidden Reveal Message', type: 'textarea', required: true, placeholder: 'The big surprise message inside the box...', maxLength: 400 },
+        { key: 'photos', label: 'Surprise Photos', type: 'photos', required: false, allowCaptions: true, maxPhotos: 10 },
+        { key: 'personalNote', label: 'Personal Note', type: 'textarea', required: false, placeholder: 'A personal note tucked inside...', maxLength: 500 },
+        { key: 'finalGreeting', label: 'Final Greeting', type: 'text', required: true, placeholder: 'e.g. Have the happiest birthday ever!', maxLength: 160 },
+      ],
+    },
+    is_featured: true,
+    display_order: 3,
+  },
+  {
+    id: 'birthday-memories',
+    name: 'Birthday Memories',
+    slug: 'birthday-memories',
+    occasionSlug: 'birthday',
+    category: 'Photo Based',
+    description:
+      'Cinematic photo gallery with full-screen editorial frames, smooth scroll transitions, elegant typography, and optional background music.',
+    tier: 'premium',
+    price_paise: 4900,
+    is_premium: false,
+    theme: 'elegant',
+    includedFeatures: [
+      'Full-screen cinematic photo showcase',
+      'Smooth transitions & lightbox view',
+      'Recipient-controlled background music',
+      'Editorial typography & closing note',
+    ],
+    layout_configuration: {
+      layout: 'birthday-memories',
+      category: 'Photo Based',
+      styleTags: ['Photo Based', 'Pinterest Aesthetic'],
+      imageFirst: true,
+      palette: { bg: '#141211', accent: '#E5B869', text: '#FAF8F5', secondary: '#26211E' },
+      demo: {
+        senderName: 'Kabir',
+        recipientName: 'Sana',
+        heading: 'Through the Years With You',
+        closingMessage:
+          'Every frame holds a moment I am endlessly grateful for. Happy Birthday to my favorite person.',
+        musicUrl: '',
+        musicTrackId: 'bday-emotional-memories',
+      },
+    },
+    supported_sections: ['hero', 'gallery', 'music', 'final_message'],
+    customization_options: {
+      maxPhotos: 20,
+      allowMusic: true,
+      allowTimeline: false,
+      fields: [
+        { key: 'senderName', label: 'Sender Name', type: 'text', required: true, placeholder: 'Your name', maxLength: 60 },
+        { key: 'recipientName', label: 'Recipient Name', type: 'text', required: true, placeholder: 'Recipient name', maxLength: 60 },
+        { key: 'heading', label: 'Main Heading', type: 'text', required: true, placeholder: 'e.g. Through the Years With You', maxLength: 100 },
+        { key: 'photos', label: 'Gallery Photographs & Captions', type: 'photos', required: false, allowCaptions: true, maxPhotos: 20 },
+        { key: 'musicUrl', label: 'Background Music', type: 'music', required: false },
+        { key: 'closingMessage', label: 'Personal Closing Message', type: 'textarea', required: true, placeholder: 'Closing reflection for their birthday...', maxLength: 600 },
+      ],
+    },
+    is_featured: false,
+    display_order: 4,
+  },
+  {
+    id: 'birthday-celebration',
+    name: 'Birthday Celebration',
+    slug: 'birthday-celebration',
+    occasionSlug: 'birthday',
+    category: 'Celebration',
+    description:
+      'Joyful, colorful birthday party experience with floating poppable balloons, interactive birthday cake candles, confetti bursts, and photo highlights.',
+    tier: 'mini',
+    price_paise: 4900,
+    is_premium: false,
+    theme: 'celebration',
+    includedFeatures: [
+      'Interactive birthday cake & candles',
+      'Floating poppable party balloons',
+      'Colorful confetti celebration',
+      'Photo highlights & birthday wish',
+    ],
+    layout_configuration: {
+      layout: 'birthday-celebration',
+      category: 'Celebration',
+      styleTags: ['Celebration', 'Interactive'],
+      imageFirst: false,
+      palette: { bg: '#FFF8EB', accent: '#FF5E7E', text: '#241C1A', secondary: '#FFE29A' },
+      demo: {
+        senderName: 'Riya',
+        recipientName: 'Dev',
+        heading: 'Let’s Celebrate You, Dev!',
+        message:
+          'Pop the balloons, blow out the candles, and make the biggest wish—today is all about celebrating how awesome you are!',
+        birthdayWish:
+          'May this year bring endless laughter, bold adventures, and cake on every good day.',
+      },
+    },
+    supported_sections: ['hero', 'personal_message', 'gallery', 'final_message'],
+    customization_options: {
+      maxPhotos: 8,
+      allowMusic: false,
+      allowTimeline: false,
+      fields: [
+        { key: 'senderName', label: 'Sender Name', type: 'text', required: true, placeholder: 'Your name', maxLength: 60 },
+        { key: 'recipientName', label: 'Recipient Name', type: 'text', required: true, placeholder: 'Birthday star name', maxLength: 60 },
+        { key: 'heading', label: 'Birthday Heading', type: 'text', required: true, placeholder: 'e.g. Happy Birthday Dev!', maxLength: 100 },
+        { key: 'message', label: 'Birthday Message', type: 'textarea', required: true, placeholder: 'Write a joyful birthday message...', maxLength: 500 },
+        { key: 'photos', label: 'Celebration Photos', type: 'photos', required: false, allowCaptions: true, maxPhotos: 8 },
+        { key: 'birthdayWish', label: 'Optional Birthday Wish', type: 'text', required: false, placeholder: 'e.g. Wishing you the brightest year ahead!', maxLength: 200 },
+      ],
+    },
+    is_featured: true,
+    display_order: 5,
+  },
+];
+
+export const BIRTHDAY_TEMPLATE_MAP = Object.fromEntries(
+  BIRTHDAY_TEMPLATES.map((t) => [t.slug, t])
+);
+
+export const isBirthdayTemplateSlug = (slug) => Boolean(slug && BIRTHDAY_TEMPLATE_MAP[slug]);

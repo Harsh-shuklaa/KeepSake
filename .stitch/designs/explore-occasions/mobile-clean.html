@@ -1,0 +1,417 @@
+﻿<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Explore Occasions â€” Keepsake Mobile</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="58ce86e6a0d4cbd5===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#25221F',
+        'on-primary': '#FFFFFF',
+        'accent': '#DFAE9F',
+        'on-accent': '#25221F',
+        'accent-soft': '#FFEDE8',
+        'secondary': '#E9DFD2',
+        'on-secondary': '#25221F',
+        'gold': '#C6A46D',
+        'on-gold': '#25221F',
+        'gold-soft': '#FFEED9',
+        'surface': '#FAF8F5',
+        'surface-elevated': '#FFFFFF',
+        'surface-low': '#F5F1EC',
+        'surface-high': '#E4DCD1',
+        'on-surface': '#25221F',
+        'on-surface-muted': '#625E5A',
+        'outline': '#CCC5C0',
+        'outline-subtle': '#E8E1DC',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'section-sm': '64px',
+        'section-lg': '96px',
+      },
+      fontFamily: {
+        'display': ['"Playfair Display"', 'sans-serif'],
+        'headline': ['"Playfair Display"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['60px', { lineHeight: '68px', letterSpacing: '-0.8px', fontWeight: '500' }],
+        'display-xl-mobile': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'card-hover': '350ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-hover': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'card-hover': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen w-full overflow-x-hidden">
+
+    <!-- Compact Mobile Navbar (Shell Parity with MobileHomepage) -->
+    <header class="sticky top-0 z-50 bg-surface/95 border-b border-outline-subtle">
+      <div class="px-5 h-16 flex items-center justify-between gap-sm">
+        <a href="#top" class="flex items-center gap-xs">
+          <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect x="2" y="4" width="24" height="20" rx="4" stroke="#25221F" stroke-width="1.5" fill="#FFFFFF"></rect>
+            <path d="M14 19.2C14 19.2 8.5 15.6 8.5 12.1C8.5 10.5 9.8 9.3 11.3 9.3C12.4 9.3 13.4 9.9 14 10.8C14.6 9.9 15.6 9.3 16.7 9.3C18.2 9.3 19.5 10.5 19.5 12.1C19.5 15.6 14 19.2 14 19.2Z" fill="#DFAE9F" stroke="#25221F" stroke-width="1.2"></path>
+          </svg>
+          <span class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Keepsake</span>
+        </a>
+
+        <div class="flex items-center gap-sm">
+          <a href="#create" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center rounded-full bg-accent text-on-accent px-4 py-2 font-label text-label-md">
+            <span data-design-text-token="label-md">Create a Gift</span>
+          </a>
+          <button id="mobile-menu-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open menu" aria-expanded="false" class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-outline-subtle bg-surface-elevated text-on-surface">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Expandable Mobile Drawer -->
+      <nav id="mobile-menu" hidden aria-label="Mobile navigation" class="px-5 py-4 bg-surface-elevated border-t border-outline-subtle flex flex-col gap-md">
+        <a href="#home" class="font-label text-label-lg text-on-surface-muted" data-design-text-token="label-lg">Home</a>
+        <a href="#top" aria-current="page" class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Explore Occasions</a>
+        <a href="#how-it-works" class="font-label text-label-lg text-on-surface-muted" data-design-text-token="label-lg">How It Works</a>
+        <a href="#pricing" class="font-label text-label-lg text-on-surface-muted" data-design-text-token="label-lg">Pricing</a>
+        <div class="pt-sm border-t border-outline-subtle flex items-center justify-between">
+          <a href="#my-gifts" class="font-label text-label-md text-on-surface-muted" data-design-text-token="label-md">My Gifts</a>
+          <a href="#sign-in" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Sign In</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="top">
+      <!-- Page Header + Scrollable Filter Pills -->
+      <section class="px-5 pt-xl pb-md flex flex-col gap-md">
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="self-start inline-flex items-center rounded-full bg-secondary text-on-secondary px-3.5 py-1 font-label text-label-sm uppercase">
+          <span data-design-text-token="label-sm">EXPLORE OCCASIONS</span>
+        </span>
+        <h1 class="font-display text-display-xl-mobile text-on-surface text-balance" data-design-text-token="display-xl-mobile">
+          Every Milestone Deserves Its Own <em class="italic font-normal">Keepsake.</em>
+        </h1>
+        <p class="font-body text-body-md text-on-surface-muted text-pretty" data-design-text-token="body-md">
+          Browse by celebration or quiet everyday momentâ€”each crafted to hold your photos and letters.
+        </p>
+
+        <div class="flex overflow-x-auto gap-sm pt-xs pb-xs" role="tablist" aria-label="Filter occasions">
+          <button type="button" data-filter="all" class="occ-filter-btn shrink-0 rounded-full bg-primary text-on-primary px-4 py-2 font-label text-label-sm" aria-selected="true">All</button>
+          <button type="button" data-filter="milestones" class="occ-filter-btn shrink-0 rounded-full bg-surface-elevated border border-outline-subtle text-on-surface-muted px-4 py-2 font-label text-label-sm" aria-selected="false">Milestones</button>
+          <button type="button" data-filter="love" class="occ-filter-btn shrink-0 rounded-full bg-surface-elevated border border-outline-subtle text-on-surface-muted px-4 py-2 font-label text-label-sm" aria-selected="false">Love</button>
+          <button type="button" data-filter="family" class="occ-filter-btn shrink-0 rounded-full bg-surface-elevated border border-outline-subtle text-on-surface-muted px-4 py-2 font-label text-label-sm" aria-selected="false">Family &amp; Friends</button>
+          <button type="button" data-filter="gratitude" class="occ-filter-btn shrink-0 rounded-full bg-surface-elevated border border-outline-subtle text-on-surface-muted px-4 py-2 font-label text-label-sm" aria-selected="false">Letters</button>
+        </div>
+      </section>
+
+      <!-- Featured Occasion Spotlight -->
+      <section class="px-5 pb-lg">
+        <div class="rounded-xl bg-secondary/60 border border-outline-subtle p-4 flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <span class="rounded-full bg-gold text-on-gold px-3 py-0.5 font-label text-label-sm uppercase" data-design-text-token="label-sm">Featured</span>
+            <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">5 templates</span>
+          </div>
+          <img src="[BASE64_IMG]" alt="Open When Letters" class="w-full h-40 object-cover rounded-lg" data-stitch-original-src="692ba2262a1e28e3===../../images/occ_open_when.jpg">
+          <div>
+            <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Open When Letters</h2>
+            <p class="font-body text-body-sm text-on-surface-muted mt-xs" data-design-text-token="body-sm">Sealed digital envelopes your loved one can unlock across future moments.</p>
+          </div>
+          <a href="#directory" class="w-full text-center rounded-full bg-accent text-on-accent py-3 font-label text-label-md" data-design-text-token="label-md">Explore Open When</a>
+        </div>
+      </section>
+
+      <!-- 2-Column Occasion Directory -->
+      <section id="directory" class="px-5 pb-section-sm">
+        <div class="grid grid-cols-2 gap-sm">
+          <a href="#create" data-category="milestones" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Birthday" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="a9b65c85460b036d===../../images/occ_birthday.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Birthday</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">8 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="love" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Anniversary" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="2d84588448de1f7f===../../images/occ_anniversary.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Anniversary</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">6 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="gratitude" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Open When" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="692ba2262a1e28e3===../../images/occ_open_when.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Open When</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">5 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="gratitude" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Thank You" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="3638d4f02d1366a3===../../images/occ_thank_you.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Thank You</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">4 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="milestones" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Congratulations" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="8b9aa6696b30cd90===../../images/occ_congratulations.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Congrats</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">4 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="love" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Valentine&#39;s Day" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="238710ca2932b83f===../../images/occ_valentines.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Valentine&#39;s</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">5 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="milestones love" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Wedding" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="b158ef3c6f178222===../../images/occ_wedding.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹79</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Wedding</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">4 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="family" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Friendship" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="922a4859754f03c9===../../images/occ_friendship.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Friendship</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">5 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="family" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Mother&#39;s Day" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="e32b0a981844e7a3===../../images/occ_mothers_day.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Mother&#39;s Day</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">4 templates</p>
+              </div>
+            </div>
+          </a>
+
+          <a href="#create" data-category="family" class="occ-card relative block h-48 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBMWVeoSSjJtjzHwxL6WqysQwWXt7gwrEldzyJRR-m3CpFlwgIMcJIaOFer1dVG4jg_1mjshM3ti1f5BZD7Ix64yZhp9Xl7Iya8JK2AsP_FC3F6PC3otq4OlrORZcm3RLQwqSAwQtrCszX681frVCxXXWb9a5i5fcapazgi_Q0LYPQTMEUHXe-k5n8PJLMhCJI-6ePbIQ3eRNyXUDicS53fMSjD8FayO-QXy-5HNHcyJ9q-DOlRCZFsS6s" alt="Father&#39;s Day" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="67a04c7e819f3445===../../images/occ_fathers_day.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-between">
+              <span class="self-start rounded-full bg-surface-elevated/90 text-on-surface px-2.5 py-0.5 font-label text-label-sm" data-design-text-token="label-sm">From â‚¹49</span>
+              <div>
+                <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Father&#39;s Day</h3>
+                <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">4 templates</p>
+              </div>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- More Moments -->
+      <section class="bg-surface-low px-5 py-section-sm border-t border-outline-subtle flex flex-col gap-md">
+        <h2 class="font-display text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">More Moments Worth Remembering</h2>
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4">
+            <span class="material-symbols-outlined text-lg text-on-surface-muted mb-1" aria-hidden="true">school</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Graduation</h3>
+            <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">Big leaps forward.</p>
+          </div>
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4">
+            <span class="material-symbols-outlined text-lg text-on-surface-muted mb-1" aria-hidden="true">flight_takeoff</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Farewell</h3>
+            <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">Notes from everyone.</p>
+          </div>
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4">
+            <span class="material-symbols-outlined text-lg text-on-surface-muted mb-1" aria-hidden="true">child_friendly</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">New Baby</h3>
+            <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">First family wishes.</p>
+          </div>
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4">
+            <span class="material-symbols-outlined text-lg text-accent mb-1" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Just Because</h3>
+            <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">No date needed.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final CTA -->
+      <section id="create" class="px-5 py-section-sm">
+        <div class="rounded-xl bg-secondary border border-outline-subtle p-6 flex flex-col gap-md">
+          <h2 class="font-display text-display-lg-mobile text-on-surface text-balance" data-design-text-token="display-lg-mobile">Not Sure Where to Begin?</h2>
+          <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Start with any template and customize every headline, photo, and letter in minutes.</p>
+          <a href="#directory" class="w-full inline-flex items-center justify-center rounded-full bg-accent text-on-accent py-3.5 px-6 font-label text-label-lg" data-design-text-token="label-lg">Create Your First Gift</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Footer (Shell Parity with MobileHomepage) -->
+    <footer class="bg-primary text-on-primary px-5 py-xl">
+      <div class="flex flex-col gap-lg">
+        <div>
+          <span class="font-headline text-headline-md text-on-primary" data-design-text-token="headline-md">Keepsake</span>
+          <p class="font-body text-body-sm text-on-primary/75 mt-xs" data-design-text-token="body-sm">Some Feelings Deserve More Than Just a Message.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-lg">
+          <div class="flex flex-col gap-xs">
+            <h4 class="font-label text-label-sm uppercase text-gold" data-design-text-token="label-sm">Explore</h4>
+            <a href="#top" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Occasions</a>
+            <a href="#directory" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Templates</a>
+            <a href="#pricing" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Pricing</a>
+            <a href="#how-it-works" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">How It Works</a>
+          </div>
+          <div class="flex flex-col gap-xs">
+            <h4 class="font-label text-label-sm uppercase text-gold" data-design-text-token="label-sm">Support</h4>
+            <a href="#top" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">FAQs</a>
+            <a href="#top" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Contact Us</a>
+            <a href="#top" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Help Center</a>
+          </div>
+        </div>
+
+        <div class="pt-md border-t border-on-primary/15 flex flex-wrap gap-md text-on-primary/70">
+          <a href="#top" class="font-body text-body-sm" data-design-text-token="body-sm">Privacy Policy</a>
+          <a href="#top" class="font-body text-body-sm" data-design-text-token="body-sm">Terms &amp; Conditions</a>
+          <a href="#top" class="font-body text-body-sm" data-design-text-token="body-sm">Refund Policy</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('mobile-menu-toggle');
+      var menu = document.getElementById('mobile-menu');
+      if (btn && menu) {
+        btn.addEventListener('click', function () {
+          var isHidden = menu.hasAttribute('hidden');
+          if (isHidden) {
+            menu.removeAttribute('hidden');
+            btn.setAttribute('aria-expanded', 'true');
+          } else {
+            menu.setAttribute('hidden', '');
+            btn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      var filterBtns = document.querySelectorAll('.occ-filter-btn');
+      var cards = document.querySelectorAll('.occ-card');
+      filterBtns.forEach(function (fbtn) {
+        fbtn.addEventListener('click', function () {
+          var filter = fbtn.getAttribute('data-filter');
+          filterBtns.forEach(function (b) {
+            b.classList.remove('bg-primary', 'text-on-primary');
+            b.classList.add('bg-surface-elevated', 'border', 'border-outline-subtle', 'text-on-surface-muted');
+            b.setAttribute('aria-selected', 'false');
+          });
+          fbtn.classList.add('bg-primary', 'text-on-primary');
+          fbtn.classList.remove('bg-surface-elevated', 'border', 'border-outline-subtle', 'text-on-surface-muted');
+          fbtn.setAttribute('aria-selected', 'true');
+
+          cards.forEach(function (card) {
+            var cats = card.getAttribute('data-category') || '';
+            if (filter === 'all' || cats.indexOf(filter) !== -1) {
+              card.removeAttribute('hidden');
+            } else {
+              card.setAttribute('hidden', '');
+            }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

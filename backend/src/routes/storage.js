@@ -1,10 +1,176 @@
+import crypto from 'crypto';
+import { env } from '../config/env.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
-import { supaRest, supaStorageDelete } from '../lib/supabaseAdmin.js';
+import { supaRest, supaStorageDelete, supaStorageUpload } from '../lib/supabaseAdmin.js';
 import { optionalAuth, requireAdmin, requireAuth } from '../middleware/auth.js';
 import { validateUploadMetadata } from '../validators/schemas.js';
 import { isValidCustomAudioPath } from '../data/musicLibrary.js';
 
+const MAX_PHOTO_UPLOAD_BYTES = 5 * 1024 * 1024;
+const GUEST_SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const ALLOWED_PHOTO_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+const getGuestSecret = () =>
+  env.supabaseServiceKey || env.razorpayKeySecret || env.supabaseAnonKey || 'keepsake-guest-upload-secret';
+
+export const signGuestSession = (guestId, ttlMs = GUEST_SESSION_TTL_MS) => {
+  const exp = Date.now() + ttlMs;
+  const payload = Buffer.from(JSON.stringify({ guestId, exp })).toString('base64url');
+  const sig = crypto.createHmac('sha256', getGuestSecret()).update(payload).digest('base64url');
+  return { guestId, guestToken: `${payload}.${sig}`, expiresAt: new Date(exp).toISOString() };
+};
+
+export const verifyGuestToken = (token) => {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const expected = crypto.createHmac('sha256', getGuestSecret()).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed?.guestId || !/^guest-[a-zA-Z0-9_-]{8,}$/.test(parsed.guestId)) return null;
+    if (!parsed.exp || Date.now() > Number(parsed.exp)) return null;
+    return parsed.guestId;
+  } catch {
+    return null;
+  }
+};
+
+export const detectImageMimeFromBytes = (buf) => {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
+  // GIF: GIF87a or GIF89a
+  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return 'image/gif';
+  // WebP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
+};
+
+const readRawBinaryBody = (req, maxBytes) =>
+  new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let settled = false;
+    req.on('data', (chunk) => {
+      if (settled) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        settled = true;
+        reject(new AppError(413, 'Photo exceeds the 5MB upload limit. Please choose a smaller image.', 'FILE_TOO_LARGE'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!settled) resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (err) => {
+      if (!settled) reject(new AppError(400, err.message || 'Upload stream failed', 'UPLOAD_STREAM_ERROR'));
+    });
+  });
+
 export async function handleStorageRoutes(req, res, url, send) {
+  // Issue or refresh a signed guest upload session token (no service_role exposed)
+  if (req.method === 'POST' && url === '/api/storage/guest-session') {
+    const body = await readJsonBody(req).catch(() => ({}));
+    const existingToken = req.headers['x-guest-token'] || body.guestToken;
+    const verifiedGuestId = verifyGuestToken(existingToken);
+    const guestId = verifiedGuestId || `guest-${crypto.randomBytes(12).toString('hex')}`;
+    const session = signGuestSession(guestId);
+    return send(200, session);
+  }
+
+  // Server-mediated photo upload for both authenticated users and signed guest sessions
+  if (req.method === 'POST' && url === '/api/storage/upload') {
+    const user = await optionalAuth(req);
+    const guestToken = req.headers['x-guest-token'];
+    const guestId = user ? null : verifyGuestToken(guestToken);
+
+    if (!user && !guestId) {
+      throw new AppError(
+        401,
+        'Your upload session has expired. Please refresh and try uploading again.',
+        'UNAUTHORIZED'
+      );
+    }
+
+    const declaredMime = String(req.headers['content-type'] || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (!ALLOWED_PHOTO_MIMES.has(declaredMime)) {
+      throw new AppError(
+        415,
+        'This image format is not supported. Please upload a JPG, PNG, WebP, or GIF image.',
+        'INVALID_FILE_TYPE'
+      );
+    }
+
+    const buffer = await readRawBinaryBody(req, MAX_PHOTO_UPLOAD_BYTES);
+    if (!buffer.length) {
+      throw new AppError(400, 'Selected photo file is empty.', 'EMPTY_FILE');
+    }
+
+    const detectedMime = detectImageMimeFromBytes(buffer);
+    if (!detectedMime || !ALLOWED_PHOTO_MIMES.has(detectedMime)) {
+      throw new AppError(
+        415,
+        'The selected file does not appear to be a valid JPG, PNG, WebP, or GIF image.',
+        'INVALID_FILE_SIGNATURE'
+      );
+    }
+
+    const rawName = sanitizeText(String(req.headers['x-file-name'] || 'photo.jpg'));
+    const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'photo.jpg';
+    const uniquePrefix = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+    const ownerPrefix = user ? user.id : `guests/${guestId}`;
+    const objectPath = `${ownerPrefix}/${uniquePrefix}-${safeName}`;
+    const surpriseId = sanitizeText(String(req.headers['x-surprise-id'] || '')) || null;
+
+    await supaStorageUpload('surprise-photos', objectPath, buffer, detectedMime, user?.accessToken || null);
+    const publicUrl = `${env.supabaseUrl}/storage/v1/object/public/surprise-photos/${objectPath}`;
+
+    // Best-effort asset tracking in surprise_assets for abandoned guest cleanup
+    const assetRow = await supaRest('surprise_assets', {
+      method: 'POST',
+      token: user?.accessToken || null,
+      prefer: 'return=representation',
+      body: {
+        user_id: user?.id || null,
+        guest_session_id: guestId || null,
+        surprise_id: surpriseId,
+        bucket: 'surprise-photos',
+        object_path: objectPath,
+        public_url: publicUrl,
+        mime_type: detectedMime,
+        size_bytes: buffer.length,
+      },
+    }).catch(() => null);
+
+    return send(201, {
+      url: publicUrl,
+      publicUrl,
+      bucket: 'surprise-photos',
+      objectPath,
+      mimeType: detectedMime,
+      sizeBytes: buffer.length,
+      guestId: guestId || null,
+      asset: assetRow?.[0] || null,
+    });
+  }
+
   // Validate & Register Uploaded Asset Metadata (blocks executables & invalid paths)
   if (req.method === 'POST' && url === '/api/storage/register-asset') {
     const user = await optionalAuth(req);
@@ -43,6 +209,7 @@ export async function handleStorageRoutes(req, res, url, send) {
       prefer: 'return=representation',
       body: {
         user_id: user?.id || null,
+        guest_session_id: sanitizeText(body.guestId || '') || null,
         surprise_id: body.surpriseId || null,
         bucket,
         object_path: objectPath,
@@ -55,27 +222,35 @@ export async function handleStorageRoutes(req, res, url, send) {
     return send(201, { asset: created?.[0] || null });
   }
 
-  // Cleanup abandoned custom audio uploads not linked to any surprise (Admin only)
+  // Cleanup abandoned guest photo & custom audio uploads not linked to any surprise (Admin only)
   if (req.method === 'POST' && url === '/api/storage/cleanup-abandoned') {
     await requireAdmin(req);
     const body = await readJsonBody(req).catch(() => ({}));
     const olderThanHours = Math.max(1, Number(body.olderThanHours) || 24);
     const cutoffIso = new Date(Date.now() - olderThanHours * 3600 * 1000).toISOString();
 
-    const orphans = await supaRest(
+    const orphanAudio = await supaRest(
       `surprise_assets?bucket=eq.music-assets&surprise_id=is.null&created_at=lt.${encodeURIComponent(cutoffIso)}&select=id,bucket,object_path,created_at`
     ).catch(() => []);
 
+    const orphanPhotos = await supaRest(
+      `surprise_assets?bucket=eq.surprise-photos&surprise_id=is.null&created_at=lt.${encodeURIComponent(cutoffIso)}&select=id,bucket,object_path,created_at`
+    ).catch(() => []);
+
+    const allOrphans = [...(orphanAudio || []), ...(orphanPhotos || [])];
     const deletedIds = [];
-    for (const asset of orphans || []) {
-      if (!String(asset.object_path || '').startsWith('custom/')) continue;
-      await supaStorageDelete(asset.bucket, asset.object_path).catch(() => {});
+    for (const asset of allOrphans) {
+      const pathStr = String(asset.object_path || '');
+      const isAbandonedAudio = asset.bucket === 'music-assets' && pathStr.startsWith('custom/');
+      const isAbandonedGuestPhoto = asset.bucket === 'surprise-photos' && pathStr.startsWith('guests/');
+      if (!isAbandonedAudio && !isAbandonedGuestPhoto) continue;
+      await supaStorageDelete(asset.bucket, pathStr).catch(() => {});
       await supaRest(`surprise_assets?id=eq.${encodeURIComponent(asset.id)}`, { method: 'DELETE' }).catch(() => {});
       deletedIds.push(asset.id);
     }
 
     return send(200, {
-      scanned: (orphans || []).length,
+      scanned: allOrphans.length,
       deletedCount: deletedIds.length,
       deletedIds,
       cutoffIso,

@@ -3,9 +3,14 @@ import { ANNIVERSARY_TEMPLATES } from '../data/anniversaryTemplates.js';
 import { BEST_FRIEND_TEMPLATES } from '../data/bestFriendTemplates.js';
 import { BIRTHDAY_TEMPLATES } from '../data/birthdayTemplates.js';
 import { VALENTINE_TEMPLATES } from '../data/valentineTemplates.js';
+import { APOLOGY_TEMPLATES } from '../data/apologyTemplates.js';
+import { PROPOSAL_TEMPLATES } from '../data/proposalTemplates.js';
+import { LONG_DISTANCE_TEMPLATES } from '../data/longDistanceTemplates.js';
+import { OPEN_WHEN_SAD_TEMPLATES } from '../data/openWhenSadTemplates.js';
+import { CONGRATULATIONS_TEMPLATES } from '../data/congratulationsTemplates.js';
 import { STARTING_PRICE_PAISE } from '../config/pricing.js';
 
-export const CORE_OCCASION_SLUGS = ['valentines-day', 'anniversary', 'birthday', 'best-friend'];
+export const CORE_OCCASION_SLUGS = ['valentines-day', 'anniversary', 'parents-anniversary', 'birthday', 'best-friend', 'apology', 'proposal', 'long-distance', 'open-when-sad', 'congratulations'];
 
 /**
  * Single source of truth aggregating all JavaScript template catalogs.
@@ -18,6 +23,11 @@ export function getAllCatalogTemplates() {
     ...BEST_FRIEND_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'best-friend', occasionSlug: t.occasionSlug || 'best-friend' })),
     ...ANNIVERSARY_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'anniversary', occasionSlug: t.occasionSlug || 'anniversary' })),
     ...BIRTHDAY_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'birthday', occasionSlug: t.occasionSlug || 'birthday' })),
+    ...APOLOGY_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'apology', occasionSlug: t.occasionSlug || 'apology' })),
+    ...PROPOSAL_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'proposal', occasionSlug: t.occasionSlug || 'proposal' })),
+    ...LONG_DISTANCE_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'long-distance', occasionSlug: t.occasionSlug || 'long-distance' })),
+    ...OPEN_WHEN_SAD_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'open-when-sad', occasionSlug: t.occasionSlug || 'open-when-sad' })),
+    ...CONGRATULATIONS_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'congratulations', occasionSlug: t.occasionSlug || 'congratulations' })),
     ...AESTHETIC_TEMPLATES.map((t) => ({ ...t, catalogGroup: 'aesthetic', occasionSlug: t.occasionSlug || null })),
   ];
 }
@@ -91,13 +101,23 @@ export function validateCatalogDefinitions(templates = getAllCatalogTemplates(),
  * Builds a clean, idempotent DB record payload for a catalog template.
  * Always aligns with the fixed global pricing rule (₹49 starting price).
  */
+const DB_TIER_MAP = {
+  basic: 'mini',
+  mini: 'mini',
+  classic: 'classic',
+  premium: 'premium',
+  ultimate: 'luxury',
+  luxury: 'luxury',
+};
+
 export function toTemplateDbRecord(tpl, occasionId = null) {
+  const normalizedTier = DB_TIER_MAP[String(tpl.tier || '').toLowerCase()] || 'classic';
   return {
     name: tpl.name,
     slug: tpl.slug,
     occasion_id: occasionId,
     description: tpl.description || '',
-    tier: tpl.tier || 'classic',
+    tier: normalizedTier,
     price_paise: STARTING_PRICE_PAISE,
     is_premium: false,
     theme: tpl.theme || 'minimal',

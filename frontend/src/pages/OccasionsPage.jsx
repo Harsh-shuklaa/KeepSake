@@ -1,0 +1,304 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { Search, ArrowRight, Mail, Music } from 'lucide-react';
+import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
+import { apiRequest } from '../lib/apiClient';
+import {
+  OCCASIONS_CATALOG,
+  DISCOVERY_CATEGORIES,
+  resolveOccasion,
+} from '../engine/occasionRegistry';
+import { getStitchOccasionImage } from '../lib/stitchOccasionImages';
+import { getOccasionFallbackImage } from '../lib/occasionCardArtwork';
+
+const OccasionsPage = () => {
+  const [dbOccasions, setDbOccasions] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [availabilityFilter, setAvailabilityFilter] = useState('all'); // all | active | coming_soon
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    document.title = 'Explore Occasions — Keepsake';
+    Promise.all([
+      apiRequest('/api/occasions').catch(() => ({ occasions: [] })),
+      apiRequest('/api/templates?limit=60').catch(() => ({ templates: [] })),
+    ]).then(([occRes, tplRes]) => {
+      setDbOccasions(occRes.occasions || []);
+      setTemplates(tplRes.templates || []);
+    });
+  }, []);
+
+  const occasions = useMemo(() => {
+    const dbMap = new Map((dbOccasions || []).map((o) => [o.slug, o]));
+    return OCCASIONS_CATALOG.map((occ) => resolveOccasion(occ.slug, dbMap.get(occ.slug)))
+      .filter((o) => o && o.availabilityStatus !== 'hidden');
+  }, [dbOccasions]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return occasions.filter((o) => {
+      if (selectedCategory !== 'all' && o.category !== selectedCategory) return false;
+      if (availabilityFilter !== 'all' && o.availabilityStatus !== availabilityFilter) return false;
+      if (q) {
+        return (
+          o.name.toLowerCase().includes(q) ||
+          o.shortDescription?.toLowerCase().includes(q) ||
+          o.description?.toLowerCase().includes(q) ||
+          o.category?.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [occasions, selectedCategory, availabilityFilter, search]);
+
+  return (
+    <div className="min-h-screen bg-canvas text-charcoal flex flex-col overflow-x-hidden">
+      <Navbar />
+
+      <main className="flex-1" id="top">
+        {/* Editorial Page Header + Filter Bar */}
+        <section className="max-w-[1320px] mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="flex flex-col items-start gap-4 max-w-3xl">
+              <span
+                role="status"
+                className="inline-flex items-center rounded-full bg-stitchSecondary text-charcoal px-4 py-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.08em]"
+              >
+                EXPLORE OCCASIONS
+              </span>
+              <h1 className="font-serif text-[34px] leading-[40px] sm:text-[48px] sm:leading-[56px] lg:text-[60px] lg:leading-[68px] tracking-[-0.5px] lg:tracking-[-0.8px] font-medium text-charcoal text-balance">
+                Find the Perfect Occasion to Celebrate
+              </h1>
+              <p className="text-base sm:text-lg leading-relaxed text-mutedInk max-w-prose">
+                Every special moment deserves something unforgettable. Explore occasions and create a personalized surprise for someone special.
+              </p>
+            </div>
+
+            <div className="relative w-full lg:w-80 shrink-0">
+              <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-mutedInk" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search occasions..."
+                aria-label="Search occasions"
+                className="w-full pl-11 pr-4 py-3 rounded-full border border-borderWarm bg-white text-sm text-charcoal placeholder:text-mutedInk focus:outline-none focus:border-charcoal transition"
+              />
+            </div>
+          </div>
+
+          {/* Category & Availability Filter Pills */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-8 pt-6 border-t border-borderWarm">
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter occasions by category">
+              {DISCOVERY_CATEGORIES.map((cat) => {
+                const active = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`rounded-full px-4 sm:px-5 py-2 text-[13px] font-medium transition-colors ${
+                      active
+                        ? 'bg-charcoal text-white'
+                        : 'bg-white border border-borderWarm text-mutedInk hover:text-charcoal'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-white p-1 rounded-full border border-borderWarm self-start sm:self-auto">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'active', label: 'Available Now' },
+                { id: 'coming_soon', label: 'Coming Soon' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAvailabilityFilter(opt.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition ${
+                    availabilityFilter === opt.id
+                      ? 'bg-stitchAccent text-charcoal'
+                      : 'text-mutedInk hover:text-charcoal'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Featured Occasion Spotlight */}
+        {selectedCategory === 'all' && !search && availabilityFilter !== 'coming_soon' && (
+          <section className="max-w-[1320px] mx-auto px-5 sm:px-8 pb-12">
+            <div className="rounded-3xl bg-stitchSecondary/60 border border-borderWarm p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-12">
+              <div className="lg:col-span-6 flex flex-col items-start gap-4">
+                <span className="inline-flex items-center rounded-full bg-stitchGold text-charcoal px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em]">
+                  Featured Collection
+                </span>
+                <h2 className="font-serif text-[32px] leading-[38px] lg:text-[44px] lg:leading-[52px] font-medium text-charcoal text-balance">
+                  Open When Letters
+                </h2>
+                <p className="text-base sm:text-lg text-mutedInk leading-relaxed">
+                  A collection of sealed digital envelopes your loved one can unlock across different moods and future moments—from &ldquo;when you miss me&rdquo; to &ldquo;when you need a smile.&rdquo;
+                </p>
+                <div className="flex flex-wrap items-center gap-4 pt-1">
+                  <Link
+                    to="/occasions/open-when-sad"
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-stitchAccent text-charcoal px-7 py-3 text-[15px] font-medium transition-transform hover:-translate-y-0.5"
+                  >
+                    <span>Explore Open When</span>
+                    <ArrowRight size={16} />
+                  </Link>
+                  <span className="text-sm text-mutedInk">3 templates • From ₹49</span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 grid grid-cols-12 gap-4 items-center">
+                <div className="col-span-7 rounded-2xl bg-white border border-borderWarm p-2.5 shadow-md -rotate-1">
+                  <img
+                    src="/images/stitch/hero-or-card-3.jpg"
+                    alt="Open When sealed envelopes collection"
+                    className="w-full h-48 sm:h-60 object-cover rounded-xl"
+                  />
+                </div>
+                <div className="col-span-5 flex flex-col gap-3">
+                  <Link
+                    to="/occasions/open-when-sad"
+                    className="rounded-2xl bg-white border border-borderWarm p-4 shadow-sm rotate-1 hover:rotate-0 transition"
+                  >
+                    <Mail size={18} className="text-stitchAccent" />
+                    <p className="font-serif text-base sm:text-lg font-medium text-charcoal mt-1.5">
+                      Open When You&apos;re Sad
+                    </p>
+                    <p className="text-xs text-mutedInk mt-0.5">Wax-sealed comfort notes</p>
+                  </Link>
+                  <div className="rounded-2xl bg-stitchAccentSoft border border-stitchAccent/40 p-4 shadow-sm -rotate-1">
+                    <Music size={18} className="text-charcoal" />
+                    <p className="font-serif text-base sm:text-lg font-medium text-charcoal mt-1.5">
+                      Voice &amp; Song
+                    </p>
+                    <p className="text-xs text-mutedInk mt-0.5">Pair every envelope with audio</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Occasion Directory Grid */}
+        <section id="directory" className="max-w-[1320px] mx-auto px-5 sm:px-8 pb-16 lg:pb-20">
+          {filtered.length === 0 ? (
+            <div className="rounded-3xl bg-white border border-borderWarm p-12 text-center space-y-3">
+              <p className="font-serif text-2xl text-charcoal">No matching occasions</p>
+              <p className="text-sm text-mutedInk">
+                Try a different keyword or reset your filters to browse all {occasions.length} occasions.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setSelectedCategory('all');
+                  setAvailabilityFilter('all');
+                }}
+                className="inline-flex items-center justify-center rounded-full bg-stitchAccent text-charcoal px-6 py-2.5 text-sm font-medium"
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
+              {filtered.map((occ) => {
+                const isActive = occ.availabilityStatus === 'active';
+                const cardImage = getStitchOccasionImage(occ.slug);
+                const fallbackImage = getOccasionFallbackImage(occ);
+
+                return (
+                  <Link
+                    key={occ.slug}
+                    to={`/occasions/${occ.slug}`}
+                    className="group relative block h-52 sm:h-80 overflow-hidden rounded-2xl bg-charcoal text-white shadow-sm hover:shadow-xl transition-all duration-300"
+                  >
+                    <img
+                      src={cardImage}
+                      alt={`${occ.name} digital gift preview`}
+                      loading="lazy"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== fallbackImage) {
+                          e.currentTarget.src = fallbackImage;
+                        }
+                      }}
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-charcoal/35 to-transparent" />
+                    <div className="relative h-full p-4 sm:p-6 flex flex-col justify-between">
+                      <span
+                        className={`self-start rounded-full px-3 py-1 text-[10px] sm:text-xs font-semibold ${
+                          isActive
+                            ? 'bg-white/95 text-charcoal'
+                            : 'bg-charcoal/80 text-white/90 border border-white/20'
+                        }`}
+                      >
+                        {isActive
+                          ? `${occ.templateCount || 3} templates • From ₹49`
+                          : 'Coming Soon'}
+                      </span>
+
+                      <div className="flex items-end justify-between gap-3">
+                        <div>
+                          <h3 className="font-serif text-lg sm:text-2xl font-medium text-white leading-snug">
+                            {occ.name}
+                          </h3>
+                          <p className="text-[11px] sm:text-sm text-white/85 mt-0.5 line-clamp-2">
+                            {occ.shortDescription || occ.description}
+                          </p>
+                        </div>
+                        <ArrowRight
+                          size={18}
+                          className="hidden sm:block text-white shrink-0 transition-transform duration-150 group-hover:translate-x-1"
+                        />
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Final CTA */}
+        <section className="max-w-[1320px] mx-auto px-5 sm:px-8 pb-16 lg:pb-24">
+          <div className="rounded-3xl bg-stitchSecondary border border-borderWarm p-8 sm:p-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="max-w-xl">
+              <h2 className="font-serif text-[28px] leading-[34px] sm:text-[40px] sm:leading-[48px] font-medium text-charcoal">
+                Not Sure Where to Begin?
+              </h2>
+              <p className="text-base sm:text-lg text-mutedInk mt-1.5">
+                Start with any template and customize every headline, photo, and letter in minutes.
+              </p>
+            </div>
+            <Link
+              to="/create"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-stitchAccent text-charcoal px-8 py-4 text-[15px] font-medium transition-transform hover:-translate-y-0.5 shrink-0"
+            >
+              <span>Create Your First Gift</span>
+              <ArrowRight size={17} />
+            </Link>
+          </div>
+        </section>
+      </main>
+
+      <Footer />
+    </div>
+  );
+};
+
+export default OccasionsPage;

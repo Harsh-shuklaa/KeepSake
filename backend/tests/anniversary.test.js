@@ -29,7 +29,7 @@ test('Anniversary templates catalog defines all 5 unique templates', () => {
     'forever-together',
     'our-journey',
   ];
-  assert.equal(ANNIVERSARY_TEMPLATES.length, 5);
+  assert.equal(ANNIVERSARY_TEMPLATES.length, 8);
   for (const slug of expectedSlugs) {
     assert.ok(
       ANNIVERSARY_TEMPLATES.some((t) => t.slug === slug),

@@ -70,7 +70,7 @@ export async function supaAuthRequest(endpoint, { method = 'GET', body = null, t
   return data;
 }
 
-export async function supaStorageUpload(bucket, objectPath, buffer, contentType) {
+export async function supaStorageUpload(bucket, objectPath, buffer, contentType, token = null) {
   if (!env.supabaseUrl || !getServiceKey()) {
     throw new AppError(500, 'Supabase Storage not configured', 'CONFIG_ERROR');
   }
@@ -78,12 +78,16 @@ export async function supaStorageUpload(bucket, objectPath, buffer, contentType)
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/');
+  const effectiveToken = env.supabaseServiceKey ? null : token;
   const res = await fetch(`${env.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${safePath}`, {
     method: 'POST',
-    headers: headers({
-      'Content-Type': contentType || 'application/octet-stream',
-      'x-upsert': 'false',
-    }),
+    headers: headers(
+      {
+        'Content-Type': contentType || 'application/octet-stream',
+        'x-upsert': 'false',
+      },
+      effectiveToken
+    ),
     body: buffer,
   });
   if (!res.ok) {

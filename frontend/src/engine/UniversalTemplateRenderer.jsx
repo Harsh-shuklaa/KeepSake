@@ -1,0 +1,325 @@
+import React from 'react';
+import { resolveTemplate } from './templateRegistry';
+import { BirthdayTemplateRenderer } from '../components/templates/birthday/BirthdayTemplateRenderer';
+import { AnniversaryTemplateRenderer } from '../components/templates/anniversary/AnniversaryTemplateRenderer';
+import { BestFriendTemplateRenderer } from '../components/templates/bestfriend/BestFriendTemplateRenderer';
+import { ValentineTemplateRenderer } from '../components/templates/valentine/ValentineTemplateRenderer';
+import { ApologyTemplateRenderer } from '../components/templates/apology/ApologyTemplateRenderer';
+import { ProposalTemplateRenderer } from '../components/templates/proposal/ProposalTemplateRenderer';
+import { LongDistanceTemplateRenderer } from '../components/templates/longdistance/LongDistanceTemplateRenderer';
+import { OpenWhenSadTemplateRenderer } from '../components/templates/openwhensad/OpenWhenSadTemplateRenderer';
+import { ThankYouTemplateRenderer } from '../components/templates/thankyou/ThankYouTemplateRenderer';
+import { CongratulationsTemplateRenderer } from '../components/templates/congratulations';
+import { AestheticGalleryRenderer } from '../components/templates/TemplateLayouts';
+import { resolveMusicSelection } from '../lib/musicLibrary';
+
+export const RENDER_MODES = {
+  HOMEPAGE_DEMO: 'homepage-demo',
+  MARKETPLACE_PREVIEW: 'marketplace-preview',
+  FULL_PREVIEW: 'full-preview',
+  LIVE_PREVIEW: 'live-preview',
+  PUBLISHED: 'published',
+};
+
+class TemplateErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Failed to render template' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-2">
+          <p className="font-serif text-lg font-semibold text-rose-900">Template Render Error</p>
+          <p className="text-xs text-rose-700">{this.state.message}</p>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const normalizeUserContent = (resolved, userData = {}, mode) => {
+  const isDemoMode =
+    mode === RENDER_MODES.HOMEPAGE_DEMO ||
+    mode === RENDER_MODES.MARKETPLACE_PREVIEW ||
+    mode === RENDER_MODES.FULL_PREVIEW;
+
+  const rawContent = userData?.content || userData?.templateContent || userData || {};
+  const photos = Array.isArray(userData?.photos)
+    ? userData.photos
+    : Array.isArray(rawContent?.photos)
+    ? rawContent.photos
+    : [];
+
+  const baseDefaults = isDemoMode ? resolved?.defaultContent || {} : {};
+
+  return {
+    ...baseDefaults,
+    ...rawContent,
+    senderName:
+      rawContent.senderName ||
+      userData?.senderName ||
+      (isDemoMode ? baseDefaults.senderName : ''),
+    recipientName:
+      rawContent.recipientName ||
+      userData?.receiverName ||
+      userData?.recipientName ||
+      (isDemoMode ? baseDefaults.recipientName : ''),
+    partner1Name:
+      rawContent.partner1Name ||
+      userData?.senderName ||
+      (isDemoMode ? baseDefaults.partner1Name : ''),
+    partner2Name:
+      rawContent.partner2Name ||
+      userData?.receiverName ||
+      (isDemoMode ? baseDefaults.partner2Name : ''),
+    heading:
+      rawContent.heading ||
+      userData?.title ||
+      (isDemoMode ? baseDefaults.heading : ''),
+    photos,
+    musicUrl: (() => {
+      const resolvedAudio = resolveMusicSelection({
+        ...(userData?.config || {}),
+        musicUrl: rawContent.musicUrl || userData?.musicUrl || userData?.config?.musicUrl || '',
+        musicTrackId: rawContent.musicTrackId || userData?.config?.musicTrackId || '',
+        musicStoragePath: rawContent.musicStoragePath || userData?.config?.musicStoragePath || '',
+        musicSource: rawContent.musicSource || userData?.config?.musicSource || '',
+        musicFileName: rawContent.musicFileName || userData?.config?.musicFileName || '',
+        musicEnabled: userData?.config?.musicEnabled,
+      });
+      return resolvedAudio.enabled ? resolvedAudio.url : '';
+    })(),
+    arrangement: userData?.layoutArrangement || rawContent.arrangement || 'default',
+  };
+};
+
+const CoreTemplateComponent = ({ resolved, mergedContent, userData, mode }) => {
+  const isPreview = mode !== RENDER_MODES.PUBLISHED;
+
+  switch (resolved.componentKey) {
+    case 'birthday':
+      return (
+        <BirthdayTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+        />
+      );
+
+    case 'anniversary':
+      return (
+        <AnniversaryTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+        />
+      );
+
+    case 'best-friend':
+      return (
+        <BestFriendTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+        />
+      );
+
+    case 'apology':
+      return (
+        <ApologyTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+        />
+      );
+
+    case 'proposal':
+      return (
+        <ProposalTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+        />
+      );
+
+    case 'long-distance':
+      return (
+        <LongDistanceTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+        />
+      );
+
+    case 'open-when-sad':
+      return (
+        <OpenWhenSadTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+        />
+      );
+
+    case 'thank-you':
+      return (
+        <ThankYouTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+        />
+      );
+
+    case 'congratulations':
+      return (
+        <CongratulationsTemplateRenderer
+          templateSlug={resolved.slug}
+          content={mergedContent}
+          isPreview={isPreview}
+          planId={userData?.planId || userData?.config?.planId || null}
+        />
+      );
+
+    case 'valentine': {
+      const surprisePayload = {
+        id: userData?.id || 'preview',
+        senderName: mergedContent.senderName,
+        receiverName: mergedContent.recipientName,
+        title: mergedContent.heading,
+        photos: mergedContent.photos,
+        config: {
+          ...(userData?.config || {}),
+          templateSlug: resolved.slug,
+          templateContent: mergedContent,
+          musicUrl: mergedContent.musicUrl,
+        },
+      };
+      return (
+        <ValentineTemplateRenderer
+          templateSlug={resolved.slug}
+          surprise={surprisePayload}
+          isPreview={isPreview}
+        />
+      );
+    }
+
+    case 'aesthetic':
+    default: {
+      const palette = resolved.stylingConfiguration?.palette || { bg: '#FAF8F5', text: '#24211F', accent: '#D96C83' };
+      return (
+        <div
+          className="min-h-full p-5 sm:p-10 space-y-8"
+          style={{ backgroundColor: palette.bg, color: palette.text }}
+        >
+          {mergedContent.heading && (
+            <div className="text-center space-y-2">
+              <h1 className="font-serif text-3xl sm:text-5xl font-semibold">{mergedContent.heading}</h1>
+              {mergedContent.message && (
+                <p className="text-sm sm:text-base opacity-80 max-w-xl mx-auto">{mergedContent.message}</p>
+              )}
+            </div>
+          )}
+          <AestheticGalleryRenderer
+            layout={resolved.componentId || resolved.slug}
+            photos={mergedContent.photos}
+            arrangement={mergedContent.arrangement}
+            previewMode={isPreview}
+          />
+        </div>
+      );
+    }
+  }
+};
+
+/**
+ * UniversalTemplateRenderer
+ * Single reusable rendering engine across all 5 modes:
+ * 1. homepage-demo
+ * 2. marketplace-preview
+ * 3. full-preview
+ * 4. live-preview
+ * 5. published
+ */
+const UniversalTemplateRenderer = ({
+  templateId,
+  templateConfig = null,
+  userData = {},
+  mode = RENDER_MODES.FULL_PREVIEW,
+}) => {
+  const resolved = resolveTemplate(templateId, templateConfig);
+
+  if (!resolved) {
+    return (
+      <div className="p-8 rounded-2xl bg-canvas border border-borderWarm text-center space-y-2">
+        <p className="font-serif text-xl font-semibold text-charcoal">Template Not Found</p>
+        <p className="text-xs text-mutedInk">
+          No registered template matches “{String(templateId || 'unknown')}”.
+        </p>
+      </div>
+    );
+  }
+
+  const mergedContent = normalizeUserContent(resolved, userData, mode);
+
+  // Compact scaled viewport for Marketplace cards & Homepage Mini Demo
+  if (mode === RENDER_MODES.MARKETPLACE_PREVIEW) {
+    return (
+      <TemplateErrorBoundary>
+        <div className="relative w-full h-full overflow-hidden select-none pointer-events-none bg-white">
+          <div
+            className="origin-top-left"
+            style={{
+              width: '200%',
+              height: '200%',
+              transform: 'scale(0.5)',
+            }}
+          >
+            <CoreTemplateComponent
+              resolved={resolved}
+              mergedContent={mergedContent}
+              userData={userData}
+              mode={mode}
+            />
+          </div>
+        </div>
+      </TemplateErrorBoundary>
+    );
+  }
+
+  if (mode === RENDER_MODES.HOMEPAGE_DEMO) {
+    return (
+      <TemplateErrorBoundary>
+        <div className="relative w-full h-[360px] overflow-hidden rounded-2xl border border-borderWarm bg-white">
+          <div className="h-full overflow-y-auto">
+            <CoreTemplateComponent
+              resolved={resolved}
+              mergedContent={mergedContent}
+              userData={userData}
+              mode={mode}
+            />
+          </div>
+        </div>
+      </TemplateErrorBoundary>
+    );
+  }
+
+  // Full Preview, Live Preview, and Published Website render full-scale original component
+  return (
+    <TemplateErrorBoundary>
+      <CoreTemplateComponent
+        resolved={resolved}
+        mergedContent={mergedContent}
+        userData={userData}
+        mode={mode}
+      />
+    </TemplateErrorBoundary>
+  );
+};
+
+export default UniversalTemplateRenderer;

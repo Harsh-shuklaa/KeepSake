@@ -1,0 +1,20 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/og-image/:slug",
+      "destination": "/api/og-image?slug=:slug"
+    },
+    {
+      "source": "/s/:slug",
+      "destination": "/api/og?slug=:slug"
+    },
+    {
+      "source": "/surprise/:slug",
+      "destination": "/api/og?slug=:slug"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

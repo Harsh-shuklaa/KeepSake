@@ -1,0 +1,159 @@
+export const ASPECT_RATIO_PRESETS = [
+  { id: '1:1', label: '1:1 Square', ratio: 1, cssClass: 'aspect-square' },
+  { id: '4:5', label: '4:5 Portrait', ratio: 4 / 5, cssClass: 'aspect-[4/5]' },
+  { id: '3:4', label: '3:4 Portrait', ratio: 3 / 4, cssClass: 'aspect-[3/4]' },
+  { id: '4:3', label: '4:3 Classic', ratio: 4 / 3, cssClass: 'aspect-[4/3]' },
+  { id: '9:16', label: '9:16 Vertical', ratio: 9 / 16, cssClass: 'aspect-[9/16]' },
+  { id: '16:9', label: '16:9 Landscape', ratio: 16 / 9, cssClass: 'aspect-[16/9]' },
+  { id: '16:10', label: '16:10 Wide', ratio: 16 / 10, cssClass: 'aspect-[16/10]' },
+];
+
+export function parseAspectRatio(aspectStr) {
+  if (!aspectStr) return 1;
+  if (typeof aspectStr === 'number' && Number.isFinite(aspectStr) && aspectStr > 0) {
+    return aspectStr;
+  }
+  const clean = String(aspectStr).trim();
+  const preset = ASPECT_RATIO_PRESETS.find((p) => p.id === clean);
+  if (preset) return preset.ratio;
+
+  const parts = clean.split(/[:/]/).map(Number);
+  if (parts.length === 2 && parts[0] > 0 && parts[1] > 0) {
+    return parts[0] / parts[1];
+  }
+  return 1;
+}
+
+export function getAspectCssClass(aspectStr) {
+  const clean = String(aspectStr || '1:1').trim();
+  const preset = ASPECT_RATIO_PRESETS.find((p) => p.id === clean);
+  if (preset) return preset.cssClass;
+  if (clean === '3:4') return 'aspect-[3/4]';
+  if (clean === '4:5') return 'aspect-[4/5]';
+  if (clean === '4:3') return 'aspect-[4/3]';
+  if (clean === '9:16') return 'aspect-[9/16]';
+  if (clean === '16:9') return 'aspect-[16/9]';
+  if (clean === '16:10') return 'aspect-[16/10]';
+  return 'aspect-square';
+}
+
+const TEMPLATE_SLOT_MAP = {
+  'birthday-moodboard': [
+    { aspect: '3:4', label: 'Tall Pinboard Frame' },
+    { aspect: '1:1', label: 'Square Pin Frame' },
+    { aspect: '4:5', label: 'Portrait Polaroid' },
+    { aspect: '4:3', label: 'Wide Memory Card' },
+    { aspect: '1:1', label: 'Square Mini Frame' },
+    { aspect: '4:3', label: 'Pastel Snapshot' },
+  ],
+  'birthday-scrapbook': [{ aspect: '1:1', label: 'Scrapbook Polaroid' }],
+  'memory-scrapbook': [{ aspect: '1:1', label: 'Scrapbook Polaroid' }],
+  'birthday-celebration': [{ aspect: '1:1', label: 'Celebration Frame' }],
+  'birthday-surprise-box': [{ aspect: '1:1', label: 'Memory Card' }],
+  'birthday-memories': [{ aspect: '16:9', label: 'Featured Memory Banner' }],
+
+  'love-scrapbook': [{ aspect: '4:3', label: 'Love Polaroid Frame' }],
+  'our-love-story': [
+    { aspect: '16:9', label: 'Story Cover Frame' },
+    { aspect: '4:3', label: 'Memory Frame' },
+  ],
+  'memories-timeline': [{ aspect: '4:3', label: 'Timeline Snapshot' }],
+  'forever-together': [
+    { aspect: '16:9', label: 'Hero Portrait Frame' },
+    { aspect: '4:3', label: 'Gallery Frame' },
+  ],
+  'our-journey': [{ aspect: '16:9', label: 'Chapter Cover' }],
+  'our-beautiful-beginning': [
+    { aspect: '4:3', label: 'Wedding Portrait' },
+    { aspect: '1:1', label: 'Scrapbook Polaroid' },
+  ],
+  'a-journey-of-togetherness': [
+    { aspect: '4:3', label: 'Featured Wedding Frame' },
+    { aspect: '1:1', label: 'Polaroid Snapshot' },
+  ],
+  'forever-our-favourite-couple': [
+    { aspect: '4:3', label: 'Heirloom Album Frame' },
+    { aspect: '1:1', label: 'Family Polaroid' },
+  ],
+
+  'best-friend-crazy-memories': [
+    { aspect: '3:4', label: 'Portrait Collage' },
+    { aspect: '1:1', label: 'Square Snapshot' },
+    { aspect: '4:5', label: 'Tall Polaroid' },
+    { aspect: '4:3', label: 'Wide Memory' },
+  ],
+  'best-friend-scrapbook': [{ aspect: '1:1', label: 'Bestie Polaroid' }],
+  'best-friend-quiz': [{ aspect: '1:1', label: 'Quiz Memory Card' }],
+  'best-friend-open-when': [{ aspect: '1:1', label: 'Envelope Snapshot' }],
+  'best-friend-unbreakable-duo': [{ aspect: '16:9', label: 'Duo Hero Frame' }],
+
+  'valentine-letter-for-you': [{ aspect: '4:3', label: 'Letter Memory' }],
+  'valentine-polaroid-wall': [{ aspect: '1:1', label: 'Polaroid Wall Frame' }],
+  'valentine-starlight-constellation': [{ aspect: '16:10', label: 'Constellation Frame' }],
+  'valentine-cupid-timeline': [{ aspect: '4:3', label: 'Timeline Memory' }],
+  'valentine-forever-envelope': [{ aspect: '1:1', label: 'Envelope Keepsake' }],
+
+  'thank-you-a-little-thank-you': [{ aspect: '4:3', label: 'Polaroid Memory' }],
+  'thank-you-you-made-my-day': [{ aspect: '1:1', label: 'Scrapbook Polaroid' }],
+  'thank-you-forever-grateful': [{ aspect: '1:1', label: 'Timeline Polaroid' }],
+
+  'little-celebration': [{ aspect: '4:3', label: 'Celebration Frame' }],
+  'big-achievement': [{ aspect: '1:1', label: 'Achievement Scrapbook' }],
+  'you-deserve-the-world': [{ aspect: '1:1', label: 'Milestone Scrapbook' }],
+
+  'pinterest-moodboard': [
+    { aspect: '1:1', label: 'Square Pin' },
+    { aspect: '3:4', label: 'Portrait Pin' },
+    { aspect: '1:1', label: 'Square Pin' },
+    { aspect: '4:5', label: 'Editorial Pin' },
+  ],
+  'editorial-magazine': [
+    { aspect: '16:10', label: 'Magazine Cover' },
+    { aspect: '4:5', label: 'Editorial Portrait' },
+  ],
+  'minimalist-arch': [{ aspect: '4:5', label: 'Arch Portrait' }],
+  'vintage-film': [{ aspect: '4:3', label: '35mm Film Frame' }],
+  'midnight-dark': [{ aspect: '16:10', label: 'Cinema Widescreen' }],
+  'scrapbook-journal': [{ aspect: '4:3', label: 'Journal Polaroid' }],
+  'polaroid-memories': [{ aspect: '1:1', label: 'Polaroid Frame' }],
+  'love-story-timeline': [{ aspect: '4:3', label: 'Timeline Frame' }],
+};
+
+export function getSlotSpecForTemplate(templateSlug, slotIndex = 0, customSlots = null) {
+  if (Array.isArray(customSlots) && customSlots.length > 0) {
+    const slot = customSlots[slotIndex % customSlots.length];
+    const aspect = slot?.aspect || '1:1';
+    return {
+      index: slotIndex,
+      aspect,
+      ratio: parseAspectRatio(aspect),
+      label: slot?.label || `Photo ${slotIndex + 1}`,
+      cssClass: getAspectCssClass(aspect),
+    };
+  }
+
+  const slug = String(templateSlug || '').trim().toLowerCase();
+  const list = TEMPLATE_SLOT_MAP[slug] || [{ aspect: '4:3', label: 'Memory Frame' }];
+  const spec = list[slotIndex % list.length];
+  return {
+    index: slotIndex,
+    aspect: spec.aspect,
+    ratio: parseAspectRatio(spec.aspect),
+    label: spec.label,
+    cssClass: getAspectCssClass(spec.aspect),
+  };
+}
+
+export function normalizeCropData(crop, fallbackAspect = '1:1') {
+  const x = Number.isFinite(Number(crop?.x)) ? Math.min(100, Math.max(0, Number(crop.x))) : 50;
+  const y = Number.isFinite(Number(crop?.y)) ? Math.min(100, Math.max(0, Number(crop.y))) : 50;
+  const zoom = Number.isFinite(Number(crop?.zoom)) ? Math.min(3, Math.max(1, Number(crop.zoom))) : 1;
+  const aspect = crop?.aspect || fallbackAspect;
+  return {
+    x,
+    y,
+    zoom,
+    aspect,
+    ratio: parseAspectRatio(aspect),
+  };
+}

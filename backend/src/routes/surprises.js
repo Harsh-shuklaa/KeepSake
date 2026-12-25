@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
 import { supaRest } from '../lib/supabaseAdmin.js';
+import { assertSurpriseOwnerOrGuest, extractGuestSessionId } from '../lib/surpriseAccess.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import {
   assertPasscodeNotLocked,
@@ -41,6 +42,58 @@ const generateUniqueSlug = async (senderName, receiverName, customSlug = null) =
   return `${base || 'surprise'}-${Date.now().toString(36)}`;
 };
 
+export const buildPublicSlugBase = (occasion, receiverName, senderName, customSlug = null) => {
+  if (customSlug && String(customSlug).trim()) {
+    return String(customSlug)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 48) || 'surprise';
+  }
+  const cleanOccasion = String(occasion || 'surprise')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const cleanReceiver = String(receiverName || senderName || 'you')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return `${cleanOccasion || 'surprise'}-for-${cleanReceiver || 'you'}`.slice(0, 48);
+};
+
+export const generatePublicPublishSlug = async ({
+  occasion,
+  receiverName,
+  senderName,
+  customSlug = null,
+  excludeId = null,
+  checkExistsFn = null,
+}) => {
+  const base = buildPublicSlugBase(occasion, receiverName, senderName, customSlug);
+  const checkTaken =
+    checkExistsFn ||
+    (async (candidate) => {
+      const rows = await supaRest(
+        `surprises?or=(id.eq.${encodeURIComponent(candidate)},slug.eq.${encodeURIComponent(candidate)})&select=id`
+      ).catch(() => []);
+      return (rows || []).some((r) => r.id !== excludeId);
+    });
+
+  if (!(await checkTaken(base))) return base;
+
+  for (let i = 2; i <= 5; i++) {
+    const candidate = `${base}-${i}`;
+    if (!(await checkTaken(candidate))) return candidate;
+  }
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const candidate = `${base}-${crypto.randomBytes(2).toString('hex')}`;
+    if (!(await checkTaken(candidate))) return candidate;
+  }
+
+  return `${base}-${Date.now().toString(36)}`;
+};
+
 const sanitizePublicSurprise = (row) => ({
   id: row.id,
   slug: row.slug || row.id,
@@ -63,6 +116,7 @@ export async function handleSurpriseRoutes(req, res, url, send) {
   if (req.method === 'POST' && url === '/api/surprises') {
     const user = await optionalAuth(req);
     const body = await readJsonBody(req);
+    const guestSessionId = extractGuestSessionId(req, body);
     const validated = validateSurprisePayload(body);
 
     if (validated.customSlug) {
@@ -108,6 +162,7 @@ export async function handleSurpriseRoutes(req, res, url, send) {
         config: {
           ...validated.config,
           musicUrl: validated.config.musicUrl || '',
+          ...(!user && guestSessionId ? { guestSessionId } : {}),
         },
         password_hash: passwordHash,
         password_hint: passwordHash ? validated.passwordHint : null,
@@ -143,16 +198,19 @@ export async function handleSurpriseRoutes(req, res, url, send) {
     return send(200, { surprises: (rows || []).map(sanitizePublicSurprise) });
   }
 
-  // Get Single Owned Surprise for Editing
+  // Get Single Owned Surprise for Editing (Owner or Guest Session)
   if (req.method === 'GET' && /^\/api\/surprises\/[^/]+$/.test(url)) {
-    const user = await requireAuth(req);
+    const user = await optionalAuth(req);
+    const guestSessionId = extractGuestSessionId(req);
+    if (!user && !guestSessionId) {
+      throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
+    }
     const id = url.split('/').pop();
     const rows = await supaRest(`surprises?id=eq.${encodeURIComponent(id)}&select=*`, {
-      token: user.accessToken,
+      token: user?.accessToken || null,
     });
     const surprise = rows?.[0];
-    if (!surprise) throw new AppError(404, 'Surprise not found', 'NOT_FOUND');
-    if (surprise.user_id !== user.id) throw new AppError(403, 'Forbidden', 'FORBIDDEN');
+    assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
 
     let planMaxEdits = getMaxEditsForPlan(surprise.plan_id);
     if (surprise.plan_id) {
@@ -239,18 +297,21 @@ export async function handleSurpriseRoutes(req, res, url, send) {
     return send(200, { deleted: true, id });
   }
 
-  // Update Surprise (Plan, ownership, and atomic edit limit enforced)
+  // Update Surprise (Plan, ownership or guest session, and atomic edit limit enforced)
   if (req.method === 'PATCH' && /^\/api\/surprises\/[^/]+$/.test(url)) {
-    const user = await requireAuth(req);
-    const id = url.split('/').pop();
+    const user = await optionalAuth(req);
     const body = await readJsonBody(req);
+    const guestSessionId = extractGuestSessionId(req, body);
+    if (!user && !guestSessionId) {
+      throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
+    }
+    const id = url.split('/').pop();
 
     const existingRows = await supaRest(`surprises?id=eq.${encodeURIComponent(id)}&select=*`, {
-      token: user.accessToken,
+      token: user?.accessToken || null,
     });
     const existing = existingRows?.[0];
-    if (!existing) throw new AppError(404, 'Surprise not found', 'NOT_FOUND');
-    if (existing.user_id !== user.id) throw new AppError(403, 'Forbidden', 'FORBIDDEN');
+    assertSurpriseOwnerOrGuest(existing, user, guestSessionId);
 
     let plan = null;
     if (existing.plan_id) {
@@ -330,18 +391,25 @@ const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.tr
     // Atomically validate edit limit and reserve an edit slot (prevents race conditions)
     const editSlot = await consumeEditSlotAtomic({
       surpriseId: id,
-      userId: user.id,
+      userId: user?.id || null,
       currentEditCount: existing.edit_count || 0,
       maxEdits,
-      token: user.accessToken,
+      token: user?.accessToken || null,
       supaRestFn: supaRest,
     });
+
+    if (user?.id && !existing.user_id) {
+      updates.user_id = user.id;
+    }
+    if (!user && guestSessionId && updates.config && !updates.config.guestSessionId) {
+      updates.config.guestSessionId = guestSessionId;
+    }
 
     let updated;
     try {
       updated = await supaRest(`surprises?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        token: user.accessToken,
+        token: user?.accessToken || null,
         prefer: 'return=representation',
         body: updates,
       });
@@ -354,7 +422,7 @@ const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.tr
     if (Array.isArray(updates.config?.sections)) {
       await supaRest(`surprise_sections?surprise_id=eq.${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        token: user.accessToken,
+        token: user?.accessToken || null,
       }).catch(() => {});
       if (updates.config.sections.length > 0) {
         const sectionRows = updates.config.sections.map((sec, idx) => ({
@@ -365,7 +433,7 @@ const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.tr
         }));
         await supaRest('surprise_sections', {
           method: 'POST',
-          token: user.accessToken,
+          token: user?.accessToken || null,
           body: sectionRows,
         }).catch(() => {});
       }
@@ -386,27 +454,131 @@ const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.tr
     });
   }
 
-  // Publish Surprise (Requires verified payment!)
+  // Publish Surprise (Requires verified payment; supports owner & guest session; idempotent)
   if (req.method === 'POST' && /^\/api\/surprises\/[^/]+\/publish$/.test(url)) {
-    const user = await requireAuth(req);
+    const user = await optionalAuth(req);
+    const body = await readJsonBody(req).catch(() => ({}));
+    const guestSessionId = extractGuestSessionId(req, body);
+    if (!user && !guestSessionId) {
+      throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
+    }
+
     const id = url.split('/')[3];
     const rows = await supaRest(`surprises?id=eq.${encodeURIComponent(id)}&select=*`, {
-      token: user.accessToken,
+      token: user?.accessToken || null,
     });
     const surprise = rows?.[0];
-    if (!surprise) throw new AppError(404, 'Surprise not found', 'NOT_FOUND');
-    if (surprise.user_id !== user.id) throw new AppError(403, 'Forbidden', 'FORBIDDEN');
+    assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
+
     if (!surprise.is_paid) {
       throw new AppError(402, 'Payment required before publishing', 'PAYMENT_REQUIRED');
     }
 
+    // Idempotent handling for duplicate publish requests
+    if (surprise.status === 'published' && !body.forceRepublish) {
+      return send(200, {
+        surprise: sanitizePublicSurprise(surprise),
+        publicSlug: surprise.slug || surprise.id,
+        alreadyPublished: true,
+      });
+    }
+
+    const UUID_REGEX_PUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const toUuidOrNullPub = (val) => (typeof val === 'string' && UUID_REGEX_PUB.test(val.trim()) ? val.trim() : null);
+
+    let plan = null;
+    if (surprise.plan_id) {
+      const plans = await supaRest(`plans?id=eq.${encodeURIComponent(surprise.plan_id)}&select=*`).catch(() => []);
+      plan = plans?.[0] || null;
+    }
+
+    if (plan && Array.isArray(body.photos) && body.photos.length > plan.max_photos) {
+      throw new AppError(400, `Your plan allows up to ${plan.max_photos} photos`, 'PHOTO_LIMIT_EXCEEDED');
+    }
+
+    const effectiveCustomSlug =
+      body.customSlug && plan?.allow_custom_slug !== false ? sanitizeText(body.customSlug) : null;
+
+    const mergedConfig =
+      body.config && typeof body.config === 'object'
+        ? {
+            ...(surprise.config || {}),
+            ...body.config,
+            ...(surprise.config?.guestSessionId ? { guestSessionId: surprise.config.guestSessionId } : {}),
+          }
+        : surprise.config || {};
+
+    const finalSender = body.senderName !== undefined ? sanitizeText(body.senderName).slice(0, 80) : surprise.sender_name;
+    const finalReceiver = body.receiverName !== undefined ? sanitizeText(body.receiverName).slice(0, 80) : surprise.receiver_name;
+    const finalOccasion = mergedConfig?.occasion || 'surprise';
+
+    const publicSlug = await generatePublicPublishSlug({
+      occasion: finalOccasion,
+      receiverName: finalReceiver,
+      senderName: finalSender,
+      customSlug: effectiveCustomSlug,
+      excludeId: surprise.id,
+    });
+
+    const publishUpdates = {
+      status: 'published',
+      slug: publicSlug,
+      updated_at: new Date().toISOString(),
+      ...(user?.id && !surprise.user_id ? { user_id: user.id } : {}),
+      ...(body.senderName !== undefined ? { sender_name: finalSender } : {}),
+      ...(body.receiverName !== undefined ? { receiver_name: finalReceiver } : {}),
+      ...(body.title !== undefined ? { title: sanitizeText(body.title).slice(0, 150) } : {}),
+      ...(body.occasionId !== undefined ? { occasion_id: toUuidOrNullPub(body.occasionId) } : {}),
+      ...(body.templateId !== undefined ? { template_id: toUuidOrNullPub(body.templateId) } : {}),
+      ...(Array.isArray(body.letter) ? { letter: body.letter } : {}),
+      ...(Array.isArray(body.photos) ? { photos: body.photos } : {}),
+      ...(body.config && typeof body.config === 'object' ? { config: mergedConfig } : {}),
+      ...(body.publishAt !== undefined ? { publish_at: body.publishAt || null } : {}),
+    };
+
+    if (body.clearPassword === true) {
+      publishUpdates.password_hash = null;
+      publishUpdates.password_hint = null;
+    } else if (typeof body.password === 'string' && body.password.trim().length > 0) {
+      publishUpdates.password_hash = hashPassword(body.password.trim());
+    }
+    if (body.clearPassword !== true && (body.passwordHint !== undefined || body.password_hint !== undefined)) {
+      const hintVal = sanitizeText(body.passwordHint ?? body.password_hint ?? '').slice(0, 160);
+      publishUpdates.password_hint = hintVal || null;
+    }
+
     const updated = await supaRest(`surprises?id=eq.${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      token: user.accessToken,
+      token: user?.accessToken || null,
       prefer: 'return=representation',
-      body: { status: 'published', updated_at: new Date().toISOString() },
+      body: publishUpdates,
     });
-    return send(200, { surprise: sanitizePublicSurprise(updated[0]) });
+
+    if (Array.isArray(mergedConfig?.sections)) {
+      await supaRest(`surprise_sections?surprise_id=eq.${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        token: user?.accessToken || null,
+      }).catch(() => {});
+      if (mergedConfig.sections.length > 0) {
+        const sectionRows = mergedConfig.sections.map((sec, idx) => ({
+          surprise_id: id,
+          section_type: sec.type,
+          sort_order: idx,
+          payload: sec,
+        }));
+        await supaRest('surprise_sections', {
+          method: 'POST',
+          token: user?.accessToken || null,
+          body: sectionRows,
+        }).catch(() => {});
+      }
+    }
+
+    const updatedRow = updated?.[0] || { ...surprise, ...publishUpdates };
+    return send(200, {
+      surprise: sanitizePublicSurprise(updatedRow),
+      publicSlug: updatedRow.slug || updatedRow.id,
+    });
   }
 
   // Unpublish Surprise

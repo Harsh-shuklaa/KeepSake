@@ -1,0 +1,640 @@
+﻿<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keepsake â€” Mobile Homepage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="58ce86e6a0d4cbd5===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#25221F',
+        'on-primary': '#FFFFFF',
+        'accent': '#DFAE9F',
+        'on-accent': '#25221F',
+        'accent-soft': '#FFEDE8',
+        'secondary': '#E9DFD2',
+        'on-secondary': '#25221F',
+        'gold': '#C6A46D',
+        'on-gold': '#25221F',
+        'gold-soft': '#FFEED9',
+        'surface': '#FAF8F5',
+        'surface-elevated': '#FFFFFF',
+        'surface-low': '#F5F1EC',
+        'surface-high': '#E4DCD1',
+        'on-surface': '#25221F',
+        'on-surface-muted': '#625E5A',
+        'outline': '#CCC5C0',
+        'outline-subtle': '#E8E1DC',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'section-sm': '64px',
+        'section-lg': '96px',
+      },
+      fontFamily: {
+        'display': ['"Playfair Display"', 'sans-serif'],
+        'headline': ['"Playfair Display"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['60px', { lineHeight: '68px', letterSpacing: '-0.8px', fontWeight: '500' }],
+        'display-xl-mobile': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'card-hover': '350ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-hover': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'card-hover': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen w-full overflow-x-hidden">
+
+    <!-- Compact Mobile Navbar -->
+    <header class="sticky top-0 z-50 bg-surface/95 border-b border-outline-subtle">
+      <div class="px-5 h-16 flex items-center justify-between gap-sm">
+        <a href="#top" class="flex items-center gap-xs">
+          <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect x="2" y="4" width="24" height="20" rx="4" stroke="#25221F" stroke-width="1.5" fill="#FFFFFF"></rect>
+            <path d="M14 19.2C14 19.2 8.5 15.6 8.5 12.1C8.5 10.5 9.8 9.3 11.3 9.3C12.4 9.3 13.4 9.9 14 10.8C14.6 9.9 15.6 9.3 16.7 9.3C18.2 9.3 19.5 10.5 19.5 12.1C19.5 15.6 14 19.2 14 19.2Z" fill="#DFAE9F" stroke="#25221F" stroke-width="1.2"></path>
+          </svg>
+          <span class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Keepsake</span>
+        </a>
+
+        <div class="flex items-center gap-sm">
+          <a href="#create" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center rounded-full bg-accent text-on-accent px-4 py-2 font-label text-label-md">
+            <span data-design-text-token="label-md">Create a Gift</span>
+          </a>
+          <button id="mobile-menu-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open menu" aria-expanded="false" class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-outline-subtle bg-surface-elevated text-on-surface">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Expandable Mobile Drawer -->
+      <nav id="mobile-menu" hidden aria-label="Mobile navigation" class="px-5 py-4 bg-surface-elevated border-t border-outline-subtle flex flex-col gap-md">
+        <a href="#top" class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Home</a>
+        <a href="#occasions" class="font-label text-label-lg text-on-surface-muted" data-design-text-token="label-lg">Explore Occasions</a>
+        <a href="#how-it-works" class="font-label text-label-lg text-on-surface-muted" data-design-text-token="label-lg">How It Works</a>
+        <a href="#pricing" class="font-label text-label-lg text-on-surface-muted" data-design-text-token="label-lg">Pricing</a>
+        <div class="pt-sm border-t border-outline-subtle flex items-center justify-between">
+          <a href="#my-gifts" class="font-label text-label-md text-on-surface-muted" data-design-text-token="label-md">My Gifts</a>
+          <a href="#sign-in" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Sign In</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="top">
+      <!-- Responsive Hero -->
+      <section class="px-5 pt-xl pb-section-sm flex flex-col gap-xl">
+        <div class="flex flex-col items-start gap-md">
+          <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center rounded-full bg-secondary text-on-secondary px-3.5 py-1 font-label text-label-sm uppercase">
+            <span data-design-text-token="label-sm">MAKE EVERY MOMENT SPECIAL</span>
+          </span>
+
+          <h1 class="font-display text-display-xl-mobile text-on-surface text-balance" data-design-text-token="display-xl-mobile">
+            Some Feelings Deserve More Than Just a <em class="italic font-normal">Message.</em>
+          </h1>
+
+          <p class="font-body text-body-md text-on-surface-muted text-pretty" data-design-text-token="body-md">
+            Create beautiful personalized digital gifts filled with memories, heartfelt messages and little surprises for the people who matter most.
+          </p>
+
+          <div class="flex flex-col w-full gap-sm pt-xs">
+            <a href="#templates" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center rounded-full bg-accent text-on-accent px-6 py-3.5 font-label text-label-lg">
+              <span data-design-text-token="label-lg">Create Your Gift</span>
+            </a>
+            <a href="#templates" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full inline-flex items-center justify-center rounded-full border border-primary bg-transparent text-primary px-6 py-3.5 font-label text-label-lg">
+              <span data-design-text-token="label-lg">Explore Templates</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-xs pt-xs text-on-surface-muted">
+            <div class="flex items-center gap-xs">
+              <span class="material-symbols-outlined text-base text-gold" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-sm" data-design-text-token="body-sm">No design skills needed.</span>
+            </div>
+            <div class="flex items-center gap-xs">
+              <span class="material-symbols-outlined text-base text-gold" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-sm" data-design-text-token="body-sm">Personalize in minutes.</span>
+            </div>
+            <div class="flex items-center gap-xs">
+              <span class="material-symbols-outlined text-base text-gold" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-sm" data-design-text-token="body-sm">Share with one simple link.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Hero Gift Mockup Stack -->
+        <div class="rounded-xl bg-secondary/50 border border-outline-subtle p-4 flex flex-col gap-md">
+          <!-- Birthday Preview -->
+          <div class="rounded-lg bg-surface-elevated border border-outline-subtle overflow-hidden shadow-sm">
+            <div class="bg-surface-low px-3 py-2 border-b border-outline-subtle flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">keepsake.gift/maya-26</span>
+              <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Birthday</span>
+            </div>
+            <div class="p-4 flex flex-col gap-sm">
+              <h2 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Happy 26th, Maya!</h2>
+              <img src="[BASE64_IMG]" alt="Birthday cake with sparklers" class="w-full h-36 object-cover rounded" data-stitch-original-src="8985be1148d74f81===../../images/hero_memory_cake.jpg">
+            </div>
+          </div>
+
+          <!-- Two Compact Previews Side-by-Side -->
+          <div class="grid grid-cols-2 gap-sm">
+            <div class="rounded-lg bg-surface-elevated border border-outline-subtle p-3">
+              <img src="[BASE64_IMG]" alt="Anniversary Polaroid" class="w-full h-20 object-cover rounded-sm mb-2" data-stitch-original-src="1571af5996ea5f27===../../images/hero_memory_couple.jpg">
+              <p class="font-headline text-body-sm text-on-surface" data-design-text-token="body-sm">Four Years of Us</p>
+              <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Anniversary</p>
+            </div>
+            <div class="rounded-lg bg-accent-soft border border-accent/40 p-3 flex flex-col justify-between">
+              <span class="material-symbols-outlined text-lg text-accent" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">mail</span>
+              <div>
+                <p class="font-headline text-body-sm text-on-surface" data-design-text-token="body-sm">Open When...</p>
+                <p class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Sealed Letter</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2-Column Occasion Cards -->
+      <section id="occasions" class="px-5 py-section-sm border-t border-outline-subtle">
+        <div class="mb-lg">
+          <h2 class="font-display text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">What Are We Celebrating Today?</h2>
+          <p class="font-body text-body-md text-on-surface-muted mt-xs" data-design-text-token="body-md">Every special moment deserves its own little surprise.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Birthday" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="a9b65c85460b036d===../../images/occ_birthday.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Birthday</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">Wishes &amp; reels</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Anniversary" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="2d84588448de1f7f===../../images/occ_anniversary.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Anniversary</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">Shared chapters</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCpsy36vntLAgnl2NeLhbrzAnXOkb4qKiihPyuLLPWKKYMjkK-DCBadMo63f0qrADWt8sizO9EsmH59kQblw_QozHflpHTQIQREXb3TJrZ_6NsXlcdjnQdQsVpgUI7ZdyOKLmMs8YkqCyMsSd9SZR0wQXTACXoRft3P2wJFoUJuf5ug55gvUGztfDazruEkeMddId1AIKbK2B4Czep5rAFR9vbj5aBli49eD3sefr13FK4S_PLD-PCA" alt="Open When" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="fad6376cf8250005===../../images/occ_open_when.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Open When</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">Sealed letters</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="[BASE64_IMG]" alt="Thank You" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="3638d4f02d1366a3===../../images/occ_thank_you.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Thank You</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">Warm gratitude</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDAavc2z73jcmAOeosORU1qPc5G4-JdqzKTUOuprYszSVlbdqeteWDYXkCfNOGGQUqRWQnvMpv1E8fngC4kW2RiszIUhmsIB3Tq20GTpxPsfwAUotI4dZGlz58Auh9ohvBxcokD7RuuDLcIlT55TSIwJJJhWdeM_w62718EA0tvin0BrWUeHzGwSnhCc9E7vnhHpsMF1rTQDv1096Mf7IYTsx79XsisNLnfG9v9unHrQ3tezU3BxM4id3k3cww" alt="Congratulations" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="00383a5abaac3a32===../../images/occ_congratulations.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Congrats</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">Big milestones</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCjaTi-Am6W6Jg7erj8C8_PP6ZhL0XUsvvaXIKTGZdNtxz2Vty0-lkpUOKolmnnxm87k1_aSb5DMLJWpVAidjhTg2DLwms9sWkO4DniGIlo8P7_HfvfJkBUSpcCZYZvy7wWXkUQ99lm7NFLgArWgXtp5TPY-ASr0jEyY31GnuCvcJMbYQ2JrF3FJKhgZvC_if_gAQt51Nt6Ok_fqrgMg4HKjo3TGc2HvDwhyqtHdhg17Eybr-FbjUkc3A" alt="Valentine&#39;s Day" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="47984bd7c5d3f380===../../images/occ_valentines.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Valentine&#39;s</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">Love notes</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBTFnAEMdzTKUyfyDiJYY4r4GmZ1KLwBpCIm9gwfMtptX2EuHpXc33aiydwpZtVs3ryPh0qQ1mHAugtZyEjE_c5I__Dgkl-1VQiMmUuZ0Yu5RAWKJY0f8iHbiyx2oyX04qqo04zC1KgU6iZ6ogbuwxqV91JEjurl-MbdGz5LcB6x6N5HxYsP895UGXWxOdlSDRv2RWKiQOqN9w1zKzs-b45Gd8jOnUaY3DL8-B9NsyBRl1wRjCY" alt="Wedding" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="25925e063c127d19===../../images/occ_wedding.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Wedding</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">Newlywed album</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCx-u0QAc6M9FM20d0XPqkAndLwSGcq3K0g4Ak-J_Xk6Wi74liItpiJRqcvIaD_eAs6T7TlfDSuQA785I0KDNqaZfo-_6orHQmoSx7f7UAbMVvH3dbEPTu8d1hgvEh7S721CzL86Ca7d3CNgNWlQH6wdA4Af0twZtvaQ_nBba0FeaG_7fKe4MtfUR-pvdU9pI12mB_txZsvmiAeItIXMpLYvrE_Lz71RfKkRdr5ah9P1vUw3NoUYtJm" alt="Friendship" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="381473cdca08e18a===../../images/occ_friendship.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Friendship</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">Inside jokes</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBMd-TYvDPowxJ6smqHHI2GiHC2tVyoSUCDMKoDF8tzRWpx6x5ji69NsQe86amsxs8Zz0XnMCj-iMVzbiK3r-MbRIV4I9H67iXMF-sPf7dnTSfk7Y9Xc3NKbgJLiCjjjYibZH8Fcfe_4MKvTzhqPNoIQNug2HDJr61wfvtsTozt5dhk3K6C-vwtH3lY876ERArCCwcnOV8zthVzx9TB5zMmn8k6O01yB9wv1ej8mCTarCi_vpiqv5frmw" alt="Mother&#39;s Day" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="bd47166665bfd34b===../../images/occ_mothers_day.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Mother&#39;s Day</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">For Mom</p>
+            </div>
+          </a>
+
+          <a href="#templates" class="relative block h-44 overflow-hidden rounded-lg bg-primary text-on-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBMWVeoSSjJtjzHwxL6WqysQwWXt7gwrEldzyJRR-m3CpFlwgIMcJIaOFer1dVG4jg_1mjshM3ti1f5BZD7Ix64yZhp9Xl7Iya8JK2AsP_FC3F6PC3otq4OlrORZcm3RLQwqSAwQtrCszX681frVCxXXWb9a5i5fcapazgi_Q0LYPQTMEUHXe-k5n8PJLMhCJI-6ePbIQ3eRNyXUDicS53fMSjD8FayO-QXy-5HNHcyJ9q-DOlRCZFsS6s" alt="Father&#39;s Day" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="67a04c7e819f3445===../../images/occ_fathers_day.jpg">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/30 to-transparent"></div>
+            <div class="relative h-full p-3.5 flex flex-col justify-end">
+              <h3 class="font-headline text-headline-sm text-on-primary" data-design-text-token="headline-sm">Father&#39;s Day</h3>
+              <p class="font-label text-label-sm text-on-primary/85" data-design-text-token="label-sm">For Dad</p>
+            </div>
+          </a>
+        </div>
+
+        <a href="#templates" class="mt-lg w-full inline-flex items-center justify-center rounded-full border border-primary py-3 px-6 font-label text-label-lg text-primary" data-design-text-token="label-lg">View All Occasions</a>
+      </section>
+
+      <!-- Horizontally Scrollable Template Previews -->
+      <section id="templates" class="bg-surface-low py-section-sm border-t border-outline-subtle">
+        <div class="px-5 mb-lg">
+          <h2 class="font-display text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">A Little Inspiration for Your Next Surprise</h2>
+          <p class="font-body text-body-sm text-on-surface-muted mt-xs" data-design-text-token="body-sm">Swipe to explore personalized templates</p>
+        </div>
+
+        <div class="flex overflow-x-auto snap-x snap-mandatory gap-md px-5 pb-sm">
+          <!-- Card 1 -->
+          <article class="w-72 shrink-0 snap-start rounded-xl bg-surface-elevated border border-outline-subtle p-4 flex flex-col justify-between gap-md">
+            <div class="rounded-lg bg-surface border border-outline-subtle p-3">
+              <img src="[BASE64_IMG]" alt="A Lifetime of Love" class="w-full h-36 object-cover rounded-sm mb-2" data-stitch-original-src="2d84588448de1f7f===../../images/occ_anniversary.jpg">
+              <span class="font-label text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Anniversary</span>
+              <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">A Lifetime of Love</h3>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">From â‚¹79</span>
+              <a href="#showcase" class="rounded-full border border-primary px-4 py-1.5 font-label text-label-md text-primary" data-design-text-token="label-md">View Template</a>
+            </div>
+          </article>
+
+          <!-- Card 2 -->
+          <article class="w-72 shrink-0 snap-start rounded-xl bg-surface-elevated border border-outline-subtle p-4 flex flex-col justify-between gap-md">
+            <div class="rounded-lg bg-accent-soft/50 border border-outline-subtle p-3">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCpsy36vntLAgnl2NeLhbrzAnXOkb4qKiihPyuLLPWKKYMjkK-DCBadMo63f0qrADWt8sizO9EsmH59kQblw_QozHflpHTQIQREXb3TJrZ_6NsXlcdjnQdQsVpgUI7ZdyOKLmMs8YkqCyMsSd9SZR0wQXTACXoRft3P2wJFoUJuf5ug55gvUGztfDazruEkeMddId1AIKbK2B4Czep5rAFR9vbj5aBli49eD3sefr13FK4S_PLD-PCA" alt="Open When You&#39;re Sad" class="w-full h-36 object-cover rounded-sm mb-2" data-stitch-original-src="fad6376cf8250005===../../images/occ_open_when.jpg">
+              <span class="font-label text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Open When</span>
+              <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Open When You&#39;re Sad</h3>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">From â‚¹49</span>
+              <a href="#showcase" class="rounded-full border border-primary px-4 py-1.5 font-label text-label-md text-primary" data-design-text-token="label-md">View Template</a>
+            </div>
+          </article>
+
+          <!-- Card 3 -->
+          <article class="w-72 shrink-0 snap-start rounded-xl bg-surface-elevated border border-outline-subtle p-4 flex flex-col justify-between gap-md">
+            <div class="rounded-lg bg-gold-soft/50 border border-outline-subtle p-3">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDAavc2z73jcmAOeosORU1qPc5G4-JdqzKTUOuprYszSVlbdqeteWDYXkCfNOGGQUqRWQnvMpv1E8fngC4kW2RiszIUhmsIB3Tq20GTpxPsfwAUotI4dZGlz58Auh9ohvBxcokD7RuuDLcIlT55TSIwJJJhWdeM_w62718EA0tvin0BrWUeHzGwSnhCc9E7vnhHpsMF1rTQDv1096Mf7IYTsx79XsisNLnfG9v9unHrQ3tezU3BxM4id3k3cww" alt="You Did It!" class="w-full h-36 object-cover rounded-sm mb-2" data-stitch-original-src="00383a5abaac3a32===../../images/occ_congratulations.jpg">
+              <span class="font-label text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Congratulations</span>
+              <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">You Did It!</h3>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">From â‚¹49</span>
+              <a href="#showcase" class="rounded-full border border-primary px-4 py-1.5 font-label text-label-md text-primary" data-design-text-token="label-md">View Template</a>
+            </div>
+          </article>
+
+          <!-- Card 4 -->
+          <article class="w-72 shrink-0 snap-start rounded-xl bg-surface-elevated border border-outline-subtle p-4 flex flex-col justify-between gap-md">
+            <div class="rounded-lg bg-secondary/50 border border-outline-subtle p-3">
+              <img src="[BASE64_IMG]" alt="A Little Note of Gratitude" class="w-full h-36 object-cover rounded-sm mb-2" data-stitch-original-src="3638d4f02d1366a3===../../images/occ_thank_you.jpg">
+              <span class="font-label text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Thank You</span>
+              <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">A Little Note of Gratitude</h3>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">From â‚¹49</span>
+              <a href="#showcase" class="rounded-full border border-primary px-4 py-1.5 font-label text-label-md text-primary" data-design-text-token="label-md">View Template</a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Vertical Bento Layout -->
+      <section class="px-5 py-section-sm flex flex-col gap-md">
+        <h2 class="font-display text-display-lg-mobile text-on-surface mb-xs" data-design-text-token="display-lg-mobile">Not Just a Gift. An Experience.</h2>
+
+        <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-5 flex flex-col gap-md">
+          <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Heartfelt Letters</h3>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Write unhurried letters styled like fine cotton stationery with wax-seal reveals.</p>
+          <div class="rounded-lg bg-surface p-4 border border-outline-subtle">
+            <p class="font-headline italic text-body-md text-on-surface" data-design-text-token="body-md">&#34;Dear Aarav, thank you for every quiet morning coffee...&#34;</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-secondary border border-outline-subtle p-5 flex flex-col gap-md">
+          <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Beautiful Memories</h3>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Layer Polaroid frames with handwritten captions and dates.</p>
+          <div class="grid grid-cols-2 gap-sm">
+            <div class="rounded bg-surface-elevated p-1.5 border border-outline-subtle -rotate-2">
+              <img src="[BASE64_IMG]" alt="Memory 1" class="w-full h-24 object-cover rounded-sm" data-stitch-original-src="1571af5996ea5f27===../../images/hero_memory_couple.jpg">
+            </div>
+            <div class="rounded bg-surface-elevated p-1.5 border border-outline-subtle rotate-2">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCx-u0QAc6M9FM20d0XPqkAndLwSGcq3K0g4Ak-J_Xk6Wi74liItpiJRqcvIaD_eAs6T7TlfDSuQA785I0KDNqaZfo-_6orHQmoSx7f7UAbMVvH3dbEPTu8d1hgvEh7S721CzL86Ca7d3CNgNWlQH6wdA4Af0twZtvaQ_nBba0FeaG_7fKe4MtfUR-pvdU9pI12mB_txZsvmiAeItIXMpLYvrE_Lz71RfKkRdr5ah9P1vUw3NoUYtJm" alt="Memory 2" class="w-full h-24 object-cover rounded-sm" data-stitch-original-src="381473cdca08e18a===../../images/occ_friendship.jpg">
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-accent-soft border border-accent/30 p-5 flex flex-col gap-md">
+          <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Little Surprises</h3>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Hide secret coupons, tap-to-reveal notes, and voice memos.</p>
+          <div class="rounded-lg bg-surface-elevated border border-outline-subtle p-3 flex items-center justify-between">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Voice Note â€¢ 0:42</span>
+            <span class="material-symbols-outlined text-primary" aria-hidden="true">play_circle</span>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-5 flex flex-col gap-md">
+          <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Your Personal Touch</h3>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Match their favorite palette and publish on a custom link.</p>
+          <div class="flex items-center justify-between rounded-lg bg-surface border border-outline-subtle p-3">
+            <div class="flex items-center gap-xs">
+              <span class="w-6 h-6 rounded-full bg-accent border border-primary"></span>
+              <span class="w-6 h-6 rounded-full bg-gold"></span>
+              <span class="w-6 h-6 rounded-full bg-secondary"></span>
+            </div>
+            <span class="font-label text-label-sm text-on-surface" data-design-text-token="label-sm">keepsake.gift/for-maya</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vertical How It Works Steps -->
+      <section id="how-it-works" class="bg-surface-low px-5 py-section-sm border-t border-outline-subtle">
+        <h2 class="font-display text-display-lg-mobile text-on-surface mb-lg" data-design-text-token="display-lg-mobile">Your Gift, Made in Just a Few Steps.</h2>
+
+        <div class="flex flex-col gap-md">
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4 flex items-start gap-md">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-accent-soft text-on-surface font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">01</span>
+            <div>
+              <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Choose</h3>
+              <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">Select an occasion and template.</p>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4 flex items-start gap-md">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-accent-soft text-on-surface font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">02</span>
+            <div>
+              <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Personalize</h3>
+              <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">Add names, photos and messages.</p>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4 flex items-start gap-md">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-accent-soft text-on-surface font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">03</span>
+            <div>
+              <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Preview</h3>
+              <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">See your gift before publishing.</p>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4 flex items-start gap-md">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-accent-soft text-on-surface font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">04</span>
+            <div>
+              <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Share</h3>
+              <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">Complete payment and share your unique gift link.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stacked Pricing Cards -->
+      <section id="pricing" class="px-5 py-section-sm flex flex-col gap-md">
+        <div class="mb-xs">
+          <h2 class="font-display text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">A Little Something for Every Budget.</h2>
+          <p class="font-body text-body-sm text-on-surface-muted mt-xs" data-design-text-token="body-sm">One-time payment per gift. Each template offers tailored features.</p>
+        </div>
+
+        <article class="rounded-xl bg-surface-elevated border border-outline-subtle p-5 flex flex-col gap-md">
+          <div class="flex items-baseline justify-between">
+            <span class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">BASIC</span>
+            <span class="font-display text-headline-lg-mobile text-on-surface tabular-nums" data-design-text-token="headline-lg-mobile">â‚¹49</span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Essential digital gift experience.</p>
+          <a href="#templates" class="w-full text-center rounded-full border border-primary py-2.5 font-label text-label-md text-primary" data-design-text-token="label-md">Explore Templates</a>
+        </article>
+
+        <article class="rounded-xl bg-surface-elevated border-2 border-gold p-5 flex flex-col gap-md shadow-sm">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-sm">
+              <span class="font-label text-label-sm uppercase text-on-surface" data-design-text-token="label-sm">PREMIUM</span>
+              <span class="rounded-full bg-gold text-on-gold px-2.5 py-0.5 font-label text-label-sm uppercase" data-design-text-token="label-sm">Most Popular</span>
+            </div>
+            <span class="font-display text-headline-lg-mobile text-on-surface tabular-nums" data-design-text-token="headline-lg-mobile">â‚¹79</span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">More memories and interactive experiences.</p>
+          <a href="#templates" class="w-full text-center rounded-full bg-accent text-on-accent py-2.5 font-label text-label-md" data-design-text-token="label-md">Explore Templates</a>
+        </article>
+
+        <article class="rounded-xl bg-surface-elevated border border-outline-subtle p-5 flex flex-col gap-md">
+          <div class="flex items-baseline justify-between">
+            <span class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">ULTIMATE</span>
+            <span class="font-display text-headline-lg-mobile text-on-surface tabular-nums" data-design-text-token="headline-lg-mobile">â‚¹99</span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Complete personalized digital experience.</p>
+          <a href="#templates" class="w-full text-center rounded-full border border-primary py-2.5 font-label text-label-md text-primary" data-design-text-token="label-md">Explore Templates</a>
+        </article>
+      </section>
+
+      <!-- Mobile-Friendly Demo Previews -->
+      <section id="showcase" class="bg-secondary/50 px-5 py-section-sm border-t border-outline-subtle flex flex-col gap-md">
+        <h2 class="font-display text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">See the Magic Before You Create It.</h2>
+
+        <div class="rounded-xl bg-surface-elevated border border-outline-subtle overflow-hidden">
+          <div class="px-3.5 py-2 bg-surface-low border-b border-outline-subtle">
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">maya26.keepsake.gift</span>
+          </div>
+          <div class="p-4 flex flex-col gap-sm">
+            <img src="[BASE64_IMG]" alt="Birthday Experience" class="w-full h-36 object-cover rounded" data-stitch-original-src="8985be1148d74f81===../../images/hero_memory_cake.jpg">
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Birthday Experience</h3>
+            <div class="grid grid-cols-2 gap-sm pt-xs">
+              <a href="#create" class="text-center rounded-full border border-primary py-2 font-label text-label-md text-primary" data-design-text-token="label-md">View Live Demo</a>
+              <a href="#create" class="text-center rounded-full bg-accent py-2 font-label text-label-md text-on-accent" data-design-text-token="label-md">Create Similar</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-surface-elevated border border-outline-subtle overflow-hidden">
+          <div class="px-3.5 py-2 bg-surface-low border-b border-outline-subtle">
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">maa-papa-25.keepsake.gift</span>
+          </div>
+          <div class="p-4 flex flex-col gap-sm">
+            <img src="[BASE64_IMG]" alt="Parents Anniversary" class="w-full h-36 object-cover rounded" data-stitch-original-src="2d84588448de1f7f===../../images/occ_anniversary.jpg">
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Parents Anniversary</h3>
+            <div class="grid grid-cols-2 gap-sm pt-xs">
+              <a href="#create" class="text-center rounded-full border border-primary py-2 font-label text-label-md text-primary" data-design-text-token="label-md">View Live Demo</a>
+              <a href="#create" class="text-center rounded-full bg-accent py-2 font-label text-label-md text-on-accent" data-design-text-token="label-md">Create Similar</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-surface-elevated border border-outline-subtle overflow-hidden">
+          <div class="px-3.5 py-2 bg-surface-low border-b border-outline-subtle">
+            <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">for-kabir.keepsake.gift</span>
+          </div>
+          <div class="p-4 flex flex-col gap-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCpsy36vntLAgnl2NeLhbrzAnXOkb4qKiihPyuLLPWKKYMjkK-DCBadMo63f0qrADWt8sizO9EsmH59kQblw_QozHflpHTQIQREXb3TJrZ_6NsXlcdjnQdQsVpgUI7ZdyOKLmMs8YkqCyMsSd9SZR0wQXTACXoRft3P2wJFoUJuf5ug55gvUGztfDazruEkeMddId1AIKbK2B4Czep5rAFR9vbj5aBli49eD3sefr13FK4S_PLD-PCA" alt="Open When You&#39;re Sad" class="w-full h-36 object-cover rounded" data-stitch-original-src="fad6376cf8250005===../../images/occ_open_when.jpg">
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Open When You&#39;re Sad</h3>
+            <div class="grid grid-cols-2 gap-sm pt-xs">
+              <a href="#create" class="text-center rounded-full border border-primary py-2 font-label text-label-md text-primary" data-design-text-token="label-md">View Live Demo</a>
+              <a href="#create" class="text-center rounded-full bg-accent py-2 font-label text-label-md text-on-accent" data-design-text-token="label-md">Create Similar</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Why Keepsake -->
+      <section class="px-5 py-section-sm flex flex-col gap-md">
+        <h2 class="font-display text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">Because Ordinary Messages Aren&#39;t Always Enough.</h2>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4">
+            <span class="material-symbols-outlined text-lg text-accent mb-1" aria-hidden="true">favorite</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Made Personal</h3>
+            <p class="font-body text-body-sm text-on-surface-muted mt-xs" data-design-text-token="body-sm">Your photos &amp; inside jokes.</p>
+          </div>
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4">
+            <span class="material-symbols-outlined text-lg text-gold mb-1" aria-hidden="true">auto_awesome</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Beautifully Designed</h3>
+            <p class="font-body text-body-sm text-on-surface-muted mt-xs" data-design-text-token="body-sm">Crafted editorial layouts.</p>
+          </div>
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4">
+            <span class="material-symbols-outlined text-lg text-gold mb-1" aria-hidden="true">bolt</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Easy to Create</h3>
+            <p class="font-body text-body-sm text-on-surface-muted mt-xs" data-design-text-token="body-sm">Ready in minutes.</p>
+          </div>
+          <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-4">
+            <span class="material-symbols-outlined text-lg text-primary mb-1" aria-hidden="true">link</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Easy to Share</h3>
+            <p class="font-body text-body-sm text-on-surface-muted mt-xs" data-design-text-token="body-sm">One simple link.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final CTA -->
+      <section id="create" class="px-5 pb-section-sm">
+        <div class="rounded-xl bg-secondary border border-outline-subtle p-6 flex flex-col gap-md">
+          <h2 class="font-display text-display-lg-mobile text-on-surface text-balance" data-design-text-token="display-lg-mobile">Someone Deserves a Little Surprise Today.</h2>
+          <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Make something personal. Make something memorable.</p>
+          <a href="#templates" class="w-full inline-flex items-center justify-center rounded-full bg-accent text-on-accent py-3.5 px-6 font-label text-label-lg" data-design-text-token="label-lg">Create Your First Gift</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Footer -->
+    <footer class="bg-primary text-on-primary px-5 py-xl">
+      <div class="flex flex-col gap-lg">
+        <div>
+          <span class="font-headline text-headline-md text-on-primary" data-design-text-token="headline-md">Keepsake</span>
+          <p class="font-body text-body-sm text-on-primary/75 mt-xs" data-design-text-token="body-sm">Some Feelings Deserve More Than Just a Message.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-lg">
+          <div class="flex flex-col gap-xs">
+            <h4 class="font-label text-label-sm uppercase text-gold" data-design-text-token="label-sm">Explore</h4>
+            <a href="#occasions" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Occasions</a>
+            <a href="#templates" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Templates</a>
+            <a href="#pricing" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Pricing</a>
+            <a href="#how-it-works" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">How It Works</a>
+          </div>
+          <div class="flex flex-col gap-xs">
+            <h4 class="font-label text-label-sm uppercase text-gold" data-design-text-token="label-sm">Support</h4>
+            <a href="#top" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">FAQs</a>
+            <a href="#top" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Contact Us</a>
+            <a href="#top" class="font-body text-body-sm text-on-primary/80" data-design-text-token="body-sm">Help Center</a>
+          </div>
+        </div>
+
+        <div class="pt-md border-t border-on-primary/15 flex flex-wrap gap-md text-on-primary/70">
+          <a href="#top" class="font-body text-body-sm" data-design-text-token="body-sm">Privacy Policy</a>
+          <a href="#top" class="font-body text-body-sm" data-design-text-token="body-sm">Terms &amp; Conditions</a>
+          <a href="#top" class="font-body text-body-sm" data-design-text-token="body-sm">Refund Policy</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('mobile-menu-toggle');
+      var menu = document.getElementById('mobile-menu');
+      if (btn && menu) {
+        btn.addEventListener('click', function () {
+          var isHidden = menu.hasAttribute('hidden');
+          if (isHidden) {
+            menu.removeAttribute('hidden');
+            btn.setAttribute('aria-expanded', 'true');
+          } else {
+            menu.setAttribute('hidden', '');
+            btn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
+

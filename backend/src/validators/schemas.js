@@ -47,7 +47,14 @@ const sanitizeValue = (val, depth = 0) => {
     for (const [k, v] of Object.entries(val)) {
       const cleanKey = sanitizeText(k);
       if (!cleanKey) continue;
-      if (cleanKey === 'src' || cleanKey === 'url' || cleanKey === 'photoUrl' || cleanKey === 'musicUrl') {
+      if (
+        cleanKey === 'src' ||
+        cleanKey === 'url' ||
+        cleanKey === 'photoUrl' ||
+        cleanKey === 'imageUrl' ||
+        cleanKey === 'musicUrl' ||
+        cleanKey === 'voiceMessageUrl'
+      ) {
         out[cleanKey] = typeof v === 'string' ? v.trim() : '';
       } else {
         out[cleanKey] = sanitizeValue(v, depth + 1);

@@ -5,6 +5,11 @@ import { BIRTHDAY_TEMPLATES } from '../data/birthdayTemplates.js';
 import { ANNIVERSARY_TEMPLATES } from '../data/anniversaryTemplates.js';
 import { BEST_FRIEND_TEMPLATES } from '../data/bestFriendTemplates.js';
 import { VALENTINE_TEMPLATES } from '../data/valentineTemplates.js';
+import { APOLOGY_TEMPLATES } from '../data/apologyTemplates.js';
+import { PROPOSAL_TEMPLATES } from '../data/proposalTemplates.js';
+import { LONG_DISTANCE_TEMPLATES } from '../data/longDistanceTemplates.js';
+import { OPEN_WHEN_SAD_TEMPLATES } from '../data/openWhenSadTemplates.js';
+import { CONGRATULATIONS_TEMPLATES } from '../data/congratulationsTemplates.js';
 
 const extractStoragePath = (publicUrl, bucket = 'occasion-assets') => {
   if (!publicUrl || typeof publicUrl !== 'string') return null;
@@ -176,6 +181,51 @@ export async function handleOccasionRoutes(req, res, url, query, send) {
         is_active: true,
       };
     }
+    if (!occasion && slug === 'apology') {
+      occasion = {
+        id: 'apology',
+        slug: 'apology',
+        name: 'Say Sorry',
+        description: 'Say I am sorry with honesty, memories, and a gentle question.',
+        is_active: true,
+      };
+    }
+    if (!occasion && slug === 'proposal') {
+      occasion = {
+        id: 'proposal',
+        slug: 'proposal',
+        name: 'Proposal',
+        description: 'A cinematic interactive experience leading up to the moment you ask forever.',
+        is_active: true,
+      };
+    }
+    if (!occasion && slug === 'long-distance') {
+      occasion = {
+        id: 'long-distance',
+        slug: 'long-distance',
+        name: 'Long Distance Love',
+        description: 'Countdowns, voice notes, and shared memories for long-distance couples.',
+        is_active: true,
+      };
+    }
+    if (!occasion && slug === 'open-when-sad') {
+      occasion = {
+        id: 'open-when-sad',
+        slug: 'open-when-sad',
+        name: 'Open When You Are Sad',
+        description: 'Comforting letters, compliments, and happy memories whenever they need a lift.',
+        is_active: true,
+      };
+    }
+    if (!occasion && slug === 'congratulations') {
+      occasion = {
+        id: 'congratulations',
+        slug: 'congratulations',
+        name: 'Congratulations',
+        description: 'Celebrate their achievements and make their special moment unforgettable.',
+        is_active: true,
+      };
+    }
     if (!occasion) throw new AppError(404, 'Occasion not found', 'NOT_FOUND');
 
     // Fetch linked templates via junction table + direct occasion_id
@@ -210,6 +260,11 @@ export async function handleOccasionRoutes(req, res, url, query, send) {
     if (slug === 'anniversary') addFallbacks(ANNIVERSARY_TEMPLATES);
     if (slug === 'best-friend') addFallbacks(BEST_FRIEND_TEMPLATES);
     if (slug === 'valentines-day') addFallbacks(VALENTINE_TEMPLATES);
+    if (slug === 'apology') addFallbacks(APOLOGY_TEMPLATES);
+    if (slug === 'proposal') addFallbacks(PROPOSAL_TEMPLATES);
+    if (slug === 'long-distance') addFallbacks(LONG_DISTANCE_TEMPLATES);
+    if (slug === 'open-when-sad') addFallbacks(OPEN_WHEN_SAD_TEMPLATES);
+    if (slug === 'congratulations') addFallbacks(CONGRATULATIONS_TEMPLATES);
 
     if (fallbackAdded > 0) {
       console.warn(`[CATALOG_FALLBACK] GET /api/occasions/${slug} supplemented ${fallbackAdded} template(s) from fallback catalog.`);

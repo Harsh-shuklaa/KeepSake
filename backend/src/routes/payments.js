@@ -3,10 +3,13 @@ import { env } from '../config/env.js';
 import {
   DEFAULT_PLAN_MAP,
   formatPlanForResponse,
+  getTemplatePlanAvailability,
   normalizePlanId,
 } from '../config/pricing.js';
+import { getAllCatalogTemplates } from '../lib/templateCatalog.js';
 import { AppError, readJsonBody, readRawBody, sanitizeText } from '../lib/errors.js';
 import { supaRest } from '../lib/supabaseAdmin.js';
+import { assertSurpriseOwnerOrGuest, extractGuestSessionId } from '../lib/surpriseAccess.js';
 import { optionalAuth } from '../middleware/auth.js';
 
 export const verifyRazorpaySignature = (orderId, paymentId, signature, secret) => {
@@ -94,6 +97,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
     }
 
     const user = await optionalAuth(req);
+    const guestSessionId = extractGuestSessionId(req);
     const body = await readJsonBody(req);
     const surpriseId = sanitizeText(body.surpriseId);
     const rawPlanId = sanitizeText(body.planId || 'basic').toLowerCase();
@@ -103,18 +107,30 @@ export async function handlePaymentRoutes(req, res, url, send) {
       throw new AppError(400, 'surpriseId is required', 'VALIDATION_ERROR');
     }
 
-    const surpriseRows = await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,user_id,is_paid,title,config,plan_id`);
+    const surpriseRows = await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,slug,user_id,is_paid,status,title,config,plan_id`);
     const surprise = surpriseRows?.[0];
     if (!surprise) {
       throw new AppError(404, 'Surprise draft not found', 'NOT_FOUND');
     }
-    if (surprise.user_id && surprise.user_id !== user?.id) {
-      throw new AppError(403, 'Forbidden', 'FORBIDDEN');
-    }
+    assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
 
     const { plan, planId, couponId, grossAmount, discountPaise, finalAmount } = await resolvePlanAndAmount(rawPlanId, couponCode);
+    const tplSlug = surprise.config?.templateSlug;
+    if (tplSlug) {
+      const catalogTpl = getAllCatalogTemplates().find((t) => t.slug === tplSlug || t.id === tplSlug);
+      if (catalogTpl) {
+        const availability = getTemplatePlanAvailability(catalogTpl);
+        if (!availability.availablePlans.includes(planId)) {
+          throw new AppError(
+            400,
+            `This template requires the ${availability.minPlanId} plan or higher (${availability.availabilityLabel})`,
+            'PLAN_TIER_REQUIRED'
+          );
+        }
+      }
+    }
     const occasion = surprise.config?.occasion || 'surprise';
-    const templateName = surprise.config?.templateSlug || surprise.title || 'Custom Template';
+    const templateName = surprise.config?.templateName || surprise.config?.templateSlug || surprise.title || 'Custom Template';
     if (finalAmount === 0) {
       const freeOrderId = `free_${crypto.randomBytes(6).toString('hex')}`;
       await supaRest('orders', {
@@ -132,14 +148,25 @@ export async function handlePaymentRoutes(req, res, url, send) {
           status: 'paid',
         },
       }).catch(() => {});
+      const nextStatus = surprise.status === 'published' ? 'published' : 'draft';
       await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}`, {
         method: 'PATCH',
-        body: { is_paid: true, plan_id: planId, status: 'published', razorpay_order_id: freeOrderId, updated_at: new Date().toISOString() },
+        body: {
+          is_paid: true,
+          plan_id: planId,
+          status: nextStatus,
+          razorpay_order_id: freeOrderId,
+          razorpay_payment_id: freeOrderId,
+          updated_at: new Date().toISOString(),
+        },
       });
       return send(200, {
         freeUnlocked: true,
+        surpriseId,
         orderId: freeOrderId,
+        transactionId: freeOrderId,
         amount: 0,
+        amountPaise: 0,
         baseAmount: grossAmount,
         discountPaise,
         currency: 'INR',
@@ -147,6 +174,8 @@ export async function handlePaymentRoutes(req, res, url, send) {
         planName: plan.name,
         occasion,
         templateName,
+        status: nextStatus,
+        slug: surprise.slug || surpriseId,
       });
     }
     const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
@@ -208,6 +237,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
     }
 
     const user = await optionalAuth(req);
+    const guestSessionId = extractGuestSessionId(req);
     const body = await readJsonBody(req);
     const { surpriseId, razorpay_order_id, razorpay_payment_id, razorpay_signature, planId = 'basic' } = body;
 
@@ -219,12 +249,12 @@ export async function handlePaymentRoutes(req, res, url, send) {
       throw new AppError(400, 'Invalid payment signature', 'INVALID_SIGNATURE');
     }
 
-    // Idempotency check
-    const existingPay = await supaRest(
-      `payments?razorpay_payment_id=eq.${encodeURIComponent(razorpay_payment_id)}&select=id,status`
+    const surpriseRows = await supaRest(
+      `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,slug,user_id,status,is_paid,title,config,plan_id,razorpay_payment_id`
     ).catch(() => []);
-    if (Array.isArray(existingPay) && existingPay.length > 0 && existingPay[0].status === 'captured') {
-      return send(200, { verified: true, idempotent: true });
+    const surprise = surpriseRows?.[0] || null;
+    if (surprise) {
+      assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
     }
 
     // Fetch order & plan details
@@ -232,10 +262,37 @@ export async function handlePaymentRoutes(req, res, url, send) {
       `orders?razorpay_order_id=eq.${encodeURIComponent(razorpay_order_id)}&select=*`
     ).catch(() => []);
     const order = orders?.[0] || null;
-    const effectivePlanId = normalizePlanId(order?.plan_id || planId);
+    const effectivePlanId = normalizePlanId(order?.plan_id || surprise?.plan_id || planId);
 
     const plans = await supaRest(`plans?id=eq.${encodeURIComponent(effectivePlanId)}&select=*`).catch(() => []);
     const plan = formatPlanForResponse(plans?.[0] || DEFAULT_PLAN_MAP[effectivePlanId]);
+    const amountPaise = order?.final_amount_paise ?? plan.price_paise ?? 4900;
+    const occasion = surprise?.config?.occasion || 'surprise';
+    const templateName = surprise?.config?.templateName || surprise?.config?.templateSlug || surprise?.title || 'Custom Template';
+    const currentStatus = surprise?.status === 'published' ? 'published' : 'draft';
+
+    // Idempotency check
+    const existingPay = await supaRest(
+      `payments?razorpay_payment_id=eq.${encodeURIComponent(razorpay_payment_id)}&select=id,status,amount_paise`
+    ).catch(() => []);
+    if (Array.isArray(existingPay) && existingPay.length > 0 && existingPay[0].status === 'captured') {
+      return send(200, {
+        verified: true,
+        idempotent: true,
+        surpriseId,
+        transactionId: razorpay_payment_id,
+        orderId: razorpay_order_id,
+        amountPaise: existingPay[0].amount_paise ?? amountPaise,
+        currency: 'INR',
+        planId: effectivePlanId,
+        planName: plan.name,
+        occasion,
+        templateName,
+        status: currentStatus,
+        slug: surprise?.slug || surpriseId,
+      });
+    }
+
     const expiresAt = plan?.validity_days
       ? new Date(Date.now() + plan.validity_days * 86400_000).toISOString()
       : null;
@@ -266,19 +323,19 @@ export async function handlePaymentRoutes(req, res, url, send) {
         razorpay_order_id,
         razorpay_payment_id,
         razorpay_signature,
-        amount_paise: order?.final_amount_paise ?? plan.price_paise ?? 4900,
+        amount_paise: amountPaise,
         currency: 'INR',
         status: 'captured',
       },
     }).catch(() => {});
 
-    // Unlock & publish surprise
+    // Mark surprise as paid (keep status as draft until user clicks Publish Your Website, or preserve if already published)
     await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}`, {
       method: 'PATCH',
       body: {
         is_paid: true,
         plan_id: effectivePlanId,
-        status: 'published',
+        status: currentStatus,
         razorpay_order_id,
         razorpay_payment_id,
         ...(expiresAt ? { expires_at: expiresAt } : {}),
@@ -286,7 +343,61 @@ export async function handlePaymentRoutes(req, res, url, send) {
       },
     });
 
-    return send(200, { verified: true, planId: effectivePlanId });
+    return send(200, {
+      verified: true,
+      surpriseId,
+      transactionId: razorpay_payment_id,
+      orderId: razorpay_order_id,
+      amountPaise,
+      currency: 'INR',
+      planId: effectivePlanId,
+      planName: plan.name,
+      occasion,
+      templateName,
+      status: currentStatus,
+      slug: surprise?.slug || surpriseId,
+    });
+  }
+
+  // 2b. Get Verified Payment Status for a Surprise (survives refresh / browser close)
+  if (req.method === 'GET' && /^\/api\/surprises\/[^/]+\/payment-status$/.test(url)) {
+    const user = await optionalAuth(req);
+    const guestSessionId = extractGuestSessionId(req);
+    if (!user && !guestSessionId) {
+      throw new AppError(401, 'Authentication required', 'UNAUTHORIZED');
+    }
+
+    const surpriseId = url.split('/')[3];
+    const rows = await supaRest(
+      `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,slug,user_id,status,is_paid,title,config,plan_id,razorpay_order_id,razorpay_payment_id,updated_at`
+    );
+    const surprise = rows?.[0];
+    assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
+
+    const effectivePlanId = normalizePlanId(surprise.plan_id || 'basic');
+    const plans = await supaRest(`plans?id=eq.${encodeURIComponent(effectivePlanId)}&select=*`).catch(() => []);
+    const plan = formatPlanForResponse(plans?.[0] || DEFAULT_PLAN_MAP[effectivePlanId]);
+
+    const payRows = await supaRest(
+      `payments?surprise_id=eq.${encodeURIComponent(surpriseId)}&status=eq.captured&order=created_at.desc&limit=1&select=razorpay_payment_id,razorpay_order_id,amount_paise,currency`
+    ).catch(() => []);
+    const payment = payRows?.[0] || null;
+
+    return send(200, {
+      surpriseId: surprise.id,
+      isPaid: Boolean(surprise.is_paid),
+      status: surprise.status,
+      slug: surprise.slug || surprise.id,
+      transactionId: payment?.razorpay_payment_id || surprise.razorpay_payment_id || null,
+      orderId: payment?.razorpay_order_id || surprise.razorpay_order_id || null,
+      amountPaise: payment?.amount_paise ?? plan.price_paise ?? 0,
+      currency: payment?.currency || 'INR',
+      planId: effectivePlanId,
+      planName: plan.name,
+      occasion: surprise.config?.occasion || 'surprise',
+      templateName: surprise.config?.templateName || surprise.config?.templateSlug || surprise.title || 'Custom Template',
+      updatedAt: surprise.updated_at,
+    });
   }
 
   // 3. Razorpay Webhook Handler (Idempotent & Signature Verified)
