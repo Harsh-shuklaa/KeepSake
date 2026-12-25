@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 
 const SAMPLE_PHOTOS = [
   { url: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=80', caption: 'In quiet elegance' },
@@ -41,73 +42,82 @@ const ForeverTogetherTemplate = ({ content = {} }) => {
           className="text-center space-y-6"
         >
           <p className="text-[11px] font-sans uppercase tracking-[0.38em] text-[#B39155]">
-            {partner1} &nbsp;—&nbsp; {partner2}
+            <EditableText fieldKey="partner1Name" label="Your Name" as="span">{partner1}</EditableText> &nbsp;—&nbsp; <EditableText fieldKey="partner2Name" label="Partner Name" as="span">{partner2}</EditableText>
           </p>
-          <h1
+          <EditableText
+            fieldKey="heading"
+            label="Headline"
+            as="h1"
             className="text-5xl sm:text-7xl font-normal tracking-tight text-[#211C19]"
             style={{ fontFamily: "'DM Serif Display', 'Cormorant Garamond', Georgia, serif" }}
           >
             {heading}
-          </h1>
+          </EditableText>
           <div className="w-16 h-px bg-[#C5A367] mx-auto" />
           <p className="text-xs font-sans uppercase tracking-[0.28em] text-[#8B7B6E]">
-            {duration}
+            <EditableText fieldKey="relationshipDuration" label="Duration" as="span">{duration}</EditableText>
             {dateStr ? ` · ${dateStr}` : ''}
           </p>
         </motion.header>
 
         {/* Oversized Editorial Photograph */}
         {photos[0] && (
-          <figure className="space-y-4">
-            <div className="aspect-[16/9] overflow-hidden border border-[#EFE7DA]">
-              <CroppedPhoto
-                src={photos[0].url || photos[0].src}
-                alt={photos[0].caption || `${partner1} and ${partner2}`}
-                crop={photos[0].crop}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            {photos[0].caption && (
-              <figcaption className="text-center text-xs font-sans uppercase tracking-[0.22em] text-[#8B7B6E]">
-                {photos[0].caption}
-              </figcaption>
-            )}
-          </figure>
+          <EditableImage index={0} label="Lead Photograph">
+            <figure className="space-y-4">
+              <div className="aspect-[16/9] overflow-hidden border border-[#EFE7DA]">
+                <CroppedPhoto
+                  src={photos[0].url || photos[0].src}
+                  alt={photos[0].caption || `${partner1} and ${partner2}`}
+                  crop={photos[0].crop}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              {photos[0].caption && (
+                <figcaption className="text-center text-xs font-sans uppercase tracking-[0.22em] text-[#8B7B6E]">
+                  {photos[0].caption}
+                </figcaption>
+              )}
+            </figure>
+          </EditableImage>
         )}
 
         {/* Relationship Highlights */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-8 border-y border-[#E9DFCE] py-12 text-center">
-          {highlights.map((item, idx) => (
-            <div key={idx} className="space-y-2">
-              <span className="text-[10px] font-sans uppercase tracking-[0.3em] text-[#C5A367]">
-                0{idx + 1}
-              </span>
-              <p className="text-sm sm:text-base text-[#3A312C] leading-relaxed">{item}</p>
-            </div>
-          ))}
-        </section>
+        <EditableSection fieldKey="highlights" label="Relationship Highlights">
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-8 border-y border-[#E9DFCE] py-12 text-center">
+            {highlights.map((item, idx) => (
+              <div key={idx} className="space-y-2">
+                <span className="text-[10px] font-sans uppercase tracking-[0.3em] text-[#C5A367]">
+                  0{idx + 1}
+                </span>
+                <p className="text-sm sm:text-base text-[#3A312C] leading-relaxed">{item}</p>
+              </div>
+            ))}
+          </section>
+        </EditableSection>
 
         {/* Secondary Photos */}
         {photos.length > 1 && (
           <section className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {photos.slice(1).map((p, i) => (
-              <div key={p.id || i} className="aspect-[4/3] overflow-hidden border border-[#EFE7DA]">
-                <CroppedPhoto
-                  src={p.url || p.src}
-                  alt={p.caption || 'Memory'}
-                  crop={p.crop}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              <EditableImage key={p.id || i} index={i + 1} label={`Photo #${i + 2}`}>
+                <div className="aspect-[4/3] overflow-hidden border border-[#EFE7DA]">
+                  <CroppedPhoto
+                    src={p.url || p.src}
+                    alt={p.caption || 'Memory'}
+                    crop={p.crop}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </EditableImage>
             ))}
           </section>
         )}
 
         {/* Personal Closing */}
         <footer className="max-w-2xl mx-auto text-center space-y-6 pt-4">
-          <p className="text-xl sm:text-2xl leading-relaxed text-[#211C19] italic">
+          <EditableText fieldKey="message" label="Closing Message" as="p" multiline className="text-xl sm:text-2xl leading-relaxed text-[#211C19] italic">
             “{message}”
-          </p>
+          </EditableText>
           <div className="w-10 h-px bg-[#C5A367] mx-auto" />
           <p className="text-xs font-sans uppercase tracking-[0.3em] text-[#B39155]">
             Yours Always, {partner1}

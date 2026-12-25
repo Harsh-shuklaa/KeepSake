@@ -4,6 +4,7 @@ import { Trophy, Sparkles, RotateCcw, CheckCircle2, ArrowRight } from 'lucide-re
 import confetti from 'canvas-confetti';
 import { resolveBirthdayPhotos, PhotoLightbox } from '../birthday/birthdayShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 
 const DEFAULT_QUESTIONS = [
   {
@@ -85,8 +86,8 @@ const FriendshipQuizTemplate = ({ content = {}, isPreview = false }) => {
           <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-[#EA580C] text-white text-xs font-bold uppercase tracking-wider">
             <Sparkles size={13} /> Interactive Bestie Quiz
           </span>
-          <h1 className="font-serif text-3xl sm:text-5xl font-bold leading-tight">{heading}</h1>
-          <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">{message}</p>
+          <EditableText fieldKey="heading" label="Quiz Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-bold leading-tight">{heading}</EditableText>
+          <EditableText fieldKey="message" label="Intro Message" as="p" multiline className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">{message}</EditableText>
         </header>
 
         <AnimatePresence mode="wait">
@@ -112,9 +113,11 @@ const FriendshipQuizTemplate = ({ content = {}, isPreview = false }) => {
                 />
               </div>
 
-              <h2 className="font-serif text-xl sm:text-2xl font-bold">
-                {currentQ?.question || 'Question'}
-              </h2>
+              <EditableSection fieldKey="questions" label="Quiz Questions">
+                <h2 className="font-serif text-xl sm:text-2xl font-bold">
+                  {currentQ?.question || 'Question'}
+                </h2>
+              </EditableSection>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {(currentQ?.options || []).map((opt, oIdx) => {
@@ -166,10 +169,10 @@ const FriendshipQuizTemplate = ({ content = {}, isPreview = false }) => {
                   <p className="text-xs font-bold uppercase tracking-wider text-[#EA580C] flex items-center justify-center gap-1.5">
                     <CheckCircle2 size={14} /> Unlocked Surprise Note
                   </p>
-                  <p className="text-sm sm:text-base text-stone-700 leading-relaxed whitespace-pre-line">
+                  <EditableText fieldKey="closingMessage" label="Closing Note" as="p" multiline className="text-sm sm:text-base text-stone-700 leading-relaxed whitespace-pre-line">
                     {closingMessage}
-                  </p>
-                  <p className="font-handwritten text-2xl text-[#EA580C]">— {senderName}</p>
+                  </EditableText>
+                  <p className="font-handwritten text-2xl text-[#EA580C]">— <EditableText fieldKey="senderName" label="Your Name" as="span">{senderName}</EditableText></p>
                 </div>
 
                 <button
@@ -184,20 +187,21 @@ const FriendshipQuizTemplate = ({ content = {}, isPreview = false }) => {
               {photos.length > 0 && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {photos.map((photo, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => !isPreview && setLightboxIdx(idx)}
-                      className={`bg-white p-2 rounded-2xl border-2 border-[#1F1A17] shadow-sm ${
-                        isPreview ? '' : 'cursor-pointer'
-                      }`}
-                    >
-                      <div className="aspect-square rounded-xl overflow-hidden bg-stone-100">
-                        <CroppedPhoto src={photo.src} alt={photo.caption || ''} crop={photo.crop} className="w-full h-full object-cover" />
+                    <EditableImage key={idx} index={idx} label={`Memory Photo #${idx + 1}`}>
+                      <div
+                        onClick={() => !isPreview && setLightboxIdx(idx)}
+                        className={`bg-white p-2 rounded-2xl border-2 border-[#1F1A17] shadow-sm ${
+                          isPreview ? '' : 'cursor-pointer'
+                        }`}
+                      >
+                        <div className="aspect-square rounded-xl overflow-hidden bg-stone-100">
+                          <CroppedPhoto src={photo.src} alt={photo.caption || ''} crop={photo.crop} className="w-full h-full object-cover" />
+                        </div>
+                        {photo.caption && (
+                          <p className="mt-1.5 text-[11px] font-medium text-center text-stone-600">{photo.caption}</p>
+                        )}
                       </div>
-                      {photo.caption && (
-                        <p className="mt-1.5 text-[11px] font-medium text-center text-stone-600">{photo.caption}</p>
-                      )}
-                    </div>
+                    </EditableImage>
                   ))}
                 </div>
               )}

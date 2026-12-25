@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Heart, Film, Bookmark, ChevronRight, ChevronLeft, Eye } from 'lucide-react';
 import { ORIGINAL_ART_PHOTOS } from '../../lib/aestheticTemplates';
 import CroppedPhoto from '../studio/CroppedPhoto';
+import { EditableImage } from '../studio/StudioEditContext';
 
 const ROTATIONS = ['-rotate-2', 'rotate-2', '-rotate-1', 'rotate-3', '-rotate-3', 'rotate-1'];
 const WASHI_COLORS = [
@@ -74,9 +75,11 @@ const PinterestMoodboardView = ({ photos, onPhotoClick, previewMode, arrangement
                   className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 -rotate-2"
                 />
               )}
-              <div className={`${aspect} rounded-xl overflow-hidden bg-stone-100`}>
-                <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
-              </div>
+              <EditableImage index={idx} label={`Photo #${idx + 1}`}>
+                <div className={`${aspect} rounded-xl overflow-hidden bg-stone-100`}>
+                  <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                </div>
+              </EditableImage>
               {p.caption && (
                 <p className="mt-2 px-1 text-[11px] font-medium text-stone-600 leading-snug">{p.caption}</p>
               )}
@@ -123,9 +126,11 @@ const DigitalScrapbookView = ({ photos, onPhotoClick, previewMode, arrangement =
               colorClass={WASHI_COLORS[(idx + 1) % WASHI_COLORS.length]}
               className="absolute -bottom-2 right-5 rotate-6 z-10"
             />
-            <div className="aspect-[4/4] overflow-hidden bg-stone-100">
-              <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover" />
-            </div>
+            <EditableImage index={idx} label={`Photo #${idx + 1}`}>
+              <div className="aspect-[4/4] overflow-hidden bg-stone-100">
+                <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover" />
+              </div>
+            </EditableImage>
             {p.caption && (
               <p className="font-handwritten text-xl text-stone-700 text-center mt-3 leading-tight">
                 {p.caption}
@@ -162,9 +167,11 @@ const PolaroidMemoriesView = ({ photos, onPhotoClick, previewMode, arrangement =
             arrangement === 'strip' ? 'min-w-[180px] sm:min-w-[210px] snap-center' : ''
           } ${arrangement === 'grid' ? 'rotate-0' : ROTATIONS[idx % ROTATIONS.length]}`}
         >
-          <div className="aspect-square overflow-hidden bg-stone-100">
-            <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover" />
-          </div>
+          <EditableImage index={idx} label={`Photo #${idx + 1}`}>
+            <div className="aspect-square overflow-hidden bg-stone-100">
+              <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover" />
+            </div>
+          </EditableImage>
           {p.caption ? (
             <p className="font-handwritten text-lg text-stone-700 text-center mt-2.5 truncate">{p.caption}</p>
           ) : (
@@ -419,9 +426,11 @@ const DigitalJournalView = ({ photos, onPhotoClick, previewMode, arrangement = '
                 arrangement === 'clippings' ? ROTATIONS[idx % ROTATIONS.length] : ''
               } ${arrangement === 'timeline' ? 'flex flex-col sm:flex-row gap-4 items-center' : ''}`}
             >
+            <EditableImage index={idx} label={`Photo #${idx + 1}`}>
               <div className={`${arrangement === 'timeline' ? 'w-full sm:w-44 shrink-0' : ''} aspect-[4/3] overflow-hidden rounded`}>
                 <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover" />
               </div>
+            </EditableImage>
               <div className={arrangement === 'timeline' ? 'flex-1 text-left' : ''}>
                 {arrangement === 'timeline' && (
                   <p className="text-[10px] font-mono uppercase tracking-wider text-amber-800/70 mb-1">Entry 0{idx + 1}</p>
@@ -469,17 +478,19 @@ const RetroFilmView = ({ photos, onPhotoClick, previewMode, arrangement = 'defau
               arrangement === 'filmstrip' ? 'min-w-[220px] sm:min-w-[250px] snap-center' : ''
             }`}
           >
-            <div className="relative aspect-[4/3] overflow-hidden">
-              <CroppedPhoto
-                src={p.src}
-                alt={p.caption || ''}
-                crop={p.crop}
-                className="w-full h-full object-cover sepia-[0.22] contrast-[1.06] saturate-[0.9] group-hover:scale-105 transition duration-500"
-              />
-              <span className="absolute bottom-2 right-2 font-retro-mono text-[10px] tracking-wider text-amber-400 bg-black/50 px-1.5 py-0.5 rounded">
-                &apos;98  0{idx + 1}  18
-              </span>
-            </div>
+            <EditableImage index={idx} label={`Photo #${idx + 1}`}>
+              <div className="relative aspect-[4/3] overflow-hidden">
+                <CroppedPhoto
+                  src={p.src}
+                  alt={p.caption || ''}
+                  crop={p.crop}
+                  className="w-full h-full object-cover sepia-[0.22] contrast-[1.06] saturate-[0.9] group-hover:scale-105 transition duration-500"
+                />
+                <span className="absolute bottom-2 right-2 font-retro-mono text-[10px] tracking-wider text-amber-400 bg-black/50 px-1.5 py-0.5 rounded">
+                  &apos;98  0{idx + 1}  18
+                </span>
+              </div>
+            </EditableImage>
             {p.caption && (
               <p className="font-retro-mono text-[11px] text-stone-300 mt-2 truncate">{p.caption}</p>
             )}
@@ -551,14 +562,16 @@ const RomanticEditorialView = ({ photos, onPhotoClick, previewMode, arrangement 
             }}
             className={`${arrangement === 'lookbook' ? '' : isFirst ? 'sm:col-span-7' : 'sm:col-span-5'} cursor-pointer group`}
           >
-            <div className={`${archShape ? 'rounded-t-full aspect-[4/5]' : 'rounded-2xl aspect-square'} overflow-hidden border border-rose-200/70 bg-white p-2 shadow-sm`}>
-              <CroppedPhoto
-                src={p.src}
-                alt={p.caption || ''}
-                crop={p.crop}
-                className={`w-full h-full object-cover ${archShape ? 'rounded-t-full' : 'rounded-xl'} group-hover:scale-105 transition duration-500`}
-              />
-            </div>
+            <EditableImage index={idx} label={`Photo #${idx + 1}`}>
+              <div className={`${archShape ? 'rounded-t-full aspect-[4/5]' : 'rounded-2xl aspect-square'} overflow-hidden border border-rose-200/70 bg-white p-2 shadow-sm`}>
+                <CroppedPhoto
+                  src={p.src}
+                  alt={p.caption || ''}
+                  crop={p.crop}
+                  className={`w-full h-full object-cover ${archShape ? 'rounded-t-full' : 'rounded-xl'} group-hover:scale-105 transition duration-500`}
+                />
+              </div>
+            </EditableImage>
             {p.caption && (
               <p className="font-serif italic text-xs text-center text-stone-600 mt-2">{p.caption}</p>
             )}
@@ -592,9 +605,11 @@ const InteractiveVisualStoryView = ({ photos, onPhotoClick, previewMode, arrange
               }}
               className="rounded-2xl overflow-hidden bg-white shadow-md border border-purple-200/70 cursor-pointer"
             >
-              <div className="aspect-[4/3] overflow-hidden">
-                <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover" />
-              </div>
+              <EditableImage index={idx} label={`Chapter Photo #${idx + 1}`}>
+                <div className="aspect-[4/3] overflow-hidden">
+                  <CroppedPhoto src={p.src} alt={p.caption || ''} crop={p.crop} className="w-full h-full object-cover" />
+                </div>
+              </EditableImage>
               <div className="p-3 bg-white text-charcoal flex items-center justify-between gap-2">
                 <p className="text-xs font-medium">
                   {isOpen ? (p.caption || 'A cherished memory together.') : `Chapter ${idx + 1} · Tap to reveal`}
@@ -628,9 +643,11 @@ const InteractiveVisualStoryView = ({ photos, onPhotoClick, previewMode, arrange
           }}
           className="relative rounded-2xl overflow-hidden bg-white shadow-lg border border-purple-200/70 cursor-pointer"
         >
-          <div className="aspect-[4/5] overflow-hidden">
-            <CroppedPhoto src={current.src} alt={current.caption || ''} crop={current.crop} className="w-full h-full object-cover" />
-          </div>
+          <EditableImage index={chapter % items.length} label={`Chapter Photo #${(chapter % items.length) + 1}`}>
+            <div className="aspect-[4/5] overflow-hidden">
+              <CroppedPhoto src={current.src} alt={current.caption || ''} crop={current.crop} className="w-full h-full object-cover" />
+            </div>
+          </EditableImage>
           <div className="p-4 bg-white text-charcoal flex items-center justify-between gap-3">
             <p className="text-sm font-medium">
               {revealed ? (current.caption || 'A cherished memory together.') : 'Tap to reveal memory caption...'}

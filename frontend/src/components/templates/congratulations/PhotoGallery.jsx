@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, ChevronLeft, ChevronRight, Camera } from 'lucide-react';
 import { CONGRATS_COLORS, CONGRATS_FONTS } from './congratulationsShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableImage } from '../../studio/StudioEditContext';
 
 const PhotoGallery = ({ photos = [], memoryCaptions = [], maxPhotos = 2 }) => {
   const [lightboxIdx, setLightboxIdx] = useState(null);
@@ -80,35 +81,37 @@ const PhotoGallery = ({ photos = [], memoryCaptions = [], maxPhotos = 2 }) => {
             const dateLabel = fallbackCap.date || '';
 
             return (
-              <figure
-                key={photo.id || idx}
-                onClick={() => setLightboxIdx(idx)}
-                className="group bg-white p-3.5 pb-5 rounded-sm border border-[#C5C6CD] shadow-md cursor-pointer transition-transform duration-300 hover:-translate-y-1"
-              >
-                <div className="w-full aspect-[4/3] overflow-hidden bg-[#152238] rounded-xs">
-                  <CroppedPhoto
-                    photo={photo}
-                    alt={title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <figcaption className="mt-3 flex items-center justify-between gap-2">
-                  <span
-                    className="text-base sm:text-lg font-semibold truncate"
-                    style={{ fontFamily: CONGRATS_FONTS.display, color: CONGRATS_COLORS.midnight }}
-                  >
-                    {title}
-                  </span>
-                  {dateLabel && (
+              <EditableImage key={photo.id || idx} index={idx} label={`Memory Photo #${idx + 1}`}>
+                <figure
+                  onClick={() => setLightboxIdx(idx)}
+                  className="group bg-white p-3.5 pb-5 rounded-sm border border-[#C5C6CD] shadow-md cursor-pointer transition-transform duration-300 hover:-translate-y-1"
+                >
+                  <div className="w-full aspect-[4/3] overflow-hidden bg-[#152238] rounded-xs">
+                    <CroppedPhoto
+                      src={photo.src || photo.url}
+                      crop={photo.crop}
+                      alt={title}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <figcaption className="mt-3 flex items-center justify-between gap-2">
                     <span
-                      className="text-[10px] text-[#44474D] shrink-0"
-                      style={{ fontFamily: CONGRATS_FONTS.mono }}
+                      className="text-base sm:text-lg font-semibold truncate"
+                      style={{ fontFamily: CONGRATS_FONTS.display, color: CONGRATS_COLORS.midnight }}
                     >
-                      {dateLabel}
+                      {title}
                     </span>
-                  )}
-                </figcaption>
-              </figure>
+                    {dateLabel && (
+                      <span
+                        className="text-[10px] text-[#44474D] shrink-0"
+                        style={{ fontFamily: CONGRATS_FONTS.mono }}
+                      >
+                        {dateLabel}
+                      </span>
+                    )}
+                  </figcaption>
+                </figure>
+              </EditableImage>
             );
           })}
         </div>

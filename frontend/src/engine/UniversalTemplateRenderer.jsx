@@ -12,6 +12,7 @@ import { ThankYouTemplateRenderer } from '../components/templates/thankyou/Thank
 import { CongratulationsTemplateRenderer } from '../components/templates/congratulations';
 import { AestheticGalleryRenderer } from '../components/templates/TemplateLayouts';
 import { resolveMusicSelection } from '../lib/musicLibrary';
+import { StudioEditProvider, EditableText } from '../components/studio/StudioEditContext';
 
 export const RENDER_MODES = {
   HOMEPAGE_DEMO: 'homepage-demo',
@@ -219,9 +220,13 @@ const CoreTemplateComponent = ({ resolved, mergedContent, userData, mode }) => {
         >
           {mergedContent.heading && (
             <div className="text-center space-y-2">
-              <h1 className="font-serif text-3xl sm:text-5xl font-semibold">{mergedContent.heading}</h1>
+              <EditableText fieldKey="heading" label="Heading" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold">
+                {mergedContent.heading}
+              </EditableText>
               {mergedContent.message && (
-                <p className="text-sm sm:text-base opacity-80 max-w-xl mx-auto">{mergedContent.message}</p>
+                <EditableText fieldKey="message" label="Message" as="p" multiline className="text-sm sm:text-base opacity-80 max-w-xl mx-auto">
+                  {mergedContent.message}
+                </EditableText>
               )}
             </div>
           )}
@@ -235,6 +240,104 @@ const CoreTemplateComponent = ({ resolved, mergedContent, userData, mode }) => {
       );
     }
   }
+};
+
+const DECORATION_MOTIFS = {
+  hearts: ['♥', '♡', '♥', '♡'],
+  stars: ['✦', '★', '✧', '✦'],
+  flowers: ['✿', '❀', '❁', '✿'],
+  balloons: ['🎈', '✨', '🎈', '🎉'],
+  sparkles: ['✨', '⋆', '✧', '✨'],
+};
+
+const DecorationOverlay = ({ decorations }) => {
+  if (!decorations?.enabled) return null;
+  const motifKey = decorations.type || 'hearts';
+  const glyphs = DECORATION_MOTIFS[motifKey] || DECORATION_MOTIFS.hearts;
+  const opacity = Number.isFinite(Number(decorations.opacity))
+    ? Math.min(1, Math.max(0.15, Number(decorations.opacity)))
+    : 0.55;
+  const position = decorations.position || 'corners';
+
+  const spots =
+    position === 'top'
+      ? [
+          'top-4 left-8 text-2xl -rotate-12',
+          'top-6 left-1/4 text-lg rotate-6',
+          'top-5 right-1/4 text-xl -rotate-6',
+          'top-4 right-8 text-2xl rotate-12',
+        ]
+      : position === 'scatter'
+      ? [
+          'top-10 left-6 text-2xl -rotate-12',
+          'top-1/3 right-8 text-xl rotate-12',
+          'bottom-1/3 left-10 text-lg rotate-6',
+          'bottom-10 right-10 text-2xl -rotate-6',
+        ]
+      : [
+          'top-4 left-5 text-2xl -rotate-12',
+          'top-4 right-5 text-2xl rotate-12',
+          'bottom-4 left-5 text-2xl rotate-6',
+          'bottom-4 right-5 text-2xl -rotate-6',
+        ];
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-20 overflow-hidden select-none"
+      style={{ opacity }}
+    >
+      {spots.map((cls, i) => (
+        <span
+          key={i}
+          className={`absolute ${cls} text-[#D96C83] drop-shadow-sm`}
+        >
+          {glyphs[i % glyphs.length]}
+        </span>
+      ))}
+    </div>
+  );
+};
+
+const getCustomBackgroundStyle = (bg) => {
+  if (!bg || (!bg.color && !bg.gradient && !bg.imageUrl)) return null;
+  if (bg.imageUrl) {
+    return {
+      backgroundImage: `linear-gradient(rgba(255,255,255,0.22), rgba(255,255,255,0.22)), url(${bg.imageUrl})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+    };
+  }
+  if (bg.gradient) {
+    return { backgroundImage: bg.gradient };
+  }
+  if (bg.color) {
+    return { backgroundColor: bg.color };
+  }
+  return null;
+};
+
+const TemplateSurfaceWrapper = ({ mergedContent, children }) => {
+  const customBgStyle = getCustomBackgroundStyle(mergedContent?._background);
+  const decorations = mergedContent?._decorations;
+
+  if (!customBgStyle && !decorations?.enabled) {
+    return children;
+  }
+
+  return (
+    <div className="relative overflow-hidden" style={customBgStyle || undefined}>
+      {customBgStyle && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 opacity-100"
+          style={customBgStyle}
+        />
+      )}
+      <div className="relative z-10">{children}</div>
+      <DecorationOverlay decorations={decorations} />
+    </div>
+  );
 };
 
 /**
@@ -251,6 +354,7 @@ const UniversalTemplateRenderer = ({
   templateConfig = null,
   userData = {},
   mode = RENDER_MODES.FULL_PREVIEW,
+  studioEdit = null,
 }) => {
   const resolved = resolveTemplate(templateId, templateConfig);
 
@@ -312,12 +416,22 @@ const UniversalTemplateRenderer = ({
   // Full Preview, Live Preview, and Published Website render full-scale original component
   return (
     <TemplateErrorBoundary>
-      <CoreTemplateComponent
-        resolved={resolved}
-        mergedContent={mergedContent}
-        userData={userData}
-        mode={mode}
-      />
+      <StudioEditProvider
+        isEditable={Boolean(studioEdit?.isEditable)}
+        selectedElement={studioEdit?.selectedElement || null}
+        onSelectElement={studioEdit?.onSelectElement}
+        onClearSelection={studioEdit?.onClearSelection}
+        stylesMap={mergedContent?._styles || {}}
+      >
+        <TemplateSurfaceWrapper mergedContent={mergedContent}>
+          <CoreTemplateComponent
+            resolved={resolved}
+            mergedContent={mergedContent}
+            userData={userData}
+            mode={mode}
+          />
+        </TemplateSurfaceWrapper>
+      </StudioEditProvider>
     </TemplateErrorBoundary>
   );
 };

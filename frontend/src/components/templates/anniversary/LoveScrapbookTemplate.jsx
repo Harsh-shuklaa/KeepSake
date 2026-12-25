@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, ChevronLeft, ChevronRight, Sparkles, Play, Pause } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 
 const SAMPLE_PHOTOS = [
   { url: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=900&q=80', caption: 'Our rainy coffee date' },
@@ -74,14 +75,17 @@ const LoveScrapbookTemplate = ({ content = {}, isPreview = false }) => {
         {/* Scrapbook Cover Title */}
         <header className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-4 py-1 rounded-sm bg-[#E5D3BD]/80 border border-[#D4BC9F] text-[11px] font-sans uppercase tracking-[0.2em] text-[#6D4E42] -rotate-1 shadow-sm">
-            <Sparkles size={11} /> {partner1} &amp; {partner2} · {duration}
+            <Sparkles size={11} /> <EditableText fieldKey="partner1Name" label="Your Name" as="span">{partner1}</EditableText> &amp; <EditableText fieldKey="partner2Name" label="Partner Name" as="span">{partner2}</EditableText> · <EditableText fieldKey="relationshipDuration" label="Duration" as="span">{duration}</EditableText>
           </div>
-          <h1
+          <EditableText
+            fieldKey="heading"
+            label="Scrapbook Title"
+            as="h1"
             className="text-4xl sm:text-5xl text-[#2D2420]"
             style={{ fontFamily: "'Cormorant Garamond', Georgia, serif", fontWeight: 600 }}
           >
             {heading}
-          </h1>
+          </EditableText>
         </header>
 
         {/* Page Switcher Tabs */}
@@ -129,14 +133,16 @@ const LoveScrapbookTemplate = ({ content = {}, isPreview = false }) => {
                       transform: `translateX(-50%) rotate(${idx % 2 === 0 ? '-4deg' : '3deg'})`,
                     }}
                   />
-                  <div className="aspect-[4/3] overflow-hidden bg-stone-100">
-                    <CroppedPhoto
-                      src={photo.url || photo.src}
-                      alt={photo.caption || 'Memory'}
-                      crop={photo.crop}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  <EditableImage index={idx} label={`Polaroid #${idx + 1}`}>
+                    <div className="aspect-[4/3] overflow-hidden bg-stone-100">
+                      <CroppedPhoto
+                        src={photo.url || photo.src}
+                        alt={photo.caption || 'Memory'}
+                        crop={photo.crop}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  </EditableImage>
                   <p className="text-center text-sm italic text-[#5B483E] pt-3">
                     {photo.caption || `Snapshot #${idx + 1}`}
                   </p>
@@ -154,22 +160,23 @@ const LoveScrapbookTemplate = ({ content = {}, isPreview = false }) => {
               className="grid grid-cols-1 sm:grid-cols-3 gap-6 py-6"
             >
               {notes.map((note, idx) => (
-                <div
-                  key={idx}
-                  className="relative p-6 rounded-md shadow-md border border-[#E6D4B8] min-h-[200px] flex flex-col justify-between"
-                  style={{
-                    backgroundColor: idx % 2 === 0 ? '#FFFDF8' : '#FAF0EC',
-                    transform: `rotate(${idx === 1 ? '1.5deg' : '-1.5deg'})`,
-                  }}
-                >
-                  <Heart size={16} className="text-[#C18B7F] fill-[#E8C9C3]" />
-                  <p className="text-base italic leading-relaxed text-[#3A2E28] my-4">
-                    “{note}”
-                  </p>
-                  <span className="text-[11px] font-sans uppercase tracking-widest text-[#9C7D6C]">
-                    Note 0{idx + 1}
-                  </span>
-                </div>
+                <EditableSection key={idx} fieldKey="notes" label="Love Notes">
+                  <div
+                    className="relative p-6 rounded-md shadow-md border border-[#E6D4B8] min-h-[200px] flex flex-col justify-between"
+                    style={{
+                      backgroundColor: idx % 2 === 0 ? '#FFFDF8' : '#FAF0EC',
+                      transform: `rotate(${idx === 1 ? '1.5deg' : '-1.5deg'})`,
+                    }}
+                  >
+                    <Heart size={16} className="text-[#C18B7F] fill-[#E8C9C3]" />
+                    <p className="text-base italic leading-relaxed text-[#3A2E28] my-4">
+                      “{note}”
+                    </p>
+                    <span className="text-[11px] font-sans uppercase tracking-widest text-[#9C7D6C]">
+                      Note 0{idx + 1}
+                    </span>
+                  </div>
+                </EditableSection>
               ))}
             </motion.section>
           )}
@@ -187,9 +194,9 @@ const LoveScrapbookTemplate = ({ content = {}, isPreview = false }) => {
                 <p className="text-[11px] font-sans uppercase tracking-[0.26em] text-[#C18B7F]">
                   Back Cover Note
                 </p>
-                <p className="text-lg sm:text-xl italic leading-relaxed text-[#2D2420]">
+                <EditableText fieldKey="message" label="Back Cover Note" as="p" multiline className="text-lg sm:text-xl italic leading-relaxed text-[#2D2420]">
                   “{message}”
-                </p>
+                </EditableText>
                 <p className="text-base font-semibold text-[#8A6158] pt-3">
                   With all my love, {partner1}
                 </p>

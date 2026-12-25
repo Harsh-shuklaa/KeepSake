@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Globe, Clock, Heart, Calendar } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection, useStudioEdit } from '../../studio/StudioEditContext';
 
 function ReunionCountdown({ targetDate, dark = false }) {
   const [diff, setDiff] = useState(null);
@@ -66,6 +67,7 @@ export default function CountdownToUsTemplate({ content = {} }) {
     photos = [],
   } = content;
 
+  const { isEditable } = useStudioEdit();
   const safeMiss = Array.isArray(missList) ? missList : [];
   const safeTimeline = Array.isArray(timeline) ? timeline : [];
   const safePhotos = (Array.isArray(photos) ? photos : []).slice(0, 18);
@@ -82,12 +84,12 @@ export default function CountdownToUsTemplate({ content = {} }) {
             <Globe size={14} />
             <span>{cityFrom} ↔ {cityTo}</span>
           </div>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#1C243B] leading-tight">
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold text-[#1C243B] leading-tight">
             {heading}
-          </h1>
-          <p className="text-base sm:text-lg text-[#4B587C] leading-relaxed max-w-xl mx-auto whitespace-pre-line">
+          </EditableText>
+          <EditableText fieldKey="introMessage" label="Opening Note" as="p" multiline className="text-base sm:text-lg text-[#4B587C] leading-relaxed max-w-xl mx-auto whitespace-pre-line">
             {introMessage}
-          </p>
+          </EditableText>
           {nextMeetDate && (
             <div className="pt-2 space-y-2">
               <p className="text-xs uppercase tracking-widest text-[#4A5D9E] font-semibold inline-flex items-center gap-1.5">
@@ -100,7 +102,8 @@ export default function CountdownToUsTemplate({ content = {} }) {
         </motion.header>
 
         {safeMiss.length > 0 && (
-          <section className="space-y-4">
+          <EditableSection fieldKey="missList" label="Things I Miss Most">
+            <section className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-[#1C243B] flex items-center gap-2">
               <Heart size={18} className="text-[#4A5D9E]" />
               <span>Things I Miss Most</span>
@@ -123,11 +126,13 @@ export default function CountdownToUsTemplate({ content = {} }) {
                 );
               })}
             </div>
-          </section>
+            </section>
+          </EditableSection>
         )}
 
         {safeTimeline.length > 0 && (
-          <section className="bg-white rounded-3xl border border-[#DCE3F5] p-7 sm:p-9 space-y-5">
+          <EditableSection fieldKey="timeline" label="Visits & Milestones">
+            <section className="bg-white rounded-3xl border border-[#DCE3F5] p-7 sm:p-9 space-y-5">
             <h2 className="font-serif text-2xl font-semibold text-[#1C243B] flex items-center gap-2">
               <Clock size={18} className="text-[#4A5D9E]" />
               <span>Visits &amp; Milestones</span>
@@ -152,10 +157,11 @@ export default function CountdownToUsTemplate({ content = {} }) {
                 </div>
               ))}
             </div>
-          </section>
+            </section>
+          </EditableSection>
         )}
 
-        {safePhotos.length > 0 && (
+        {(safePhotos.length > 0 || isEditable) && (
           <section className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-[#1C243B]">
               Our Memories Together
@@ -166,24 +172,31 @@ export default function CountdownToUsTemplate({ content = {} }) {
                 const caption = typeof photo === 'object' ? photo?.caption : '';
                 if (!src) return null;
                 return (
-                  <figure
-                    key={idx}
-                    className="rounded-2xl overflow-hidden bg-white border border-[#DCE3F5] shadow-sm"
-                  >
-                    <CroppedPhoto
-                      src={src}
-                      crop={photo?.crop}
-                      alt={caption || `Memory ${idx + 1}`}
-                      className="w-full h-44 object-cover"
-                    />
-                    {caption && (
-                      <figcaption className="p-2.5 text-xs text-[#4B587C] italic">
-                        {caption}
-                      </figcaption>
-                    )}
-                  </figure>
+                  <EditableImage key={idx} index={idx} label="Shared Photo">
+                    <figure className="rounded-2xl overflow-hidden bg-white border border-[#DCE3F5] shadow-sm">
+                      <CroppedPhoto
+                        src={src}
+                        crop={photo?.crop}
+                        alt={caption || `Memory ${idx + 1}`}
+                        className="w-full h-44 object-cover"
+                      />
+                      {caption && (
+                        <figcaption className="p-2.5 text-xs text-[#4B587C] italic">
+                          {caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  </EditableImage>
                 );
               })}
+              {isEditable && safePhotos.length < 18 && (
+                <EditableImage index={safePhotos.length} label="Shared Photo">
+                  <div className="rounded-2xl border-2 border-dashed border-[#DCE3F5] bg-white h-44 flex flex-col items-center justify-center text-center gap-1">
+                    <span className="text-xs font-semibold text-[#4A5D9E]">+ Add Photo</span>
+                    <span className="text-[11px] text-[#4B587C]">{safePhotos.length}/18</span>
+                  </div>
+                </EditableImage>
+              )}
             </div>
           </section>
         )}

@@ -9,6 +9,7 @@ import {
   formatAchievementDate,
 } from './congratulationsShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 
 const CONFETTI_PIECES = [
   { left: '8%', w: 'w-2.5 h-4', bg: '#D4AF37', delay: '0s', round: 'rounded-sm' },
@@ -118,15 +119,18 @@ const HeroSection = ({
             >
               {formattedDate} • PRESENTED TO {recipientName.toUpperCase()}
             </p>
-            <h1
+            <EditableText
+              fieldKey="heroHeading"
+              label="Hero Heading"
+              as="h1"
               className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.05]"
               style={{ fontFamily: CONGRATS_FONTS.display, color: CONGRATS_COLORS.pureWhite }}
             >
               {heroHeading}
-            </h1>
-            <p className="text-base sm:text-lg max-w-xl leading-relaxed text-[#C5C6CD]">
+            </EditableText>
+            <EditableText fieldKey="heroSubtext" label="Hero Subtitle" as="p" multiline className="text-base sm:text-lg max-w-xl leading-relaxed text-[#C5C6CD]">
               {heroSubtext}
-            </p>
+            </EditableText>
           </div>
 
           {/* Recipient & Achievement Card */}
@@ -141,16 +145,16 @@ const HeroSection = ({
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#C5C6CD] block">
                 Honoree
               </span>
-              <span className="text-lg sm:text-xl font-bold text-white">{recipientName}</span>
+              <EditableText fieldKey="recipientName" label="Recipient Name" as="span" className="text-lg sm:text-xl font-bold text-white">{recipientName}</EditableText>
             </div>
             <div className="hidden sm:block w-px h-10 bg-[#3A475F]" />
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#C5C6CD] block">
                 Achievement
               </span>
-              <span className="text-lg sm:text-xl font-bold" style={{ color: CONGRATS_COLORS.gold }}>
+              <EditableText fieldKey="achievementTitle" label="Achievement Title" as="span" className="text-lg sm:text-xl font-bold" style={{ color: CONGRATS_COLORS.gold }}>
                 {achievementTitle}
-              </span>
+              </EditableText>
             </div>
           </div>
 
@@ -190,17 +194,19 @@ const HeroSection = ({
               borderColor: CONGRATS_COLORS.gold,
             }}
           >
-            <div className="w-full h-72 sm:h-80 rounded-xl overflow-hidden bg-[#1B2A44] flex items-center justify-center">
-              {heroPhoto?.src ? (
-                <CroppedPhoto
-                  photo={heroPhoto}
-                  alt={`${recipientName} celebration`}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <TrophyCrestIllustration className="w-48 h-52" />
-              )}
-            </div>
+            <EditableImage index={0} label="Hero Celebration Photo">
+              <div className="w-full h-72 sm:h-80 rounded-xl overflow-hidden bg-[#1B2A44] flex items-center justify-center">
+                {heroPhoto?.src ? (
+                  <CroppedPhoto
+                    photo={heroPhoto}
+                    alt={`${recipientName} celebration`}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <TrophyCrestIllustration className="w-48 h-52" />
+                )}
+              </div>
+            </EditableImage>
             <div className="mt-3.5 flex items-center justify-between px-1">
               <span
                 className="text-[11px] font-bold uppercase tracking-wider"

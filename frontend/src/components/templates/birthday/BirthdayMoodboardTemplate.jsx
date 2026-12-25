@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Calendar, Sparkles, Pin, Heart, Cake } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 import {
   resolveBirthdayMoodboardSlots,
   WashiTape,
@@ -124,14 +125,14 @@ const BirthdayMoodboardTemplate = ({ content = {}, isPreview = false }) => {
             <span>Birthday Moodboard · For {recipientName}</span>
           </div>
 
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold tracking-tight text-[#24211F] leading-tight">
+          <EditableText fieldKey="heading" label="Main Heading" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold tracking-tight text-[#24211F] leading-tight">
             {heading}
-          </h1>
+          </EditableText>
 
           {subtitle && (
-            <p className="font-handwritten text-xl sm:text-2xl text-stone-600 max-w-xl mx-auto leading-snug">
+            <EditableText fieldKey="subtitle" label="Subtitle" as="p" className="font-handwritten text-xl sm:text-2xl text-stone-600 max-w-xl mx-auto leading-snug">
               {subtitle}
-            </p>
+            </EditableText>
           )}
 
           {formattedDate && (
@@ -175,19 +176,21 @@ const BirthdayMoodboardTemplate = ({ content = {}, isPreview = false }) => {
                     </div>
                   )}
 
-                  <div className={`${slot.aspect} relative rounded-xl overflow-hidden bg-stone-100`}>
-                    <CroppedPhoto
-                      src={photo.src}
-                      alt={captionText || `Birthday memory ${idx + 1}`}
-                      crop={photo.crop}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                    />
-                    {isPreview && photo.isSample && (
-                      <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-white/90 text-[9px] font-semibold uppercase tracking-wider text-stone-500 shadow-sm">
-                        Slot {idx + 1}
-                      </span>
-                    )}
-                  </div>
+                  <EditableImage index={idx} label={`Moodboard Photo #${idx + 1}`}>
+                    <div className={`${slot.aspect} relative rounded-xl overflow-hidden bg-stone-100`}>
+                      <CroppedPhoto
+                        src={photo.src}
+                        alt={captionText || `Birthday memory ${idx + 1}`}
+                        crop={photo.crop}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                      />
+                      {isPreview && photo.isSample && (
+                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-white/90 text-[9px] font-semibold uppercase tracking-wider text-stone-500 shadow-sm">
+                          Slot {idx + 1}
+                        </span>
+                      )}
+                    </div>
+                  </EditableImage>
 
                   {captionText && (
                     <figcaption className="mt-2.5 px-1 font-handwritten text-lg sm:text-xl text-stone-700 leading-tight text-center">
@@ -215,16 +218,16 @@ const BirthdayMoodboardTemplate = ({ content = {}, isPreview = false }) => {
         >
           <WashiTape colorClass="bg-amber-200/85" className="mx-auto -mt-10 sm:-mt-12 mb-2 rotate-1" />
           <p className="font-handwritten text-2xl sm:text-3xl text-[#C85A72]">A note for you</p>
-          <p className="text-sm sm:text-base text-stone-700 leading-relaxed whitespace-pre-line">
+          <EditableText fieldKey="message" label="Personal Note" as="p" multiline className="text-sm sm:text-base text-stone-700 leading-relaxed whitespace-pre-line">
             {message}
-          </p>
+          </EditableText>
           <div className="pt-3 flex items-center justify-center gap-2 text-[#C85A72]/70">
             <span className="h-px w-8 bg-rose-200" />
             <Heart size={12} className="fill-rose-300 text-rose-300" />
             <span className="h-px w-8 bg-rose-200" />
           </div>
           <p className="font-handwritten text-2xl sm:text-3xl text-[#24211F]">
-            With love, {senderName}
+            With love, <EditableText fieldKey="senderName" label="Your Name" as="span">{senderName}</EditableText>
           </p>
         </motion.section>
       </div>

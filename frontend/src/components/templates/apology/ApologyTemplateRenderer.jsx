@@ -3,6 +3,7 @@ import QuietNoteTemplate from './QuietNoteTemplate';
 import PeaceOfferingTemplate from './PeaceOfferingTemplate';
 import HeartfeltResetTemplate from './HeartfeltResetTemplate';
 import { APOLOGY_TEMPLATE_MAP } from '../../../lib/apologyTemplates';
+import FloatingMusicPill from '../FloatingMusicPill';
 
 const COMPONENT_MAP = {
   'apology-quiet-note': QuietNoteTemplate,
@@ -18,7 +19,17 @@ export const ApologyTemplateRenderer = ({ templateSlug, content = {}, isPreview 
     ...content,
   };
 
-  return <Component content={mergedContent} isPreview={isPreview} />;
+  return (
+    <>
+      <Component content={mergedContent} isPreview={isPreview} />
+      <FloatingMusicPill
+        musicUrl={mergedContent.musicUrl}
+        label={mergedContent.musicFileName || 'Soft Melody'}
+        accentColor="#6E7C8E"
+        isPreview={isPreview}
+      />
+    </>
+  );
 };
 
 export const ApologyTemplateThumbnail = ({ templateSlug, previewImageUrl = null }) => {

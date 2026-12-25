@@ -30,6 +30,8 @@ import {
   AlertCircle,
   Loader2,
   RefreshCw,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import {
   GLOBAL_PLANS,
@@ -50,6 +52,7 @@ import StudioAuthModal from '../components/studio/StudioAuthModal';
 import MiniLivePreview from '../components/studio/MiniLivePreview';
 import PhotoCropModal from '../components/studio/PhotoCropModal';
 import PhotoUploadManager from '../components/studio/PhotoUploadManager';
+import ContextualEditPanel from '../components/studio/ContextualEditPanel';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/apiClient';
 import { uploadSurprisePhoto } from '../lib/supabaseClient';
@@ -256,7 +259,186 @@ const CreateSurprise = () => {
   const [cropQueue, setCropQueue] = useState([]);
   const [framedPendingItems, setFramedPendingItems] = useState([]);
   const [editingPhotoIdx, setEditingPhotoIdx] = useState(null);
+  const [studioMode, setStudioMode] = useState('visual'); // 'visual' | 'form'
+  const [selectedElement, setSelectedElement] = useState(null);
   const [musicSelection, setMusicSelection] = useState({ ...EMPTY_MUSIC_SELECTION });
+
+  const [undoStack, setUndoStack] = useState([]);
+  const [redoStack, setRedoStack] = useState([]);
+
+  const pushHistorySnapshot = useCallback(() => {
+    setUndoStack((prev) => [
+      ...prev.slice(-29),
+      { templateContent, photos, senderName, receiverName, mainHeading },
+    ]);
+    setRedoStack([]);
+  }, [templateContent, photos, senderName, receiverName, mainHeading]);
+
+  const handleUndo = useCallback(() => {
+    setUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setRedoStack((rPrev) => [
+        ...rPrev.slice(-29),
+        { templateContent, photos, senderName, receiverName, mainHeading },
+      ]);
+      setTemplateContent(last.templateContent || {});
+      setPhotos(Array.isArray(last.photos) ? last.photos : []);
+      setSenderName(last.senderName || '');
+      setReceiverName(last.receiverName || '');
+      setMainHeading(last.mainHeading || '');
+      return prev.slice(0, -1);
+    });
+  }, [templateContent, photos, senderName, receiverName, mainHeading]);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev[prev.length - 1];
+      setUndoStack((uPrev) => [
+        ...uPrev.slice(-29),
+        { templateContent, photos, senderName, receiverName, mainHeading },
+      ]);
+      setTemplateContent(next.templateContent || {});
+      setPhotos(Array.isArray(next.photos) ? next.photos : []);
+      setSenderName(next.senderName || '');
+      setReceiverName(next.receiverName || '');
+      setMainHeading(next.mainHeading || '');
+      return prev.slice(0, -1);
+    });
+  }, [templateContent, photos, senderName, receiverName, mainHeading]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        if (undoStack.length > 0) {
+          e.preventDefault();
+          handleUndo();
+        }
+      } else if (
+        (e.ctrlKey || e.metaKey) &&
+        (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))
+      ) {
+        if (redoStack.length > 0) {
+          e.preventDefault();
+          handleRedo();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undoStack.length, redoStack.length, handleUndo, handleRedo]);
+
+  const handleChangeTextStyle = (fieldKey, stylePatch) => {
+    pushHistorySnapshot();
+    setTemplateContent((prev) => {
+      const currentStyles = prev?._styles || {};
+      return {
+        ...prev,
+        _styles: {
+          ...currentStyles,
+          [fieldKey]: {
+            ...(currentStyles[fieldKey] || {}),
+            ...stylePatch,
+          },
+        },
+      };
+    });
+  };
+
+  const handleResetTextStyle = (fieldKey) => {
+    pushHistorySnapshot();
+    setTemplateContent((prev) => {
+      const currentStyles = { ...(prev?._styles || {}) };
+      delete currentStyles[fieldKey];
+      return { ...prev, _styles: currentStyles };
+    });
+  };
+
+  const handleUpdatePhotoCrop = (idx, cropPatch) => {
+    pushHistorySnapshot();
+    setPhotos((prev) =>
+      prev.map((p, i) =>
+        i === idx
+          ? {
+              ...p,
+              crop: {
+                ...(p?.crop || {}),
+                ...cropPatch,
+              },
+            }
+          : p
+      )
+    );
+  };
+
+  const handleUpdateBackground = (bgPatch) => {
+    pushHistorySnapshot();
+    setTemplateContent((prev) => ({
+      ...prev,
+      _background: {
+        ...(prev?._background || {}),
+        ...bgPatch,
+      },
+    }));
+  };
+
+  const handleUploadBackgroundImage = async (file) => {
+    if (!file || uploadingPhoto) return;
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      setErrorMsg(check.error);
+      return;
+    }
+    setUploadingPhoto(true);
+    setErrorMsg('');
+    try {
+      const optimized = await optimizeImageFile(file);
+      const uploaded = await uploadSurprisePhoto(optimized.file, file.name || 'background.jpg', {
+        surpriseId: surpriseId || null,
+        userId: user?.id || null,
+      });
+      const url = typeof uploaded === 'string' ? uploaded : uploaded?.url;
+      if (!url) throw new Error('Could not upload background image.');
+      handleUpdateBackground({ color: '', gradient: '', imageUrl: url });
+      showToast('Background image updated.');
+    } catch (err) {
+      setErrorMsg(getFriendlyApiError(err, 'Could not upload background image. Please try again.'));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleUpdateDecorations = (decPatch) => {
+    pushHistorySnapshot();
+    setTemplateContent((prev) => ({
+      ...prev,
+      _decorations: decPatch,
+    }));
+  };
+
+  const handleResetTemplate = () => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Reset this template back to its original default design and text?')
+    ) {
+      return;
+    }
+    pushHistorySnapshot();
+    const demo =
+      activeTemplate?.layout_configuration?.demo ||
+      resolveTemplate(activeTemplate?.slug || layoutType, activeTemplate)?.defaultContent ||
+      {};
+    setTemplateContent({ ...demo, senderName: '', recipientName: '', partner1Name: '', partner2Name: '' });
+    setSenderName('');
+    setReceiverName('');
+    setMainHeading(demo.heading || '');
+    setPhotos([]);
+    setSelectedElement(null);
+    showToast('Template reset to original defaults.');
+  };
   const musicEnabled = Boolean(musicSelection.enabled);
   const musicTrackId = musicSelection.trackId || '';
 
@@ -279,6 +461,9 @@ const CreateSurprise = () => {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingAuthAction, setPendingAuthAction] = useState(null); // 'save' | 'publish' | null
   const localDraftKey = `keepsake_studio_draft_${searchParams.get('template') || searchParams.get('occasion') || 'custom'}`;
+
+  // Monotonic sequence ID to prevent stale autosave responses from overwriting newer state
+  const saveRequestSeqRef = useRef(0);
 
   const [couponCode, setCouponCode] = useState('');
   const [couponDiscount, setCouponDiscount] = useState(0);
@@ -655,6 +840,7 @@ const CreateSurprise = () => {
     activeTemplate?.customization_options?.maxPhotos || currentPlan.max_photos || 12;
 
   const handleTemplateFieldChange = (key, value) => {
+    pushHistorySnapshot();
     setFieldErrors((prev) => ({ ...prev, [key]: '' }));
     if (key === 'senderName' || key === 'partner1Name') setSenderName(value);
     if (key === 'recipientName' || key === 'partner2Name' || key === 'parentsNames') setReceiverName(value);
@@ -744,6 +930,23 @@ const CreateSurprise = () => {
     setFieldErrors(errs);
     const firstKey = Object.keys(errs)[0];
     if (firstKey) {
+      if (studioMode === 'visual' && step !== 6) {
+        const meta = templateFields.find((f) => f.key === firstKey);
+        if (meta && ['timeline', 'open-when-letters', 'reasons', 'list', 'music'].includes(meta.type)) {
+          setSelectedElement({ type: 'section', key: firstKey, label: meta.label });
+        } else if (meta?.type === 'photos') {
+          setSelectedElement({ type: 'photos-manager', label: 'All Photos' });
+        } else {
+          setSelectedElement({
+            type: 'text',
+            key: firstKey,
+            label: meta?.label || firstKey,
+            multiline: meta?.type === 'textarea',
+          });
+        }
+        setErrorMsg(errs[firstKey]);
+        return false;
+      }
       const targetEl = document.getElementById(`field-${firstKey}`);
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -930,6 +1133,7 @@ const CreateSurprise = () => {
       setDraftError('');
     }
     setErrorMsg('');
+    const requestSeq = ++saveRequestSeqRef.current;
     const payload = {
       senderName: effectiveSender,
       receiverName: effectiveReceiver,
@@ -966,6 +1170,10 @@ const CreateSurprise = () => {
         });
       }
       if (res?.surprise?.id) {
+        // Ignore stale responses if a newer save request was already dispatched
+        if (requestSeq !== saveRequestSeqRef.current) {
+          return res.surprise.id;
+        }
         setSurpriseId(res.surprise.id);
         if (typeof res.surprise.editCount === 'number' || typeof res.surprise.maxEdits === 'number') {
           setEditUsage({
@@ -992,6 +1200,9 @@ const CreateSurprise = () => {
       }
       throw new Error('Server did not return a saved draft.');
     } catch (err) {
+      if (requestSeq !== saveRequestSeqRef.current) {
+        return null;
+      }
       const friendly = getFriendlyApiError(
         err,
         "Your draft couldn't be saved. Check your internet connection and try again."
@@ -1143,13 +1354,36 @@ const CreateSurprise = () => {
           };
 
           if (qItem.replaceIdx !== null && qItem.replaceIdx >= 0) {
-            setPhotos((prev) =>
-              prev.map((p, idx) =>
-                idx === qItem.replaceIdx ? { ...photoRecord, id: p.id || photoRecord.id } : p
-              )
-            );
+            const targetIdx = qItem.replaceIdx;
+            const slotId = `photo_${targetIdx + 1}`;
+            setPhotos((prev) => {
+              const next = Array.isArray(prev) ? [...prev] : [];
+              while (next.length <= targetIdx) {
+                next.push(null);
+              }
+              const existing = next[targetIdx];
+              next[targetIdx] = {
+                ...photoRecord,
+                id: existing?.id || slotId,
+                slotId,
+                slotIndex: targetIdx,
+              };
+              return next;
+            });
           } else {
-            setPhotos((prev) => [...prev, photoRecord]);
+            setPhotos((prev) => {
+              const next = Array.isArray(prev) ? [...prev] : [];
+              const targetIdx = next.findIndex((item) => !item);
+              if (targetIdx >= 0) {
+                const slotId = `photo_${targetIdx + 1}`;
+                next[targetIdx] = { ...photoRecord, id: slotId, slotId, slotIndex: targetIdx };
+                return next;
+              }
+              const newIdx = next.length;
+              const slotId = `photo_${newIdx + 1}`;
+              next.push({ ...photoRecord, id: slotId, slotId, slotIndex: newIdx });
+              return next;
+            });
           }
         } catch (err) {
           const msg = getFriendlyApiError(
@@ -1181,8 +1415,9 @@ const CreateSurprise = () => {
     if (!fileList.length || uploadingPhoto) return;
 
     const photoLimit = hasTemplateFields ? maxTemplatePhotos : currentPlan.max_photos;
-    if (replaceIdx === null && photos.length + fileList.length > photoLimit) {
-      setPhotoError(`This design allows up to ${photoLimit} photos. Remove a photo to add another.`);
+    const usedCount = photos.filter((p) => p && (typeof p === 'string' ? p : p.url || p.src)).length;
+    if (replaceIdx === null && usedCount + fileList.length > photoLimit) {
+      setPhotoError(`This design allows up to ${photoLimit} photos (${photoLimit - usedCount} remaining). Remove a photo to add more.`);
       return;
     }
 
@@ -1211,6 +1446,43 @@ const CreateSurprise = () => {
     setPhotoError('');
     setFramedPendingItems([]);
     setCropQueue(validItems);
+  };
+
+  const handleBulkUploadDirect = (files) => {
+    const fileList = Array.from(files || []);
+    if (!fileList.length || uploadingPhoto) return;
+
+    const photoLimit = hasTemplateFields ? maxTemplatePhotos : currentPlan.max_photos;
+    const usedCount = photos.filter((p) => p && (typeof p === 'string' ? p : p.url || p.src)).length;
+    const availableSlots = Math.max(0, photoLimit - usedCount);
+    if (availableSlots === 0) {
+      setPhotoError(`All ${photoLimit} photo slots are already filled. Remove a photo to add more.`);
+      return;
+    }
+
+    const toProcess = fileList.slice(0, availableSlots);
+    const validItems = [];
+    for (let i = 0; i < toProcess.length; i++) {
+      const file = toProcess[i];
+      const check = validateImageFile(file);
+      if (!check.valid) {
+        setPhotoError(check.error);
+        return;
+      }
+      validItems.push({
+        id: `bulk-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        file,
+        crop: { x: 50, y: 50, zoom: 1, rotate: 0, shape: 'default' },
+        caption: '',
+        replaceIdx: null,
+      });
+    }
+
+    if (fileList.length > availableSlots) {
+      showToast(`Uploading first ${availableSlots} photos (limit is ${photoLimit}).`);
+    }
+    setPhotoError('');
+    runFramedUploads(validItems);
   };
 
   const handlePhotoUpload = (e) => {
@@ -1823,6 +2095,28 @@ const CreateSurprise = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {hasTemplateFields && step !== 6 && (
+            <div className="inline-flex items-center rounded-full bg-canvas border border-borderWarm p-0.5">
+              <button
+                type="button"
+                onClick={() => setStudioMode('visual')}
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+                  studioMode === 'visual' ? 'bg-charcoal text-white' : 'text-mutedInk hover:text-charcoal'
+                }`}
+              >
+                Click-to-Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode('form')}
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+                  studioMode === 'form' ? 'bg-charcoal text-white' : 'text-mutedInk hover:text-charcoal'
+                }`}
+              >
+                Form View
+              </button>
+            </div>
+          )}
           {!user && (
             <button
               type="button"
@@ -1847,30 +2141,267 @@ const CreateSurprise = () => {
             {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
             <span>{saving ? 'Saving...' : 'Save Draft'}</span>
           </button>
-          <div className="lg:hidden flex rounded-lg border border-borderWarm overflow-hidden" role="tablist" aria-label="Studio view mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobilePane === 'editor'}
-              onClick={() => handleMobilePaneChange('editor')}
-              className={`px-2.5 py-1.5 text-xs font-semibold ${mobilePane === 'editor' ? 'bg-charcoal text-white' : 'bg-white text-charcoal'}`}
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobilePane === 'preview'}
-              onClick={() => handleMobilePaneChange('preview')}
-              className={`px-2.5 py-1.5 text-xs font-semibold ${mobilePane === 'preview' ? 'bg-charcoal text-white' : 'bg-white text-charcoal'}`}
-            >
-              Preview
-            </button>
-          </div>
+          {!(hasTemplateFields && step !== 6 && studioMode === 'visual') && (
+            <div className="lg:hidden flex rounded-lg border border-borderWarm overflow-hidden" role="tablist" aria-label="Studio view mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobilePane === 'editor'}
+                onClick={() => handleMobilePaneChange('editor')}
+                className={`px-2.5 py-1.5 text-xs font-semibold ${mobilePane === 'editor' ? 'bg-charcoal text-white' : 'bg-white text-charcoal'}`}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobilePane === 'preview'}
+                onClick={() => handleMobilePaneChange('preview')}
+                className={`px-2.5 py-1.5 text-xs font-semibold ${mobilePane === 'preview' ? 'bg-charcoal text-white' : 'bg-white text-charcoal'}`}
+              >
+                Preview
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Main Split Workspace */}
+      {/* Main Workspace: Interactive Click-to-Edit Studio OR Split Form/Checkout */}
+      {hasTemplateFields && step !== 6 && studioMode === 'visual' ? (
+        <div className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-5 pb-28 lg:py-6 lg:pb-10 flex flex-col lg:flex-row gap-6 items-start">
+          {/* Interactive Live Preview */}
+          <div className="flex-1 w-full min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="text-xs text-mutedInk">
+                Click any text or photo below to edit directly.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center rounded-lg border border-borderWarm bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={handleUndo}
+                    disabled={undoStack.length === 0}
+                    title="Undo (Ctrl+Z)"
+                    aria-label="Undo"
+                    className="px-2 py-1 text-charcoal hover:bg-canvas disabled:opacity-35 border-r border-borderWarm"
+                  >
+                    <Undo2 size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRedo}
+                    disabled={redoStack.length === 0}
+                    title="Redo (Ctrl+Y)"
+                    aria-label="Redo"
+                    className="px-2 py-1 text-charcoal hover:bg-canvas disabled:opacity-35"
+                  >
+                    <Redo2 size={13} />
+                  </button>
+                </div>
+
+                {draftStatus === 'saving' && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-mutedInk">
+                    <Loader2 size={12} className="animate-spin text-roseAccent" /> Saving...
+                  </span>
+                )}
+                {draftStatus === 'error' && (
+                  <button
+                    type="button"
+                    onClick={() => saveDraft(false)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 hover:underline"
+                  >
+                    <RefreshCw size={11} /> Save failed · Retry
+                  </button>
+                )}
+                {draftStatus !== 'saving' && draftStatus !== 'error' && autosaveStatus && (
+                  <span className="text-[11px] font-medium text-emerald-700">
+                    {autosaveStatus}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {errorMsg && (
+              <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <div
+              onClick={() => setSelectedElement(null)}
+              className="rounded-3xl border border-borderWarm bg-white shadow-sm overflow-hidden"
+            >
+              <SurpriseRenderer
+                surprise={liveSurpriseObj}
+                isPreview={true}
+                studioEdit={{
+                  isEditable: true,
+                  selectedElement,
+                  onSelectElement: setSelectedElement,
+                  onClearSelection: () => setSelectedElement(null),
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Desktop Right Contextual Editing Panel */}
+          <ContextualEditPanel
+            selectedElement={selectedElement}
+            onClearSelection={() => setSelectedElement(null)}
+            onSelectElement={setSelectedElement}
+            template={resolvedActiveTemplate || activeTemplate}
+            templateContent={{ ...templateContent, senderName, recipientName: receiverName }}
+            onChangeField={handleTemplateFieldChange}
+            onChangeTextStyle={handleChangeTextStyle}
+            onResetTextStyle={handleResetTextStyle}
+            onUpdatePhotoCrop={handleUpdatePhotoCrop}
+            onUpdateBackground={handleUpdateBackground}
+            onUploadBackgroundImage={handleUploadBackgroundImage}
+            onUpdateDecorations={handleUpdateDecorations}
+            onResetTemplate={handleResetTemplate}
+            photos={photos}
+            maxPhotos={maxTemplatePhotos}
+            uploadingPhoto={uploadingPhoto}
+            onUploadSinglePhoto={(files) => handleFilesSelected(files, null)}
+            onBulkUploadDirect={handleBulkUploadDirect}
+            onReplacePhoto={handleReplacePhoto}
+            onCropPhoto={(idx) => setEditingPhotoIdx(idx)}
+            onDeletePhoto={(idx) => {
+              pushHistorySnapshot();
+              setPhotos((prev) => {
+                const next = Array.isArray(prev) ? [...prev] : [];
+                if (idx >= 0 && idx < next.length) {
+                  next[idx] = null;
+                }
+                return next;
+              });
+            }}
+            onUpdatePhotoCaption={(idx, caption) =>
+              setPhotos((prev) => prev.map((p, i) => (i === idx && p ? { ...p, caption } : p)))
+            }
+            onMovePhoto={movePhoto}
+            onReorderPhotos={(fromIdx, toIdx) => {
+              pushHistorySnapshot();
+              setPhotos((prev) => {
+                const next = [...prev];
+                const [moved] = next.splice(fromIdx, 1);
+                next.splice(toIdx, 0, moved);
+                return next;
+              });
+            }}
+            uploadQueue={uploadQueue}
+            photoError={photoError}
+            onRetryItem={handleRetryQueueItem}
+            onDismissQueueItem={handleDismissQueueItem}
+            onRetryPhotoUpload={failedPhotoFiles.length > 0 ? handleRetryPhotoUpload : null}
+            plans={plans}
+            selectedPlan={selectedPlan}
+            availablePlans={templateAvailability.availablePlans}
+            onSelectPlan={handleSelectPlan}
+            onContinue={() => {
+              if (!validateTemplateFields()) {
+                setErrorMsg('Please fill in all required fields before proceeding.');
+                return;
+              }
+              setErrorMsg('');
+              setStep(6);
+            }}
+          />
+
+          {/* Mobile Bottom Sheet Contextual Panel */}
+          <ContextualEditPanel
+            isMobileSheet
+            selectedElement={selectedElement}
+            onClearSelection={() => setSelectedElement(null)}
+            onSelectElement={setSelectedElement}
+            template={resolvedActiveTemplate || activeTemplate}
+            templateContent={{ ...templateContent, senderName, recipientName: receiverName }}
+            onChangeField={handleTemplateFieldChange}
+            onChangeTextStyle={handleChangeTextStyle}
+            onResetTextStyle={handleResetTextStyle}
+            onUpdatePhotoCrop={handleUpdatePhotoCrop}
+            onUpdateBackground={handleUpdateBackground}
+            onUploadBackgroundImage={handleUploadBackgroundImage}
+            onUpdateDecorations={handleUpdateDecorations}
+            onResetTemplate={handleResetTemplate}
+            photos={photos}
+            maxPhotos={maxTemplatePhotos}
+            uploadingPhoto={uploadingPhoto}
+            onUploadSinglePhoto={(files) => handleFilesSelected(files, null)}
+            onBulkUploadDirect={handleBulkUploadDirect}
+            onReplacePhoto={handleReplacePhoto}
+            onCropPhoto={(idx) => setEditingPhotoIdx(idx)}
+            onDeletePhoto={(idx) => {
+              pushHistorySnapshot();
+              setPhotos((prev) => {
+                const next = Array.isArray(prev) ? [...prev] : [];
+                if (idx >= 0 && idx < next.length) {
+                  next[idx] = null;
+                }
+                return next;
+              });
+            }}
+            onUpdatePhotoCaption={(idx, caption) =>
+              setPhotos((prev) => prev.map((p, i) => (i === idx && p ? { ...p, caption } : p)))
+            }
+            onMovePhoto={movePhoto}
+            onReorderPhotos={(fromIdx, toIdx) => {
+              pushHistorySnapshot();
+              setPhotos((prev) => {
+                const next = [...prev];
+                const [moved] = next.splice(fromIdx, 1);
+                next.splice(toIdx, 0, moved);
+                return next;
+              });
+            }}
+            uploadQueue={uploadQueue}
+            photoError={photoError}
+            onRetryItem={handleRetryQueueItem}
+            onDismissQueueItem={handleDismissQueueItem}
+            onRetryPhotoUpload={failedPhotoFiles.length > 0 ? handleRetryPhotoUpload : null}
+            plans={plans}
+            selectedPlan={selectedPlan}
+            availablePlans={templateAvailability.availablePlans}
+            onSelectPlan={handleSelectPlan}
+            onContinue={() => {
+              if (!validateTemplateFields()) {
+                setErrorMsg('Please fill in all required fields before proceeding.');
+                return;
+              }
+              setErrorMsg('');
+              setStep(6);
+            }}
+          />
+
+          {/* Mobile Bottom Continue Bar when nothing is selected */}
+          {!selectedElement && (
+            <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-borderWarm px-4 py-3 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedElement({ type: 'photos-manager', label: 'All Photos' })}
+                className="px-4 py-2.5 rounded-full border border-borderWarm text-xs font-semibold text-charcoal"
+              >
+                Photos ({photos.filter((p) => p && (typeof p === 'string' ? p : p.url || p.src)).length}/{maxTemplatePhotos})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!validateTemplateFields()) {
+                    setErrorMsg('Please fill in all required fields before proceeding.');
+                    return;
+                  }
+                  setErrorMsg('');
+                  setStep(6);
+                }}
+                className="flex-1 py-2.5 px-5 rounded-full bg-stitchAccent text-charcoal text-xs font-semibold shadow-sm"
+              >
+                Continue to Publish
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 pb-24 lg:py-6 lg:pb-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
         {/* LEFT PANEL: Editing Controls */}
         <div className={`lg:col-span-5 space-y-4 sm:space-y-5 min-w-0 ${mobilePane === 'preview' ? 'hidden lg:block' : ''}`}>
@@ -1955,7 +2486,16 @@ const CreateSurprise = () => {
                     onUpdatePhotoCaption={(idx, caption) =>
                       setPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, caption } : p)))
                     }
-                    onDeletePhoto={(idx) => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                    onDeletePhoto={(idx) => {
+              pushHistorySnapshot();
+              setPhotos((prev) => {
+                const next = Array.isArray(prev) ? [...prev] : [];
+                if (idx >= 0 && idx < next.length) {
+                  next[idx] = null;
+                }
+                return next;
+              });
+            }}
                     onReplacePhoto={handleReplacePhoto}
                     onCropPhoto={(idx) => setEditingPhotoIdx(idx)}
                     onReorderPhotos={(fromIdx, toIdx) => {
@@ -2006,7 +2546,16 @@ const CreateSurprise = () => {
                       onUpdatePhotoCaption={(idx, caption) =>
                         setPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, caption } : p)))
                       }
-                      onDeletePhoto={(idx) => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                      onDeletePhoto={(idx) => {
+              pushHistorySnapshot();
+              setPhotos((prev) => {
+                const next = Array.isArray(prev) ? [...prev] : [];
+                if (idx >= 0 && idx < next.length) {
+                  next[idx] = null;
+                }
+                return next;
+              });
+            }}
                       onReplacePhoto={handleReplacePhoto}
                       onCropPhoto={(idx) => setEditingPhotoIdx(idx)}
                       onReorderPhotos={(fromIdx, toIdx) => {
@@ -2276,7 +2825,16 @@ const CreateSurprise = () => {
                   onCropPhoto={(idx) => setEditingPhotoIdx(idx)}
                   onReplacePhoto={handleReplacePhoto}
                   onMovePhoto={movePhoto}
-                  onDeletePhoto={(idx) => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                  onDeletePhoto={(idx) => {
+              pushHistorySnapshot();
+              setPhotos((prev) => {
+                const next = Array.isArray(prev) ? [...prev] : [];
+                if (idx >= 0 && idx < next.length) {
+                  next[idx] = null;
+                }
+                return next;
+              });
+            }}
                   onUpdateCaption={(idx, val) =>
                     setPhotos((prev) => prev.map((item, i) => (i === idx ? { ...item, caption: val } : item)))
                   }
@@ -2740,9 +3298,10 @@ const CreateSurprise = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Mobile & Tablet Floating Quick Preview Button (never shown on desktop split layout) */}
-      {!fullPreviewOpen && !authModalOpen && mobilePane === 'editor' && (
+      {!fullPreviewOpen && !authModalOpen && mobilePane === 'editor' && !(hasTemplateFields && step !== 6 && studioMode === 'visual') && (
         <button
           ref={quickPreviewBtnRef}
           type="button"

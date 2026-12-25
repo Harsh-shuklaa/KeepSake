@@ -32,8 +32,8 @@ export const CongratulationsTemplateRenderer = ({
     : [];
 
   const heroPhoto = photos[0] || null;
-  const letterPhoto = photos[1] || photos[0] || null;
-  const spotlightPhoto = photos[2] || photos[0] || null;
+  const letterPhoto = photos[1] || null;
+  const spotlightPhoto = photos[2] || null;
 
   const scrollToLetter = () => {
     const el = document.getElementById('congrats-letter-section');

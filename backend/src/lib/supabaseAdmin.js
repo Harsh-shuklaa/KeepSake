@@ -123,7 +123,11 @@ export async function supaStorageDelete(bucket, objectPath) {
   if (!env.supabaseUrl || !getServiceKey()) {
     throw new AppError(500, 'Supabase Storage not configured', 'CONFIG_ERROR');
   }
-  const res = await fetch(`${env.supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`, {
+  const safePath = String(objectPath)
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const res = await fetch(`${env.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${safePath}`, {
     method: 'DELETE',
     headers: headers(),
   });

@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, Play, Pause, Music, Calendar, MailOpen, Sparkles } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 import {
   SAMPLE_PARENTS_PHOTOS,
   getPhotoUrl,
@@ -160,20 +161,26 @@ const AJourneyOfTogethernessTemplate = ({ content = {}, isPreview = false }) => 
           className="relative z-10 max-w-3xl mx-auto text-center"
         >
           <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFFDF8]/90 border border-[#C5A46D]/70 text-[11px] uppercase tracking-[0.24em] text-[#9E7D47] font-sans font-semibold mb-6">
-            A Journey of Togetherness • {parentsNames}
+            A Journey of Togetherness • <EditableText fieldKey="parentsNames" label="Parents Names" as="span">{parentsNames}</EditableText>
           </span>
-          <h1
+          <EditableText
+            fieldKey="heading"
+            label="Main Heading"
+            as="h1"
             className="text-4xl sm:text-6xl leading-[1.1] text-[#3B2820]"
             style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
           >
             {heading}
-          </h1>
-          <p
+          </EditableText>
+          <EditableText
+            fieldKey="subtitle"
+            label="Subtitle"
+            as="p"
             className="mt-4 text-2xl sm:text-3xl text-[#6E5549]"
             style={{ fontFamily: "'Caveat', cursive" }}
           >
             {subtitle}
-          </p>
+          </EditableText>
           <button
             type="button"
             onClick={() => timelineRef.current?.scrollIntoView({ behavior: 'smooth' })}
@@ -220,29 +227,33 @@ const AJourneyOfTogethernessTemplate = ({ content = {}, isPreview = false }) => 
                   className="hidden md:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#C5A46D] border-4 border-[#FFF9F0] z-10"
                 />
                 <div className={isEven ? 'md:order-1' : 'md:order-2'}>
-                  <PolaroidFrame
-                    photo={photo}
-                    caption={m.title}
-                    dateLabel={m.year || m.date}
-                    tilt={isEven ? -1.5 : 1.5}
-                  />
+                  <EditableImage index={(idx + 1) % photos.length} label={`Milestone Photo #${idx + 1}`}>
+                    <PolaroidFrame
+                      photo={photo}
+                      caption={m.title}
+                      dateLabel={m.year || m.date}
+                      tilt={isEven ? -1.5 : 1.5}
+                    />
+                  </EditableImage>
                 </div>
                 <div className={`${isEven ? 'md:order-2 md:pl-4' : 'md:order-1 md:pr-4 md:text-right'}`}>
-                  <span className="inline-block px-3 py-1 rounded-full bg-[#E9DDCC] text-[11px] font-sans font-semibold tracking-widest text-[#3B2820]">
-                    {m.year || m.date || `Milestone ${idx + 1}`}
-                  </span>
-                  <h3
-                    className="mt-3 text-2xl sm:text-3xl text-[#3B2820]"
-                    style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
-                  >
-                    {m.title}
-                  </h3>
-                  <p
-                    className="mt-2.5 text-2xl text-[#6E5549] leading-relaxed"
-                    style={{ fontFamily: "'Caveat', cursive" }}
-                  >
-                    {m.description || m.caption}
-                  </p>
+                  <EditableSection fieldKey="milestones" label="Milestones Timeline">
+                    <span className="inline-block px-3 py-1 rounded-full bg-[#E9DDCC] text-[11px] font-sans font-semibold tracking-widest text-[#3B2820]">
+                      {m.year || m.date || `Milestone ${idx + 1}`}
+                    </span>
+                    <h3
+                      className="mt-3 text-2xl sm:text-3xl text-[#3B2820]"
+                      style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                    >
+                      {m.title}
+                    </h3>
+                    <p
+                      className="mt-2.5 text-2xl text-[#6E5549] leading-relaxed"
+                      style={{ fontFamily: "'Caveat', cursive" }}
+                    >
+                      {m.description || m.caption}
+                    </p>
+                  </EditableSection>
                 </div>
               </motion.div>
             );
@@ -314,16 +325,20 @@ const AJourneyOfTogethernessTemplate = ({ content = {}, isPreview = false }) => 
               className="relative bg-[#FFFDF8] border border-[#C5A46D] rounded-2xl p-8 sm:p-12 shadow-[0_24px_54px_-22px_rgba(59,40,32,0.24)]"
             >
               <FloralCorner position="top-left" className="absolute top-2 left-2 opacity-50" />
-              <p
+              <EditableText
+                fieldKey="message"
+                label="Your Letter"
+                as="p"
+                multiline
                 className="text-2xl sm:text-[26px] leading-relaxed text-[#3B2820] whitespace-pre-line relative z-10"
                 style={{ fontFamily: "'Caveat', cursive" }}
               >
                 {letterText}
-              </p>
+              </EditableText>
               <div className="mt-7 pt-5 border-t border-[#E9DDCC] flex items-center justify-between">
-                <span className="text-2xl text-[#9E7D47]" style={{ fontFamily: "'Caveat', cursive" }}>
+                <EditableText fieldKey="senderName" label="Signed By" as="span" className="text-2xl text-[#9E7D47]" style={{ fontFamily: "'Caveat', cursive" }}>
                   {senderName}
-                </span>
+                </EditableText>
                 <Heart size={18} className="fill-[#D9B5AD] text-[#B87D72]" />
               </div>
             </motion.div>
@@ -377,13 +392,14 @@ const AJourneyOfTogethernessTemplate = ({ content = {}, isPreview = false }) => 
             {Array.from({ length: 8 }, (_, idx) => {
               const photo = photos[idx % photos.length];
               return (
-                <PolaroidFrame
-                  key={idx}
-                  photo={photo}
-                  caption={photo?.caption || `Family Memory #${idx + 1}`}
-                  tilt={idx % 2 === 0 ? -1.8 : 1.6}
-                  aspectClass="aspect-square"
-                />
+                <EditableImage key={idx} index={idx % photos.length} label={`Scrapbook Photo #${idx + 1}`}>
+                  <PolaroidFrame
+                    photo={photo}
+                    caption={photo?.caption || `Family Memory #${idx + 1}`}
+                    tilt={idx % 2 === 0 ? -1.8 : 1.6}
+                    aspectClass="aspect-square"
+                  />
+                </EditableImage>
               );
             })}
           </div>
@@ -407,7 +423,7 @@ const AJourneyOfTogethernessTemplate = ({ content = {}, isPreview = false }) => 
         <div className="relative z-10 max-w-3xl mx-auto">
           <div className="max-w-md mx-auto mb-8">
             <PolaroidFrame
-              photo={photos[4] || photos[0]}
+              photo={photos[4] || null}
               caption={parentsNames}
               dateLabel={weddingDate}
               tilt={1}
@@ -422,12 +438,15 @@ const AJourneyOfTogethernessTemplate = ({ content = {}, isPreview = false }) => 
           >
             Here&rsquo;s to Forever.
           </h2>
-          <p
+          <EditableText
+            fieldKey="closingNote"
+            label="Closing Note"
+            as="p"
             className="mt-3 text-2xl text-[#6E5549]"
             style={{ fontFamily: "'Caveat', cursive" }}
           >
             {content.closingNote || 'May every year ahead be as warm and joyful as the home you gave us.'}
-          </p>
+          </EditableText>
           <p className="mt-6 text-[11px] uppercase tracking-[0.22em] text-[#6E5549] font-sans">
             Crafted with love on Keepsake
           </p>

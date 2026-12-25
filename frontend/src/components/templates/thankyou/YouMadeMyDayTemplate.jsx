@@ -146,7 +146,7 @@ export default function YouMadeMyDayTemplate({ content = {} }) {
         />
 
         <ThankYouClosingSection
-          closingPhoto={photos[5] || photos[0]}
+          closingPhoto={photos[5] || null}
           closingHeading={closingHeading}
           closingMessage={closingMessage}
           recipientName={recipientName}

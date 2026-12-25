@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Film, Sparkles, Lock, Unlock, Play, Pause, Volume2, VolumeX } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 
 const SAMPLE_PHOTOS = [
   'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=80',
@@ -137,14 +138,17 @@ const OurJourneyTemplate = ({ content = {}, isPreview = false }) => {
             {/* Opening Title */}
             <header className="text-center space-y-4">
               <p className="text-[11px] font-sans uppercase tracking-[0.38em] text-[#D6B278]">
-                {partner1} &amp; {partner2} · {duration}
+                <EditableText fieldKey="partner1Name" label="Your Name" as="span">{partner1}</EditableText> &amp; <EditableText fieldKey="partner2Name" label="Partner Name" as="span">{partner2}</EditableText> · <EditableText fieldKey="relationshipDuration" label="Duration" as="span">{duration}</EditableText>
               </p>
-              <h1
+              <EditableText
+                fieldKey="heading"
+                label="Film Title"
+                as="h1"
                 className="text-4xl sm:text-6xl font-normal"
                 style={{ fontFamily: "'DM Serif Display', Georgia, serif" }}
               >
                 {heading}
-              </h1>
+              </EditableText>
               <div className="w-16 h-px bg-[#D6B278]/60 mx-auto" />
             </header>
 
@@ -161,24 +165,28 @@ const OurJourneyTemplate = ({ content = {}, isPreview = false }) => {
                     viewport={{ once: true }}
                     className="space-y-5"
                   >
-                    <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-[#D6B278]/30">
-                      <CroppedPhoto src={imgSrc} alt={ch.title} crop={photos[idx]?.crop} className="w-full h-full object-cover opacity-90" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#1A1514] via-transparent to-transparent" />
-                      <div className="absolute bottom-5 left-6 right-6 space-y-1">
-                        <span className="text-[11px] font-sans uppercase tracking-[0.32em] text-[#D6B278]">
-                          {ch.label || `Act ${idx + 1}`}
-                        </span>
-                        <h2
-                          className="text-3xl sm:text-4xl text-[#F9F3EB]"
-                          style={{ fontFamily: "'DM Serif Display', Georgia, serif" }}
-                        >
-                          {ch.title}
-                        </h2>
+                    <EditableImage index={idx} label={`Chapter Photo #${idx + 1}`}>
+                      <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-[#D6B278]/30">
+                        <CroppedPhoto src={imgSrc} alt={ch.title} crop={photos[idx]?.crop} className="w-full h-full object-cover opacity-90" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#1A1514] via-transparent to-transparent" />
+                        <div className="absolute bottom-5 left-6 right-6 space-y-1">
+                          <span className="text-[11px] font-sans uppercase tracking-[0.32em] text-[#D6B278]">
+                            {ch.label || `Act ${idx + 1}`}
+                          </span>
+                          <h2
+                            className="text-3xl sm:text-4xl text-[#F9F3EB]"
+                            style={{ fontFamily: "'DM Serif Display', Georgia, serif" }}
+                          >
+                            {ch.title}
+                          </h2>
+                        </div>
                       </div>
-                    </div>
-                    <p className="text-base sm:text-lg text-[#DDD1C4] leading-relaxed max-w-2xl">
-                      {ch.description}
-                    </p>
+                    </EditableImage>
+                    <EditableSection fieldKey="chapters" label="Story Chapters">
+                      <p className="text-base sm:text-lg text-[#DDD1C4] leading-relaxed max-w-2xl">
+                        {ch.description}
+                      </p>
+                    </EditableSection>
                   </motion.article>
                 );
               })}
@@ -207,7 +215,7 @@ const OurJourneyTemplate = ({ content = {}, isPreview = false }) => {
                   className="p-6 rounded-2xl border border-[#D6B278]/50 bg-[#1A1514]/80 space-y-2"
                 >
                   <Unlock size={18} className="mx-auto text-[#D6B278]" />
-                  <p className="text-base sm:text-lg text-[#F9F3EB] italic">{secretReveal}</p>
+                  <EditableText fieldKey="secretReveal" label="Post-Credits Surprise" as="p" multiline className="text-base sm:text-lg text-[#F9F3EB] italic">{secretReveal}</EditableText>
                 </motion.div>
               )}
             </section>
@@ -217,9 +225,9 @@ const OurJourneyTemplate = ({ content = {}, isPreview = false }) => {
               <p className="text-xs font-sans uppercase tracking-[0.35em] text-[#D6B278]">
                 Fin · Happy Anniversary
               </p>
-              <p className="text-xl sm:text-2xl italic text-[#F9F3EB] max-w-2xl mx-auto">
+              <EditableText fieldKey="message" label="Closing Message" as="p" multiline className="text-xl sm:text-2xl italic text-[#F9F3EB] max-w-2xl mx-auto">
                 “{message}”
-              </p>
+              </EditableText>
               <p className="text-xs font-sans uppercase tracking-[0.28em] text-[#C9988D]">
                 Directed &amp; Loved by {partner1}
               </p>

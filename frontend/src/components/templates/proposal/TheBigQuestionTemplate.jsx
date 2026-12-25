@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Gem, Sparkles, Heart } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, useStudioEdit } from '../../studio/StudioEditContext';
 
 export default function TheBigQuestionTemplate({ content = {}, isPreview = false }) {
   const {
@@ -17,6 +18,7 @@ export default function TheBigQuestionTemplate({ content = {}, isPreview = false
     photos = [],
   } = content;
 
+  const { isEditable } = useStudioEdit();
   const [revealed, setRevealed] = useState(Boolean(isPreview));
   const [saidYes, setSaidYes] = useState(false);
 
@@ -82,15 +84,15 @@ export default function TheBigQuestionTemplate({ content = {}, isPreview = false
                   </span>
                   <span>From {senderName}</span>
                 </div>
-                <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#FAF6EE]">
+                <EditableText fieldKey="letterTitle" label="Letter Salutation" as="h1" className="font-serif text-3xl sm:text-4xl font-semibold text-[#FAF6EE]">
                   {letterTitle}
-                </h1>
-                <p className="text-base sm:text-lg text-[#E6DFD3] leading-relaxed whitespace-pre-line">
+                </EditableText>
+                <EditableText fieldKey="proposalLetter" label="Heartfelt Proposal Letter" as="p" multiline className="text-base sm:text-lg text-[#E6DFD3] leading-relaxed whitespace-pre-line">
                   {proposalLetter}
-                </p>
+                </EditableText>
               </section>
 
-              {safePhotos.length > 0 && (
+              {(safePhotos.length > 0 || isEditable) && (
                 <section className="space-y-4">
                   <h2 className="font-serif text-2xl font-semibold text-[#FAF6EE]">
                     Our Memory Vault
@@ -101,33 +103,40 @@ export default function TheBigQuestionTemplate({ content = {}, isPreview = false
                       const caption = typeof photo === 'object' ? photo?.caption : '';
                       if (!src) return null;
                       return (
-                        <figure
-                          key={idx}
-                          className="rounded-2xl overflow-hidden bg-[#1F1A20] border border-[#D4AF37]/25"
-                        >
-                          <CroppedPhoto
-                            src={src}
-                            crop={photo?.crop}
-                            alt={caption || `Memory ${idx + 1}`}
-                            className="w-full h-44 object-cover"
-                          />
-                          {caption && (
-                            <figcaption className="p-2.5 text-xs text-[#D6CFC2] italic">
-                              {caption}
-                            </figcaption>
-                          )}
-                        </figure>
+                        <EditableImage key={idx} index={idx} label="Memory Vault Photo">
+                          <figure className="rounded-2xl overflow-hidden bg-[#1F1A20] border border-[#D4AF37]/25">
+                            <CroppedPhoto
+                              src={src}
+                              crop={photo?.crop}
+                              alt={caption || `Memory ${idx + 1}`}
+                              className="w-full h-44 object-cover"
+                            />
+                            {caption && (
+                              <figcaption className="p-2.5 text-xs text-[#D6CFC2] italic">
+                                {caption}
+                              </figcaption>
+                            )}
+                          </figure>
+                        </EditableImage>
                       );
                     })}
+                    {isEditable && safePhotos.length < 40 && (
+                      <EditableImage index={safePhotos.length} label="Memory Vault Photo">
+                        <div className="rounded-2xl border-2 border-dashed border-[#D4AF37]/40 bg-[#1F1A20] h-44 flex flex-col items-center justify-center text-center gap-1">
+                          <span className="text-xs font-semibold text-[#D4AF37]">+ Add Photo</span>
+                          <span className="text-[11px] text-[#D6CFC2]">{safePhotos.length}/40</span>
+                        </div>
+                      </EditableImage>
+                    )}
                   </div>
                 </section>
               )}
 
               <section className="rounded-3xl bg-gradient-to-b from-[#241D22] to-[#1A1418] border border-[#D4AF37]/50 p-8 sm:p-12 text-center space-y-6">
                 <Gem size={30} className="mx-auto text-[#D4AF37]" />
-                <h2 className="font-serif text-3xl sm:text-5xl font-semibold text-[#FAF6EE]">
+                <EditableText fieldKey="questionText" label="The Big Question" as="h2" className="font-serif text-3xl sm:text-5xl font-semibold text-[#FAF6EE]">
                   {questionText}
-                </h2>
+                </EditableText>
                 {!saidYes ? (
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     <button

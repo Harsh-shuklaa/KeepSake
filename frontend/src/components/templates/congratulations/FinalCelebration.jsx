@@ -6,6 +6,7 @@ import {
   fireCelebrationConfetti,
   formatAchievementDate,
 } from './congratulationsShared';
+import { EditableText } from '../../studio/StudioEditContext';
 
 const FinalCelebration = ({ content = {}, tier, onReplay }) => {
   const recipientName = content.recipientName || 'Someone Special';
@@ -39,16 +40,19 @@ const FinalCelebration = ({ content = {}, tier, onReplay }) => {
           {tier.key === 'ultimate' ? 'Ultimate Keepsake Edition' : 'A Keepsake Forever'}
         </span>
 
-        <h2
+        <EditableText
+          fieldKey="closingHeading"
+          label="Closing Heading"
+          as="h2"
           className="text-3xl sm:text-5xl font-bold text-white"
           style={{ fontFamily: CONGRATS_FONTS.display }}
         >
           {closingHeading}
-        </h2>
+        </EditableText>
 
-        <p className="text-base sm:text-lg text-[#C5C6CD] max-w-xl mx-auto leading-relaxed">
+        <EditableText fieldKey="closingMessage" label="Closing Message" as="p" multiline className="text-base sm:text-lg text-[#C5C6CD] max-w-xl mx-auto leading-relaxed">
           {closingMessage}
-        </p>
+        </EditableText>
 
         <div
           className="rounded-2xl p-5 border max-w-md mx-auto space-y-1"

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, MailOpen, X, Sparkles } from 'lucide-react';
 import { resolveBirthdayPhotos, PhotoLightbox } from '../birthday/birthdayShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 
 const DEFAULT_LETTERS = [
   {
@@ -65,8 +66,8 @@ const OpenWhenTemplate = ({ content = {}, isPreview = false }) => {
           <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-white border border-indigo-200 text-[#6366F1] text-xs font-bold uppercase tracking-widest shadow-sm">
             <Sparkles size={12} /> Digital Letters · For {recipientName}
           </span>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold">{heading}</h1>
-          <p className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">{message}</p>
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold">{heading}</EditableText>
+          <EditableText fieldKey="message" label="Intro Message" as="p" multiline className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">{message}</EditableText>
         </header>
 
         {/* Interactive Envelope Grid */}
@@ -120,27 +121,28 @@ const OpenWhenTemplate = ({ content = {}, isPreview = false }) => {
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {photos.map((photo, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => !isPreview && setLightboxIdx(idx)}
-                  className={`bg-white p-2 rounded-2xl border border-indigo-100 shadow-sm ${
-                    isPreview ? '' : 'cursor-pointer'
-                  }`}
-                >
-                  <div className="aspect-square rounded-xl overflow-hidden bg-slate-100">
-                    <CroppedPhoto src={photo.src} alt={photo.caption || ''} crop={photo.crop} className="w-full h-full object-cover" />
+                <EditableImage key={idx} index={idx} label={`Memory Photo #${idx + 1}`}>
+                  <div
+                    onClick={() => !isPreview && setLightboxIdx(idx)}
+                    className={`bg-white p-2 rounded-2xl border border-indigo-100 shadow-sm ${
+                      isPreview ? '' : 'cursor-pointer'
+                    }`}
+                  >
+                    <div className="aspect-square rounded-xl overflow-hidden bg-slate-100">
+                      <CroppedPhoto src={photo.src} alt={photo.caption || ''} crop={photo.crop} className="w-full h-full object-cover" />
+                    </div>
+                    {photo.caption && (
+                      <p className="mt-1.5 text-[11px] text-slate-600 text-center">{photo.caption}</p>
+                    )}
                   </div>
-                  {photo.caption && (
-                    <p className="mt-1.5 text-[11px] text-slate-600 text-center">{photo.caption}</p>
-                  )}
-                </div>
+                </EditableImage>
               ))}
             </div>
           </section>
         )}
 
         <footer className="text-center text-xs text-slate-500 pt-2">
-          Written with love by <span className="font-semibold text-[#1E1B4B]">{senderName}</span>
+          Written with love by <EditableText fieldKey="senderName" label="Your Name" as="span" className="font-semibold text-[#1E1B4B]">{senderName}</EditableText>
         </footer>
       </div>
 

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 import { Heart, Calendar, Play, Pause, Volume2, VolumeX, Sparkles } from 'lucide-react';
 
 const SAMPLE_PHOTOS = [
@@ -111,7 +112,7 @@ const OurLoveStoryTemplate = ({ content = {}, isPreview = false }) => {
           transition={{ duration: 0.7 }}
           className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-[#DEC9A4] bg-white/70 text-[11px] font-sans uppercase tracking-[0.22em] text-[#8E6F43]"
         >
-          <Sparkles size={12} /> {duration}
+          <Sparkles size={12} /> <EditableText fieldKey="relationshipDuration" label="Relationship Duration" as="span">{duration}</EditableText>
         </motion.div>
 
         <motion.p
@@ -120,18 +121,18 @@ const OurLoveStoryTemplate = ({ content = {}, isPreview = false }) => {
           transition={{ delay: 0.15, duration: 0.8 }}
           className="text-sm sm:text-base uppercase tracking-[0.3em] text-[#B8925A] font-sans"
         >
-          {partner1} &amp; {partner2}
+          <EditableText fieldKey="partner1Name" label="Your Name" as="span">{partner1}</EditableText> &amp; <EditableText fieldKey="partner2Name" label="Partner Name" as="span">{partner2}</EditableText>
         </motion.p>
 
-        <motion.h1
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.8 }}
+        <EditableText
+          fieldKey="heading"
+          label="Headline"
+          as="h1"
           className="text-4xl sm:text-6xl font-normal leading-[1.12] tracking-tight text-[#2B221E]"
           style={{ fontFamily: "'DM Serif Display', 'Cormorant Garamond', Georgia, serif" }}
         >
           {heading}
-        </motion.h1>
+        </EditableText>
 
         <div className="flex items-center justify-center gap-3 py-1">
           <span className="w-12 h-px bg-[#D5BA8D]" />
@@ -139,9 +140,15 @@ const OurLoveStoryTemplate = ({ content = {}, isPreview = false }) => {
           <span className="w-12 h-px bg-[#D5BA8D]" />
         </div>
 
-        <p className="max-w-2xl mx-auto text-base sm:text-lg leading-relaxed text-[#5C4C42] italic">
+        <EditableText
+          fieldKey="introText"
+          label="Opening Note"
+          as="p"
+          multiline
+          className="max-w-2xl mx-auto text-base sm:text-lg leading-relaxed text-[#5C4C42] italic"
+        >
           {intro}
-        </p>
+        </EditableText>
 
         {dateStr && (
           <p className="inline-flex items-center gap-1.5 text-xs font-sans tracking-widest uppercase text-[#8E6F43]">
@@ -153,26 +160,28 @@ const OurLoveStoryTemplate = ({ content = {}, isPreview = false }) => {
       {/* Editorial Lead Photo */}
       {photos[0] && (
         <section className="max-w-4xl mx-auto px-6 sm:px-10 pb-16">
-          <motion.figure
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8 }}
-            className="p-3 sm:p-4 bg-white rounded-[2rem] border border-[#E7DAC3] shadow-[0_24px_60px_rgba(43,34,30,0.08)]"
-          >
-            <div className="aspect-[16/9] overflow-hidden rounded-[1.5rem]">
-              <CroppedPhoto
-                src={photos[0].url || photos[0].src}
-                alt={photos[0].caption || `${partner1} and ${partner2}`}
-                crop={photos[0].crop}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            {photos[0].caption && (
-              <figcaption className="text-center text-xs italic text-[#7A6658] pt-3 pb-1">
-                {photos[0].caption}
-              </figcaption>
-            )}
-          </motion.figure>
+          <EditableImage index={0} label="Lead Photo">
+            <motion.figure
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.8 }}
+              className="p-3 sm:p-4 bg-white rounded-[2rem] border border-[#E7DAC3] shadow-[0_24px_60px_rgba(43,34,30,0.08)]"
+            >
+              <div className="aspect-[16/9] overflow-hidden rounded-[1.5rem]">
+                <CroppedPhoto
+                  src={photos[0].url || photos[0].src}
+                  alt={photos[0].caption || `${partner1} and ${partner2}`}
+                  crop={photos[0].crop}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              {photos[0].caption && (
+                <figcaption className="text-center text-xs italic text-[#7A6658] pt-3 pb-1">
+                  {photos[0].caption}
+                </figcaption>
+              )}
+            </motion.figure>
+          </EditableImage>
         </section>
       )}
 
@@ -220,24 +229,25 @@ const OurLoveStoryTemplate = ({ content = {}, isPreview = false }) => {
         <section className="max-w-4xl mx-auto px-6 sm:px-10 py-12">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {photos.slice(1).map((p, i) => (
-              <figure
-                key={p.id || i}
-                className="bg-white p-3 rounded-3xl border border-[#E7DAC3] shadow-sm"
-              >
-                <div className="aspect-[4/3] overflow-hidden rounded-2xl">
-                  <CroppedPhoto
-                    src={p.url || p.src}
-                    alt={p.caption || 'Couple memory'}
-                    crop={p.crop}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                {p.caption && (
-                  <figcaption className="text-center text-xs italic text-[#7A6658] pt-3 pb-1">
-                    {p.caption}
-                  </figcaption>
-                )}
-              </figure>
+              <EditableImage key={p.id || i} index={i + 1} label={`Couple Photo #${i + 2}`}>
+                <figure
+                  className="bg-white p-3 rounded-3xl border border-[#E7DAC3] shadow-sm"
+                >
+                  <div className="aspect-[4/3] overflow-hidden rounded-2xl">
+                    <CroppedPhoto
+                      src={p.url || p.src}
+                      alt={p.caption || 'Couple memory'}
+                      crop={p.crop}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  {p.caption && (
+                    <figcaption className="text-center text-xs italic text-[#7A6658] pt-3 pb-1">
+                      {p.caption}
+                    </figcaption>
+                  )}
+                </figure>
+              </EditableImage>
             ))}
           </div>
         </section>
@@ -251,19 +261,21 @@ const OurLoveStoryTemplate = ({ content = {}, isPreview = false }) => {
         >
           Moments I Keep Close
         </h2>
-        <div className="space-y-3">
-          {memories.map((mem, idx) => (
-            <div
-              key={idx}
-              className="flex items-start gap-4 p-4 rounded-2xl bg-[#F5EDE1] border border-[#E4D3B8]"
-            >
-              <span className="text-xs font-sans font-semibold text-[#B8925A] pt-1">
-                {String(idx + 1).padStart(2, '0')}
-              </span>
-              <p className="text-sm sm:text-base text-[#3D312B] leading-relaxed">{mem}</p>
-            </div>
-          ))}
-        </div>
+        <EditableSection fieldKey="specialMemories" label="Special Memories">
+          <div className="space-y-3">
+            {memories.map((mem, idx) => (
+              <div
+                key={idx}
+                className="flex items-start gap-4 p-4 rounded-2xl bg-[#F5EDE1] border border-[#E4D3B8]"
+              >
+                <span className="text-xs font-sans font-semibold text-[#B8925A] pt-1">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <p className="text-sm sm:text-base text-[#3D312B] leading-relaxed">{mem}</p>
+              </div>
+            ))}
+          </div>
+        </EditableSection>
       </section>
 
       {/* Final Anniversary Letter */}
@@ -273,9 +285,9 @@ const OurLoveStoryTemplate = ({ content = {}, isPreview = false }) => {
           <p className="text-xs font-sans uppercase tracking-[0.28em] text-[#B8925A]">
             Happy Anniversary
           </p>
-          <p className="text-base sm:text-xl leading-relaxed text-[#2B221E] italic">
+          <EditableText fieldKey="message" label="Anniversary Message" as="p" multiline className="text-base sm:text-xl leading-relaxed text-[#2B221E] italic">
             “{message}”
-          </p>
+          </EditableText>
           <div className="pt-4">
             <span className="block w-14 h-px bg-[#DEC9A4] mx-auto mb-3" />
             <p

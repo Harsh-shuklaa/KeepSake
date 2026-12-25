@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 import { Clock, Heart, Play, Pause, ChevronDown } from 'lucide-react';
 
 const SAMPLE_PHOTOS = [
@@ -81,17 +82,20 @@ const MemoriesTimelineTemplate = ({ content = {}, isPreview = false }) => {
       {/* Header */}
       <header className="max-w-3xl mx-auto text-center space-y-4 mb-16">
         <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#D8C1A0] bg-white text-[11px] font-sans uppercase tracking-[0.22em] text-[#8E6A43]">
-          <Clock size={12} /> {duration}
+          <Clock size={12} /> <EditableText fieldKey="relationshipDuration" label="Relationship Duration" as="span">{duration}</EditableText>
         </span>
         <p className="text-xs font-sans uppercase tracking-[0.3em] text-[#A67C52]">
-          {partner1} &amp; {partner2}
+          <EditableText fieldKey="partner1Name" label="Your Name" as="span">{partner1}</EditableText> &amp; <EditableText fieldKey="partner2Name" label="Partner Name" as="span">{partner2}</EditableText>
         </p>
-        <h1
+        <EditableText
+          fieldKey="heading"
+          label="Headline"
+          as="h1"
           className="text-4xl sm:text-5xl text-[#261E1A] leading-tight"
           style={{ fontFamily: "'DM Serif Display', Georgia, serif" }}
         >
           {heading}
-        </h1>
+        </EditableText>
       </header>
 
       {/* Animated Vertical Timeline */}
@@ -147,15 +151,19 @@ const MemoriesTimelineTemplate = ({ content = {}, isPreview = false }) => {
                     </div>
                     {isOpen && (
                       <div className="px-5 pb-5 space-y-4">
-                        <div className="aspect-[4/3] overflow-hidden rounded-2xl">
-                          <CroppedPhoto
-                            src={imgSrc}
-                            alt={item.title}
-                            crop={photos[idx]?.crop}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <p className="text-sm text-[#5B4A3E] leading-relaxed">{item.description}</p>
+                        <EditableImage index={idx} label={`Milestone Photo #${idx + 1}`}>
+                          <div className="aspect-[4/3] overflow-hidden rounded-2xl">
+                            <CroppedPhoto
+                              src={imgSrc}
+                              alt={item.title}
+                              crop={photos[idx]?.crop}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        </EditableImage>
+                        <EditableSection fieldKey="milestones" label="Milestones Timeline">
+                          <p className="text-sm text-[#5B4A3E] leading-relaxed">{item.description}</p>
+                        </EditableSection>
                       </div>
                     )}
                   </div>
@@ -169,7 +177,9 @@ const MemoriesTimelineTemplate = ({ content = {}, isPreview = false }) => {
       {/* Closing Note */}
       <footer className="max-w-2xl mx-auto text-center mt-20 pt-12 border-t border-[#E6D7BE] space-y-4">
         <Heart size={18} className="mx-auto text-[#C7938C] fill-[#E8C9C3]" />
-        <p className="text-lg italic text-[#261E1A]">“{message}”</p>
+        <EditableText fieldKey="message" label="Closing Message" as="p" multiline className="text-lg italic text-[#261E1A]">
+          “{message}”
+        </EditableText>
         <p className="text-sm font-sans uppercase tracking-[0.25em] text-[#8E6A43]">
           Always, {partner1}
         </p>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MailOpen, CheckCircle2, Heart, MessageCircle } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection, useStudioEdit } from '../../studio/StudioEditContext';
 
 export default function HeartfeltResetTemplate({ content = {}, isPreview = false }) {
   const {
@@ -17,6 +18,7 @@ export default function HeartfeltResetTemplate({ content = {}, isPreview = false
     photos = [],
   } = content;
 
+  const { isEditable } = useStudioEdit();
   const [opened, setOpened] = useState(Boolean(isPreview));
   const [checkedPromises, setCheckedPromises] = useState({});
   const [replyChoice, setReplyChoice] = useState(null);
@@ -72,17 +74,18 @@ export default function HeartfeltResetTemplate({ content = {}, isPreview = false
                   <span>Heartfelt Reset</span>
                   <span>From {senderName}</span>
                 </div>
-                <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1E1B2E]">
+                <EditableText fieldKey="letterTitle" label="Letter Salutation" as="h1" className="font-serif text-3xl sm:text-4xl font-semibold text-[#1E1B2E]">
                   {letterTitle}
-                </h1>
-                <p className="text-base sm:text-lg text-[#3D3754] leading-relaxed whitespace-pre-line">
+                </EditableText>
+                <EditableText fieldKey="apologyLetter" label="Heartfelt Letter" as="p" multiline className="text-base sm:text-lg text-[#3D3754] leading-relaxed whitespace-pre-line">
                   {apologyLetter}
-                </p>
+                </EditableText>
               </section>
 
               {/* Promises Checklist */}
               {safePromises.length > 0 && (
-                <section className="bg-white rounded-3xl border border-[#DDD6FE] shadow-sm p-7 sm:p-9 space-y-4">
+                <EditableSection fieldKey="promises" label="Actionable Promises Checklist">
+                  <section className="bg-white rounded-3xl border border-[#DDD6FE] shadow-sm p-7 sm:p-9 space-y-4">
                   <h2 className="font-serif text-2xl font-semibold text-[#1E1B2E]">
                     What I Promise To Do Better
                   </h2>
@@ -108,11 +111,12 @@ export default function HeartfeltResetTemplate({ content = {}, isPreview = false
                       );
                     })}
                   </div>
-                </section>
+                  </section>
+                </EditableSection>
               )}
 
               {/* Gallery */}
-              {safePhotos.length > 0 && (
+              {(safePhotos.length > 0 || isEditable) && (
                 <section className="space-y-4">
                   <h2 className="font-serif text-2xl font-semibold text-[#1E1B2E]">
                     Why Our Bond Matters
@@ -123,24 +127,31 @@ export default function HeartfeltResetTemplate({ content = {}, isPreview = false
                       const caption = typeof photo === 'object' ? photo?.caption : '';
                       if (!src) return null;
                       return (
-                        <figure
-                          key={idx}
-                          className="rounded-2xl overflow-hidden bg-white border border-[#DDD6FE] shadow-sm"
-                        >
-                          <CroppedPhoto
-                            src={src}
-                            crop={photo?.crop}
-                            alt={caption || `Memory ${idx + 1}`}
-                            className="w-full h-44 object-cover"
-                          />
-                          {caption && (
-                            <figcaption className="p-2.5 text-xs text-[#4B4463] italic">
-                              {caption}
-                            </figcaption>
-                          )}
-                        </figure>
+                        <EditableImage key={idx} index={idx} label="Memory Photo">
+                          <figure className="rounded-2xl overflow-hidden bg-white border border-[#DDD6FE] shadow-sm">
+                            <CroppedPhoto
+                              src={src}
+                              crop={photo?.crop}
+                              alt={caption || `Memory ${idx + 1}`}
+                              className="w-full h-44 object-cover"
+                            />
+                            {caption && (
+                              <figcaption className="p-2.5 text-xs text-[#4B4463] italic">
+                                {caption}
+                              </figcaption>
+                            )}
+                          </figure>
+                        </EditableImage>
                       );
                     })}
+                    {isEditable && safePhotos.length < 40 && (
+                      <EditableImage index={safePhotos.length} label="Memory Photo">
+                        <div className="rounded-2xl border-2 border-dashed border-[#DDD6FE] bg-white h-44 flex flex-col items-center justify-center text-center gap-1">
+                          <span className="text-xs font-semibold text-[#5B4B8A]">+ Add Photo</span>
+                          <span className="text-[11px] text-[#4B4463]">{safePhotos.length}/40</span>
+                        </div>
+                      </EditableImage>
+                    )}
                   </div>
                 </section>
               )}
@@ -148,9 +159,9 @@ export default function HeartfeltResetTemplate({ content = {}, isPreview = false
               {/* Interactive Closing Question */}
               <section className="bg-white rounded-3xl border border-[#DDD6FE] shadow-sm p-8 text-center space-y-5">
                 <Heart size={24} className="mx-auto text-[#5B4B8A]" />
-                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1E1B2E]">
+                <EditableText fieldKey="closingQuestion" label="Closing Question" as="h2" className="font-serif text-2xl sm:text-3xl font-semibold text-[#1E1B2E]">
                   {closingQuestion}
-                </h2>
+                </EditableText>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"

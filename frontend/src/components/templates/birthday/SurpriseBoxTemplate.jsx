@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Gift, Sparkles, PartyPopper, Heart, RotateCcw } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 import { resolveBirthdayPhotos, PhotoLightbox } from './birthdayShared';
 
 const SurpriseBoxTemplate = ({ content = {}, isPreview = false }) => {
@@ -56,7 +57,7 @@ const SurpriseBoxTemplate = ({ content = {}, isPreview = false }) => {
             <Sparkles size={12} /> Interactive Birthday Gift
           </span>
           <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#241B2F]">
-            For {recipientName}, From {senderName}
+            For <EditableText fieldKey="recipientName" label="Recipient Name" as="span">{recipientName}</EditableText>, From <EditableText fieldKey="senderName" label="Your Name" as="span">{senderName}</EditableText>
           </h1>
         </header>
 
@@ -86,7 +87,7 @@ const SurpriseBoxTemplate = ({ content = {}, isPreview = false }) => {
               </motion.button>
 
               <div className="space-y-2">
-                <p className="text-base sm:text-lg font-medium text-[#241B2F]">{giftBoxMessage}</p>
+                <EditableText fieldKey="giftBoxMessage" label="Gift Box Prompt" as="p" className="text-base sm:text-lg font-medium text-[#241B2F]">{giftBoxMessage}</EditableText>
                 <p className="text-xs text-stone-500">Tap the gift box to reveal your surprise</p>
               </div>
 
@@ -112,14 +113,14 @@ const SurpriseBoxTemplate = ({ content = {}, isPreview = false }) => {
                   <PartyPopper size={13} /> Surprise Unwrapped!
                 </div>
 
-                <h2 className="font-serif text-2xl sm:text-4xl font-semibold text-[#241B2F] leading-snug">
+                <EditableText fieldKey="hiddenMessage" label="Surprise Message" as="h2" className="font-serif text-2xl sm:text-4xl font-semibold text-[#241B2F] leading-snug">
                   {hiddenMessage}
-                </h2>
+                </EditableText>
 
                 {personalNote && (
-                  <p className="text-sm sm:text-base text-stone-600 leading-relaxed whitespace-pre-line">
+                  <EditableText fieldKey="personalNote" label="Personal Note" as="p" multiline className="text-sm sm:text-base text-stone-600 leading-relaxed whitespace-pre-line">
                     {personalNote}
-                  </p>
+                  </EditableText>
                 )}
 
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -155,35 +156,36 @@ const SurpriseBoxTemplate = ({ content = {}, isPreview = false }) => {
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                   {photos.map((photo, idx) => (
-                    <motion.div
-                      key={idx}
-                      initial={{ opacity: 0, y: 16 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.06 }}
-                      onClick={() => !isPreview && setLightboxIdx(idx)}
-                      className={`group bg-white p-2 rounded-2xl border border-rose-100 shadow-sm hover:shadow-md transition ${
-                        isPreview ? '' : 'cursor-pointer'
-                      }`}
-                    >
-                      <div className="aspect-square rounded-xl overflow-hidden bg-stone-100">
-                        <CroppedPhoto
-                          src={photo.src}
-                          alt={photo.caption || `Gift photo ${idx + 1}`}
-                          crop={photo.crop}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                        />
-                      </div>
-                      {photo.caption && (
-                        <p className="mt-2 px-1 text-xs text-stone-600 text-center">{photo.caption}</p>
-                      )}
-                    </motion.div>
+                    <EditableImage key={idx} index={idx} label={`Gift Photo #${idx + 1}`}>
+                      <motion.div
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: idx * 0.06 }}
+                        onClick={() => !isPreview && setLightboxIdx(idx)}
+                        className={`group bg-white p-2 rounded-2xl border border-rose-100 shadow-sm hover:shadow-md transition ${
+                          isPreview ? '' : 'cursor-pointer'
+                        }`}
+                      >
+                        <div className="aspect-square rounded-xl overflow-hidden bg-stone-100">
+                          <CroppedPhoto
+                            src={photo.src}
+                            alt={photo.caption || `Gift photo ${idx + 1}`}
+                            crop={photo.crop}
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                          />
+                        </div>
+                        {photo.caption && (
+                          <p className="mt-2 px-1 text-xs text-stone-600 text-center">{photo.caption}</p>
+                        )}
+                      </motion.div>
+                    </EditableImage>
                   ))}
                 </div>
               </div>
 
               {/* Final Greeting */}
               <div className="text-center bg-[#241B2F] text-white rounded-3xl p-7 sm:p-9 max-w-2xl mx-auto space-y-2 shadow-lg">
-                <p className="font-serif text-xl sm:text-2xl">{finalGreeting}</p>
+                <EditableText fieldKey="finalGreeting" label="Final Greeting" as="p" className="font-serif text-xl sm:text-2xl">{finalGreeting}</EditableText>
                 <p className="text-xs text-rose-200 uppercase tracking-widest">With love, {senderName}</p>
               </div>
             </motion.div>

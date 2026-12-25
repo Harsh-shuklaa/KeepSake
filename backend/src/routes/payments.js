@@ -251,17 +251,24 @@ export async function handlePaymentRoutes(req, res, url, send) {
 
     const surpriseRows = await supaRest(
       `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,slug,user_id,status,is_paid,title,config,plan_id,razorpay_payment_id`
-    ).catch(() => []);
+    );
     const surprise = surpriseRows?.[0] || null;
-    if (surprise) {
-      assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
+    if (!surprise) {
+      throw new AppError(404, 'Surprise draft not found', 'NOT_FOUND');
     }
+    assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
 
     // Fetch order & plan details
     const orders = await supaRest(
       `orders?razorpay_order_id=eq.${encodeURIComponent(razorpay_order_id)}&select=*`
-    ).catch(() => []);
+    ).catch((err) => {
+      console.error(`[PAYMENT] Failed to fetch order ${razorpay_order_id}: ${err.message}`);
+      return [];
+    });
     const order = orders?.[0] || null;
+    if (order && order.surprise_id && order.surprise_id !== surpriseId) {
+      throw new AppError(400, 'Order does not match this surprise', 'ORDER_MISMATCH');
+    }
     const effectivePlanId = normalizePlanId(order?.plan_id || surprise?.plan_id || planId);
 
     const plans = await supaRest(`plans?id=eq.${encodeURIComponent(effectivePlanId)}&select=*`).catch(() => []);
@@ -327,7 +334,9 @@ export async function handlePaymentRoutes(req, res, url, send) {
         currency: 'INR',
         status: 'captured',
       },
-    }).catch(() => {});
+    }).catch((err) => {
+      console.error(`[PAYMENT] Failed to persist payment ${razorpay_payment_id}: ${err.message}`);
+    });
 
     // Mark surprise as paid (keep status as draft until user clicks Publish Your Website, or preserve if already published)
     await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}`, {
@@ -444,10 +453,22 @@ export async function handlePaymentRoutes(req, res, url, send) {
 
       const surpriseId = paymentEntity?.notes?.surpriseId;
       if (surpriseId) {
+        const existingRows = await supaRest(
+          `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=status`
+        ).catch(() => []);
+        const nextStatus = existingRows?.[0]?.status === 'published' ? 'published' : 'draft';
         await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}`, {
           method: 'PATCH',
-          body: { is_paid: true, status: 'published', razorpay_order_id: orderId, razorpay_payment_id: paymentId },
-        }).catch(() => {});
+          body: {
+            is_paid: true,
+            status: nextStatus,
+            razorpay_order_id: orderId,
+            razorpay_payment_id: paymentId,
+            updated_at: new Date().toISOString(),
+          },
+        }).catch((err) => {
+          console.error(`[WEBHOOK] Failed to mark surprise ${surpriseId} paid: ${err.message}`);
+        });
       }
     } else if (event.event === 'payment.failed' && orderId) {
       await supaRest(`orders?razorpay_order_id=eq.${encodeURIComponent(orderId)}`, {

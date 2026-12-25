@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 import {
   Heart,
   Sparkles,
@@ -129,9 +130,9 @@ const LetterForYouTemplate = ({ data, photos, isPreview = false }) => {
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FADCE4]/15 border border-[#FADCE4]/30 text-[#FADCE4] text-xs font-semibold tracking-widest uppercase">
             <Heart size={12} className="fill-[#FADCE4]" /> For {data.recipientName || 'My Valentine'}
           </span>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#FDF8F5] leading-tight">
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold text-[#FDF8F5] leading-tight">
             {data.heading || 'A Letter For You'}
-          </h1>
+          </EditableText>
           {data.specialDate && (
             <p className="inline-flex items-center gap-1.5 text-xs text-[#FADCE4]/80">
               <Calendar size={12} /> {data.specialDate}
@@ -183,29 +184,31 @@ const LetterForYouTemplate = ({ data, photos, isPreview = false }) => {
                 <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#7A1631] via-[#C85A72] to-[#7A1631]" />
                 <div className="space-y-6">
                   <div className="flex items-center justify-between border-b border-[#EAD6DC] pb-4">
-                    <span className="font-handwritten text-2xl sm:text-3xl text-[#7A1631]">
+                    <EditableText fieldKey="letterTitle" label="Letter Greeting" as="span" className="font-handwritten text-2xl sm:text-3xl text-[#7A1631]">
                       {data.letterTitle || `Dearest ${data.recipientName || 'Love'},`}
-                    </span>
+                    </EditableText>
                     <Heart size={18} className="text-[#B81D43] fill-[#B81D43]/20 shrink-0" />
                   </div>
 
-                  <p className="font-serif text-base sm:text-lg leading-relaxed whitespace-pre-line text-[#3A1620]">
+                  <EditableText fieldKey="letterContent" label="Love Letter" as="p" multiline className="font-serif text-base sm:text-lg leading-relaxed whitespace-pre-line text-[#3A1620]">
                     {data.letterContent ||
                       'Every moment with you feels like a quiet miracle I never take for granted.'}
-                  </p>
+                  </EditableText>
 
                   {/* Optional Keepsake Photograph */}
                   {list.length > 0 && (
                     <div className={`grid gap-4 pt-3 ${list.length === 1 ? 'grid-cols-1 max-w-sm mx-auto' : 'grid-cols-1 sm:grid-cols-2'}`}>
                       {list.map((p, idx) => (
-                        <div key={p.id || idx} className="bg-white p-2.5 pb-4 rounded-xl border border-[#EAD6DC] shadow-sm">
-                          <div className="aspect-[4/3] overflow-hidden rounded-lg">
-                            <CroppedPhoto src={p.url} alt={p.caption || 'Memory'} crop={p.crop} className="w-full h-full object-cover" />
+                        <EditableImage key={p.id || idx} index={idx} label={`Photo #${idx + 1}`}>
+                          <div className="bg-white p-2.5 pb-4 rounded-xl border border-[#EAD6DC] shadow-sm">
+                            <div className="aspect-[4/3] overflow-hidden rounded-lg">
+                              <CroppedPhoto src={p.url} alt={p.caption || 'Memory'} crop={p.crop} className="w-full h-full object-cover" />
+                            </div>
+                            {p.caption && (
+                              <p className="font-handwritten text-lg text-center text-[#5A0F24] mt-2">{p.caption}</p>
+                            )}
                           </div>
-                          {p.caption && (
-                            <p className="font-handwritten text-lg text-center text-[#5A0F24] mt-2">{p.caption}</p>
-                          )}
-                        </div>
+                        </EditableImage>
                       ))}
                     </div>
                   )}
@@ -214,9 +217,9 @@ const LetterForYouTemplate = ({ data, photos, isPreview = false }) => {
                   <div className="pt-6 border-t border-[#EAD6DC] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div>
                       <p className="text-[11px] uppercase tracking-widest text-[#8C6570]">Always &amp; Forever</p>
-                      <p className="font-handwritten text-3xl text-[#7A1631] mt-1">
+                      <EditableText fieldKey="signature" label="Signature" as="p" className="font-handwritten text-3xl text-[#7A1631] mt-1">
                         {data.signature || `With love, ${data.senderName || 'Yours'}`}
-                      </p>
+                      </EditableText>
                     </div>
                     <button
                       type="button"
@@ -269,11 +272,11 @@ const ReasonsILoveYouTemplate = ({ data, photos }) => {
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#7A1631] text-white text-xs font-semibold uppercase tracking-widest">
             <Heart size={12} className="fill-white" /> For {data.recipientName || 'You'}
           </span>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#2B0913]">
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold text-[#2B0913]">
             {data.heading || 'Reasons I Love You'}
-          </h1>
+          </EditableText>
           {data.message && (
-            <p className="text-sm sm:text-base text-[#6B4A53] max-w-xl mx-auto">{data.message}</p>
+            <EditableText fieldKey="message" label="Intro Message" as="p" multiline className="text-sm sm:text-base text-[#6B4A53] max-w-xl mx-auto">{data.message}</EditableText>
           )}
         </div>
 
@@ -330,10 +333,12 @@ const ReasonsILoveYouTemplate = ({ data, photos }) => {
         {list.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
             {list.map((p, idx) => (
-              <div key={p.id || idx} className="rounded-2xl overflow-hidden bg-white p-2 border border-[#E8C5CE] shadow-sm">
-                <img src={p.url} alt={p.caption || 'Memory'} className="w-full aspect-square object-cover rounded-xl" />
-                {p.caption && <p className="text-xs text-center text-[#5A0F24] mt-2 font-medium">{p.caption}</p>}
-              </div>
+              <EditableImage key={p.id || idx} index={idx} label={`Photo #${idx + 1}`}>
+                <div className="rounded-2xl overflow-hidden bg-white p-2 border border-[#E8C5CE] shadow-sm">
+                  <CroppedPhoto src={p.url} crop={p.crop} alt={p.caption || 'Memory'} className="w-full aspect-square object-cover rounded-xl" />
+                  {p.caption && <p className="text-xs text-center text-[#5A0F24] mt-2 font-medium">{p.caption}</p>}
+                </div>
+              </EditableImage>
             ))}
           </div>
         )}
@@ -402,9 +407,9 @@ const OurRomanticUniverseTemplate = ({ data, photos, musicUrl }) => {
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 border border-[#FADCE4]/25 text-[#FADCE4] text-xs font-semibold uppercase tracking-widest">
             <Star size={12} className="fill-[#FADCE4]" /> {data.senderName || 'Me'} &amp; {data.recipientName || 'You'}
           </span>
-          <h1 className="font-serif text-4xl sm:text-6xl font-semibold tracking-tight">
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-4xl sm:text-6xl font-semibold tracking-tight">
             {data.heading || 'Our Romantic Universe'}
-          </h1>
+          </EditableText>
           {data.specialDate && (
             <p className="text-xs text-[#FADCE4]/70 font-mono">{data.specialDate}</p>
           )}
@@ -428,40 +433,41 @@ const OurRomanticUniverseTemplate = ({ data, photos, musicUrl }) => {
           className="max-w-2xl mx-auto rounded-3xl bg-white/5 backdrop-blur-md border border-white/10 p-7 sm:p-10 text-center space-y-3"
         >
           <Sparkles className="mx-auto text-[#FADCE4]" size={20} />
-          <p className="font-serif text-lg sm:text-xl leading-relaxed text-[#FDF8F5]/90 whitespace-pre-line">
+          <EditableText fieldKey="storyContent" label="Your Story" as="p" multiline className="font-serif text-lg sm:text-xl leading-relaxed text-[#FDF8F5]/90 whitespace-pre-line">
             {data.storyContent || 'Every star in this sky reminds me of a moment we shared together.'}
-          </p>
+          </EditableText>
         </motion.div>
 
         {/* Luminous Photo Gallery */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {gallery.map((p, idx) => (
-            <motion.div
-              key={p.id || idx}
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5 }}
-              className={`rounded-2xl overflow-hidden bg-white/5 border border-white/15 shadow-2xl ${
-                idx === 0 && gallery.length % 2 === 1 ? 'sm:col-span-2' : ''
-              }`}
-            >
-              <div className="aspect-[16/10] overflow-hidden">
-                <CroppedPhoto src={p.url} alt={p.caption || 'Constellation memory'} crop={p.crop} className="w-full h-full object-cover hover:scale-105 transition duration-700" />
-              </div>
-              {p.caption && (
-                <p className="p-4 font-serif italic text-sm text-[#FADCE4] text-center">{p.caption}</p>
-              )}
-            </motion.div>
+            <EditableImage key={p.id || idx} index={idx} label={`Gallery Photo #${idx + 1}`}>
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5 }}
+                className={`rounded-2xl overflow-hidden bg-white/5 border border-white/15 shadow-2xl ${
+                  idx === 0 && gallery.length % 2 === 1 ? 'sm:col-span-2' : ''
+                }`}
+              >
+                <div className="aspect-[16/10] overflow-hidden">
+                  <CroppedPhoto src={p.url} alt={p.caption || 'Constellation memory'} crop={p.crop} className="w-full h-full object-cover hover:scale-105 transition duration-700" />
+                </div>
+                {p.caption && (
+                  <p className="p-4 font-serif italic text-sm text-[#FADCE4] text-center">{p.caption}</p>
+                )}
+              </motion.div>
+            </EditableImage>
           ))}
         </div>
 
         {/* Closing Screen */}
         <div className="text-center space-y-3 py-8 border-t border-white/10">
           <Heart className="mx-auto text-[#E8A4B8] fill-[#E8A4B8]" size={24} />
-          <p className="font-serif text-2xl sm:text-3xl text-[#FDF8F5]">
+          <EditableText fieldKey="message" label="Closing Message" as="p" multiline className="font-serif text-2xl sm:text-3xl text-[#FDF8F5]">
             {data.message || 'In every universe, my heart finds yours.'}
-          </p>
+          </EditableText>
           <p className="text-xs uppercase tracking-widest text-[#FADCE4]/70">
             Forever, {data.senderName || 'Yours'}
           </p>
@@ -515,15 +521,17 @@ const BeMyValentineTemplate = ({ data, photos }) => {
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#B81D43]">
                   From {data.senderName || 'Someone Who Adores You'} to {data.recipientName || 'You'}
                 </p>
-                <h1 className="font-serif text-3xl sm:text-5xl font-semibold leading-tight text-[#3B0A18]">
+                <EditableText fieldKey="mainQuestion" label="Main Question" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold leading-tight text-[#3B0A18]">
                   {data.mainQuestion || 'Will you be my Valentine?'}
-                </h1>
+                </EditableText>
               </div>
 
               {list[0] && (
-                <div className="max-w-xs mx-auto rounded-2xl overflow-hidden border border-[#E8C5CE] shadow-sm">
-                  <img src={list[0].url} alt={list[0].caption || ''} className="w-full aspect-[4/3] object-cover" />
-                </div>
+                <EditableImage index={0} label="Lead Photo">
+                  <div className="max-w-xs mx-auto rounded-2xl overflow-hidden border border-[#E8C5CE] shadow-sm">
+                    <CroppedPhoto src={list[0].url} crop={list[0].crop} alt={list[0].caption || ''} className="w-full aspect-[4/3] object-cover" />
+                  </div>
+                </EditableImage>
               )}
 
               {noClicks > 0 && (
@@ -575,7 +583,7 @@ const BeMyValentineTemplate = ({ data, photos }) => {
               {list.length > 0 && (
                 <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto pt-2">
                   {list.slice(0, 2).map((p, i) => (
-                    <img key={i} src={p.url} alt="" className="w-full aspect-square object-cover rounded-xl border border-white/20" />
+                    <CroppedPhoto key={i} src={p.url} crop={p.crop} alt={p.caption || ''} className="w-full aspect-square object-cover rounded-xl border border-white/20" />
                   ))}
                 </div>
               )}
@@ -608,11 +616,11 @@ const LoveThroughPolaroidsTemplate = ({ data, photos }) => {
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FADCE4] text-[#7A1631] text-xs font-semibold uppercase tracking-widest">
             <Camera size={12} /> {data.senderName || 'Us'} &amp; {data.recipientName || 'Memories'}
           </span>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#2D0A14]">
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold text-[#2D0A14]">
             {data.heading || 'Love Through Polaroids'}
-          </h1>
+          </EditableText>
           {data.message && (
-            <p className="text-sm sm:text-base text-[#6B4A53] max-w-xl mx-auto">{data.message}</p>
+            <EditableText fieldKey="message" label="Intro Message" as="p" multiline className="text-sm sm:text-base text-[#6B4A53] max-w-xl mx-auto">{data.message}</EditableText>
           )}
         </div>
 
@@ -638,9 +646,11 @@ const LoveThroughPolaroidsTemplate = ({ data, photos }) => {
               {idx % 2 === 0 && (
                 <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 bg-[#FADCE4]/85 rotate-[-2deg] shadow-sm pointer-events-none" />
               )}
-              <div className="aspect-square overflow-hidden bg-[#F5ECEE]">
-                <CroppedPhoto src={p.url} alt={p.caption || 'Polaroid memory'} crop={p.crop} className="w-full h-full object-cover" />
-              </div>
+              <EditableImage key={p.id || idx} index={idx} label={`Polaroid #${idx + 1}`}>
+                <div className="aspect-square overflow-hidden bg-[#F5ECEE]">
+                  <CroppedPhoto src={p.url} alt={p.caption || 'Polaroid memory'} crop={p.crop} className="w-full h-full object-cover" />
+                </div>
+              </EditableImage>
               <p className="font-handwritten text-xl text-[#5A0F24] text-center mt-3 min-h-[26px]">
                 {p.caption || `Moment #${idx + 1}`}
               </p>
@@ -662,8 +672,9 @@ const LoveThroughPolaroidsTemplate = ({ data, photos }) => {
                 onClick={(e) => e.stopPropagation()}
                 className="bg-white p-4 pb-8 rounded-sm max-w-md w-full shadow-2xl space-y-4"
               >
-                <img
+                <CroppedPhoto
                   src={gallery[selectedIdx].url}
+                  crop={gallery[selectedIdx].crop}
                   alt={gallery[selectedIdx].caption || ''}
                   className="w-full max-h-[60vh] object-cover"
                 />

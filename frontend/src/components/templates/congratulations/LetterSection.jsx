@@ -7,6 +7,7 @@ import {
   formatAchievementDate,
 } from './congratulationsShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 
 const LetterSection = ({ content = {}, featuredPhoto = null }) => {
   const recipientName = content.recipientName || 'Friend';
@@ -42,12 +43,15 @@ const LetterSection = ({ content = {}, featuredPhoto = null }) => {
                 <span className="text-[11px] font-bold uppercase tracking-widest text-[#735C00]">
                   Personal Note
                 </span>
-                <h2
+                <EditableText
+                  fieldKey="letterHeading"
+                  label="Letter Heading"
+                  as="h2"
                   className="text-2xl sm:text-4xl font-semibold mt-1"
                   style={{ fontFamily: CONGRATS_FONTS.display, color: CONGRATS_COLORS.midnight }}
                 >
                   {letterHeading}
-                </h2>
+                </EditableText>
               </div>
               <div
                 className="w-11 h-11 rounded-full flex items-center justify-center border shrink-0"
@@ -68,15 +72,17 @@ const LetterSection = ({ content = {}, featuredPhoto = null }) => {
               >
                 Dear {recipientName},
               </p>
-              {paragraphs.map((para, idx) => (
-                <p
-                  key={idx}
-                  className="text-base sm:text-lg leading-relaxed"
-                  style={{ color: CONGRATS_COLORS.ink }}
-                >
-                  {para}
-                </p>
-              ))}
+              <EditableText fieldKey="letterBody" label="Letter Body" as="div" multiline className="space-y-4">
+                {paragraphs.map((para, idx) => (
+                  <p
+                    key={idx}
+                    className="text-base sm:text-lg leading-relaxed"
+                    style={{ color: CONGRATS_COLORS.ink }}
+                  >
+                    {para}
+                  </p>
+                ))}
+              </EditableText>
             </div>
 
             <footer className="mt-8 pt-5 border-t border-[#C5C6CD] flex items-center justify-between gap-4">
@@ -84,12 +90,15 @@ const LetterSection = ({ content = {}, featuredPhoto = null }) => {
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#44474D] block">
                   With endless pride,
                 </span>
-                <span
+                <EditableText
+                  fieldKey="senderName"
+                  label="Your Name"
+                  as="span"
                   className="text-xl sm:text-2xl font-semibold"
                   style={{ fontFamily: CONGRATS_FONTS.display, color: CONGRATS_COLORS.midnight }}
                 >
                   {senderName}
-                </span>
+                </EditableText>
               </div>
               <span
                 className="text-xs text-[#44474D]"

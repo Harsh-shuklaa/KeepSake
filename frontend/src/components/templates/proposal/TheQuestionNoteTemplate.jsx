@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Gem, Heart } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, useStudioEdit } from '../../studio/StudioEditContext';
 
 export default function TheQuestionNoteTemplate({ content = {} }) {
   const {
@@ -14,6 +15,7 @@ export default function TheQuestionNoteTemplate({ content = {} }) {
     photos = [],
   } = content;
 
+  const { isEditable } = useStudioEdit();
   const visiblePhotos = (Array.isArray(photos) ? photos : []).slice(0, 6);
 
   return (
@@ -35,53 +37,62 @@ export default function TheQuestionNoteTemplate({ content = {} }) {
         </div>
 
         <header className="space-y-3">
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#261E18] leading-tight">
+          <EditableText fieldKey="heading" label="Opening Headline" as="h1" className="font-serif text-3xl sm:text-4xl font-semibold text-[#261E18] leading-tight">
             {heading}
-          </h1>
+          </EditableText>
           <div className="w-12 h-0.5 bg-[#B58E3E]/60 rounded-full" />
         </header>
 
-        <article className="text-[#463A30] text-base sm:text-lg leading-relaxed whitespace-pre-line">
+        <EditableText fieldKey="proposalLetter" label="Your Proposal Letter" as="article" multiline className="text-[#463A30] text-base sm:text-lg leading-relaxed whitespace-pre-line">
           {proposalLetter}
-        </article>
+        </EditableText>
 
-        {visiblePhotos.length > 0 && (
+        {(visiblePhotos.length > 0 || isEditable) && (
           <section className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             {visiblePhotos.map((photo, idx) => {
               const src = typeof photo === 'string' ? photo : photo?.url;
               const caption = typeof photo === 'object' ? photo?.caption : '';
               if (!src) return null;
               return (
-                <figure
-                  key={idx}
-                  className="rounded-2xl overflow-hidden border border-[#EFE4CE] bg-[#FAF6EE]"
-                >
-                  <CroppedPhoto
-                    src={src}
-                    crop={photo?.crop}
-                    alt={caption || `Memory ${idx + 1}`}
-                    className="w-full h-52 object-cover"
-                  />
-                  {caption && (
-                    <figcaption className="px-3 py-2 text-xs text-[#6B5A48] italic">
-                      {caption}
-                    </figcaption>
-                  )}
-                </figure>
+                <EditableImage key={idx} index={idx} label="Cherished Photo">
+                  <figure className="rounded-2xl overflow-hidden border border-[#EFE4CE] bg-[#FAF6EE]">
+                    <CroppedPhoto
+                      src={src}
+                      crop={photo?.crop}
+                      alt={caption || `Memory ${idx + 1}`}
+                      className="w-full h-52 object-cover"
+                    />
+                    {caption && (
+                      <figcaption className="px-3 py-2 text-xs text-[#6B5A48] italic">
+                        {caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                </EditableImage>
               );
             })}
+            {isEditable && visiblePhotos.length < 6 && (
+              <EditableImage index={visiblePhotos.length} label="Cherished Photo">
+                <div className="rounded-2xl border-2 border-dashed border-[#E6D4B2] bg-[#FAF6EE] h-52 flex flex-col items-center justify-center text-center gap-1">
+                  <span className="text-xs font-semibold text-[#B58E3E]">+ Add Photo</span>
+                  <span className="text-[11px] text-[#7C6A58]">{visiblePhotos.length}/6</span>
+                </div>
+              </EditableImage>
+            )}
           </section>
         )}
 
         <div className="rounded-2xl bg-[#FAF6EE] border border-[#E6D4B2] p-6 text-center space-y-2">
           <Heart size={20} className="mx-auto text-[#B58E3E]" />
-          <p className="font-serif text-2xl sm:text-3xl font-semibold text-[#261E18]">
+          <EditableText fieldKey="questionText" label="The Big Question" as="p" className="font-serif text-2xl sm:text-3xl font-semibold text-[#261E18]">
             {questionText}
-          </p>
+          </EditableText>
         </div>
 
         <footer className="pt-4 border-t border-[#F4ECD8] flex items-center justify-between text-sm text-[#7C6A58]">
-          <span className="font-serif italic text-base text-[#261E18]">{signature}</span>
+          <EditableText fieldKey="signature" label="Signature" as="span" className="font-serif italic text-base text-[#261E18]">
+            {signature}
+          </EditableText>
           {senderName && <span className="text-xs">From {senderName}</span>}
         </footer>
       </motion.div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Feather } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, useStudioEdit } from '../../studio/StudioEditContext';
 
 export default function QuietNoteTemplate({ content = {} }) {
   const {
@@ -13,6 +14,7 @@ export default function QuietNoteTemplate({ content = {} }) {
     photos = [],
   } = content;
 
+  const { isEditable } = useStudioEdit();
   const visiblePhotos = (Array.isArray(photos) ? photos : []).slice(0, 6);
 
   return (
@@ -36,17 +38,17 @@ export default function QuietNoteTemplate({ content = {} }) {
         </div>
 
         <header className="space-y-3">
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-slate-900 leading-tight">
+          <EditableText fieldKey="heading" label="Opening Heading" as="h1" className="font-serif text-3xl sm:text-4xl font-semibold text-slate-900 leading-tight">
             {heading}
-          </h1>
+          </EditableText>
           <div className="w-12 h-0.5 bg-slate-300 rounded-full" />
         </header>
 
-        <article className="text-slate-700 text-base sm:text-lg leading-relaxed whitespace-pre-line font-normal">
+        <EditableText fieldKey="apologyLetter" label="Your Apology Letter" as="article" multiline className="text-slate-700 text-base sm:text-lg leading-relaxed whitespace-pre-line font-normal">
           {apologyLetter}
-        </article>
+        </EditableText>
 
-        {visiblePhotos.length > 0 && (
+        {(visiblePhotos.length > 0 || isEditable) && (
           <section className="pt-2 space-y-3">
             <p className="text-xs uppercase tracking-widest text-slate-400 font-semibold">
               Moments I Cherish
@@ -57,30 +59,39 @@ export default function QuietNoteTemplate({ content = {} }) {
                 const caption = typeof photo === 'object' ? photo?.caption : '';
                 if (!src) return null;
                 return (
-                  <figure
-                    key={idx}
-                    className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50"
-                  >
-                    <CroppedPhoto
-                      src={src}
-                      crop={photo?.crop}
-                      alt={caption || `Memory ${idx + 1}`}
-                      className="w-full h-52 object-cover"
-                    />
-                    {caption && (
-                      <figcaption className="px-3 py-2 text-xs text-slate-600 italic">
-                        {caption}
-                      </figcaption>
-                    )}
-                  </figure>
+                  <EditableImage key={idx} index={idx} label="Keepsake Photo">
+                    <figure className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                      <CroppedPhoto
+                        src={src}
+                        crop={photo?.crop}
+                        alt={caption || `Memory ${idx + 1}`}
+                        className="w-full h-52 object-cover"
+                      />
+                      {caption && (
+                        <figcaption className="px-3 py-2 text-xs text-slate-600 italic">
+                          {caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  </EditableImage>
                 );
               })}
+              {isEditable && visiblePhotos.length < 6 && (
+                <EditableImage index={visiblePhotos.length} label="Keepsake Photo">
+                  <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 h-52 flex flex-col items-center justify-center text-center gap-1">
+                    <span className="text-xs font-semibold text-slate-600">+ Add Photo</span>
+                    <span className="text-[11px] text-slate-400">{visiblePhotos.length}/6</span>
+                  </div>
+                </EditableImage>
+              )}
             </div>
           </section>
         )}
 
         <footer className="pt-6 border-t border-slate-100 flex items-center justify-between text-sm text-slate-600">
-          <span className="font-serif italic text-base text-slate-800">{signature}</span>
+          <EditableText fieldKey="signature" label="Closing Signature" as="span" className="font-serif italic text-base text-slate-800">
+            {signature}
+          </EditableText>
           {senderName && <span className="text-xs text-slate-400">From {senderName}</span>}
         </footer>
       </motion.div>

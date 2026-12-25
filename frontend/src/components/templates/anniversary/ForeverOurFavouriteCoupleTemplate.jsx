@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, Play, Pause, Volume2, Calendar, MailOpen, Sparkles } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 import {
   SAMPLE_PARENTS_PHOTOS,
   getPhotoUrl,
@@ -177,20 +178,26 @@ const ForeverOurFavouriteCoupleTemplate = ({ content = {}, isPreview = false }) 
           className="relative z-10 max-w-3xl mx-auto text-center"
         >
           <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFFDF8]/90 border border-[#C5A46D] text-[11px] uppercase tracking-[0.26em] text-[#9E7D47] font-sans font-semibold mb-6">
-            Forever Our Favourite Couple • {parentsNames}
+            Forever Our Favourite Couple • <EditableText fieldKey="parentsNames" label="Parents Names" as="span">{parentsNames}</EditableText>
           </span>
-          <h1
+          <EditableText
+            fieldKey="heading"
+            label="Main Heading"
+            as="h1"
             className="text-5xl sm:text-7xl leading-[1.06] text-[#3B2820]"
             style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
           >
             {heading}
-          </h1>
-          <p
+          </EditableText>
+          <EditableText
+            fieldKey="subtitle"
+            label="Subtitle"
+            as="p"
             className="mt-5 text-2xl sm:text-3xl text-[#6E5549]"
             style={{ fontFamily: "'Caveat', cursive" }}
           >
             {subtitle}
-          </p>
+          </EditableText>
           <motion.button
             type="button"
             onClick={() => storyRef.current?.scrollIntoView({ behavior: 'smooth' })}
@@ -239,29 +246,33 @@ const ForeverOurFavouriteCoupleTemplate = ({ content = {}, isPreview = false }) 
                   className="hidden md:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-[#C5A46D] border-4 border-[#FFF9F0] z-10"
                 />
                 <div className={isEven ? 'md:order-1' : 'md:order-2'}>
-                  <PolaroidFrame
-                    photo={photo}
-                    caption={m.title}
-                    dateLabel={m.year || m.date}
-                    tilt={isEven ? -1.4 : 1.4}
-                  />
+                  <EditableImage index={idx % photos.length} label={`Milestone Photo #${idx + 1}`}>
+                    <PolaroidFrame
+                      photo={photo}
+                      caption={m.title}
+                      dateLabel={m.year || m.date}
+                      tilt={isEven ? -1.4 : 1.4}
+                    />
+                  </EditableImage>
                 </div>
                 <div className={`${isEven ? 'md:order-2 md:pl-4' : 'md:order-1 md:pr-4 md:text-right'}`}>
-                  <span className="inline-block px-3 py-1 rounded-full bg-[#E9DDCC] text-[11px] font-sans font-semibold tracking-widest text-[#3B2820]">
-                    {m.year || m.date || `Chapter ${idx + 1}`}
-                  </span>
-                  <h3
-                    className="mt-3 text-2xl sm:text-3xl text-[#3B2820]"
-                    style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
-                  >
-                    {m.title}
-                  </h3>
-                  <p
-                    className="mt-2 text-2xl text-[#6E5549] leading-relaxed"
-                    style={{ fontFamily: "'Caveat', cursive" }}
-                  >
-                    {m.description || m.caption}
-                  </p>
+                  <EditableSection fieldKey="milestones" label="Milestones Timeline">
+                    <span className="inline-block px-3 py-1 rounded-full bg-[#E9DDCC] text-[11px] font-sans font-semibold tracking-widest text-[#3B2820]">
+                      {m.year || m.date || `Chapter ${idx + 1}`}
+                    </span>
+                    <h3
+                      className="mt-3 text-2xl sm:text-3xl text-[#3B2820]"
+                      style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                    >
+                      {m.title}
+                    </h3>
+                    <p
+                      className="mt-2 text-2xl text-[#6E5549] leading-relaxed"
+                      style={{ fontFamily: "'Caveat', cursive" }}
+                    >
+                      {m.description || m.caption}
+                    </p>
+                  </EditableSection>
                 </div>
               </motion.div>
             );
@@ -342,23 +353,27 @@ const ForeverOurFavouriteCoupleTemplate = ({ content = {}, isPreview = false }) 
                 >
                   Dear {recipientName}...
                 </h2>
-                <p
+                <EditableText
+                  fieldKey="message"
+                  label="Your Letter"
+                  as="p"
+                  multiline
                   className="mt-5 text-2xl sm:text-[26px] leading-relaxed text-[#3B2820] whitespace-pre-line relative z-10"
                   style={{ fontFamily: "'Caveat', cursive" }}
                 >
                   {letterText}
-                </p>
+                </EditableText>
                 <div className="mt-8 pt-5 border-t border-[#E9DDCC] flex items-center justify-between">
-                  <span className="text-2xl text-[#9E7D47]" style={{ fontFamily: "'Caveat', cursive" }}>
+                  <EditableText fieldKey="senderName" label="Signed By" as="span" className="text-2xl text-[#9E7D47]" style={{ fontFamily: "'Caveat', cursive" }}>
                     With all our love, {senderName}
-                  </span>
+                  </EditableText>
                   <Heart size={18} className="fill-[#D9B5AD] text-[#B87D72]" />
                 </div>
               </div>
 
               <div className="lg:col-span-4">
                 <PolaroidFrame
-                  photo={photos[3] || photos[0]}
+                  photo={photos[3] || null}
                   caption="Our whole heart in one frame"
                   dateLabel={parentsNames}
                   tilt={2.5}
@@ -415,13 +430,14 @@ const ForeverOurFavouriteCoupleTemplate = ({ content = {}, isPreview = false }) 
             {Array.from({ length: 15 }, (_, idx) => {
               const photo = photos[idx % photos.length];
               return (
-                <PolaroidFrame
-                  key={idx}
-                  photo={photo}
-                  caption={photo?.caption || `Family Snapshot #${idx + 1}`}
-                  tilt={idx % 2 === 0 ? -1.8 : 1.5}
-                  aspectClass="aspect-square"
-                />
+                <EditableImage key={idx} index={idx % photos.length} label={`Family Photo #${idx + 1}`}>
+                  <PolaroidFrame
+                    photo={photo}
+                    caption={photo?.caption || `Family Snapshot #${idx + 1}`}
+                    tilt={idx % 2 === 0 ? -1.8 : 1.5}
+                    aspectClass="aspect-square"
+                  />
+                </EditableImage>
               );
             })}
           </div>
@@ -548,7 +564,7 @@ const ForeverOurFavouriteCoupleTemplate = ({ content = {}, isPreview = false }) 
         <div className="relative z-10 max-w-3xl mx-auto">
           <div className="max-w-md mx-auto mb-8">
             <PolaroidFrame
-              photo={photos[14] || photos[0]}
+              photo={photos[14] || null}
               caption={parentsNames}
               dateLabel={weddingDate}
               tilt={-1}
@@ -563,12 +579,15 @@ const ForeverOurFavouriteCoupleTemplate = ({ content = {}, isPreview = false }) 
           >
             Forever Grateful for Your Love.
           </h2>
-          <p
+          <EditableText
+            fieldKey="closingNote"
+            label="Closing Note"
+            as="p"
             className="mt-3 text-2xl text-[#6E5549]"
             style={{ fontFamily: "'Caveat', cursive" }}
           >
             {content.closingNote || 'Here is to many more healthy, joyful, unforgettable years together.'}
-          </p>
+          </EditableText>
           <p className="mt-6 text-[11px] uppercase tracking-[0.22em] text-[#6E5549] font-sans">
             Crafted with love on Keepsake
           </p>

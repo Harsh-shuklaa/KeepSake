@@ -20,6 +20,7 @@ import {
   Camera,
 } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 
 const CARD_ICONS = {
   heart: Heart,
@@ -209,21 +210,24 @@ export function ThankYouHero({
             <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F5A4B]">
               {badgePrefix}
             </span>
-            <span className="font-handwritten text-2xl text-[#5D493B] leading-none">
+            <EditableText fieldKey="recipientName" label="Recipient Name" as="span" className="font-handwritten text-2xl text-[#5D493B] leading-none">
               {recipientName || 'You'}
-            </span>
+            </EditableText>
           </div>
 
-          <h1
+          <EditableText
+            fieldKey="heroHeading"
+            label="Hero Heading"
+            as="h1"
             className="text-4xl sm:text-5xl lg:text-[56px] font-semibold text-[#5D493B] leading-[1.12] tracking-tight"
             style={{ fontFamily: '"Cormorant Garamond", serif' }}
           >
             {heroHeading}
-          </h1>
+          </EditableText>
 
-          <p className="text-base sm:text-lg text-[#6F5A4B] max-w-xl leading-relaxed">
+          <EditableText fieldKey="heroSubtext" label="Hero Subtitle" as="p" multiline className="text-base sm:text-lg text-[#6F5A4B] max-w-xl leading-relaxed">
             {heroSubtext}
-          </p>
+          </EditableText>
 
           <div className="pt-2">
             <button
@@ -316,12 +320,15 @@ export function ThankYouLetterSection({
           <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6F5A4B]">
             {eyebrow}
           </span>
-          <h2
+          <EditableText
+            fieldKey="letterHeading"
+            label="Letter Heading"
+            as="h2"
             className="text-3xl sm:text-4xl font-semibold text-[#5D493B] mt-1"
             style={{ fontFamily: '"Cormorant Garamond", serif' }}
           >
             {heading}
-          </h2>
+          </EditableText>
         </div>
 
         {hasTabs && (
@@ -359,36 +366,38 @@ export function ThankYouLetterSection({
             <p className="font-handwritten text-3xl text-[#5D493B]">
               {hasTabs ? activeLetter?.greeting : `Dear ${recipientName || 'You'},`}
             </p>
-            <div className="font-handwritten text-2xl text-[#5D493B] flex flex-col gap-4 leading-snug">
+            <EditableText fieldKey={hasTabs ? `letter${activeTab + 1}Body` : 'letterBody'} label="Letter Content" as="div" multiline className="font-handwritten text-2xl text-[#5D493B] flex flex-col gap-4 leading-snug">
               {paragraphs.map((p, idx) => (
                 <p key={idx}>{p}</p>
               ))}
-            </div>
+            </EditableText>
             <div className="pt-4 border-t border-[#E3BEB6] flex items-center justify-between">
               <div>
                 <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#6F5A4B]">
                   {signOffLabel}
                 </span>
-                <span className="font-handwritten text-3xl text-[#5D493B]">
+                <EditableText fieldKey="senderName" label="Your Name" as="span" className="font-handwritten text-3xl text-[#5D493B]">
                   {senderName || 'Someone Who Cares'}
-                </span>
+                </EditableText>
               </div>
               <Feather size={24} className="text-[#C5A46D]" />
             </div>
           </div>
 
           <div className="lg:col-span-4">
-            <figure className="bg-[#F6F0E7] border border-[#E3BEB6] rounded-md p-3.5 shadow-sm rotate-1">
-              <PhotoOrPlaceholder
-                photo={letterPhoto}
-                alt="Letter keepsake"
-                fallbackLabel={letterPhotoCaption}
-                className="mb-2.5"
-              />
-              <figcaption className="font-handwritten text-xl text-[#6F5A4B] text-center">
-                {letterPhotoCaption}
-              </figcaption>
-            </figure>
+            <EditableImage index={0} label="Letter Photo">
+              <figure className="bg-[#F6F0E7] border border-[#E3BEB6] rounded-md p-3.5 shadow-sm rotate-1">
+                <PhotoOrPlaceholder
+                  photo={letterPhoto}
+                  alt="Letter keepsake"
+                  fallbackLabel={letterPhotoCaption}
+                  className="mb-2.5"
+                />
+                <EditableText fieldKey="letterPhotoCaption" label="Letter Photo Caption" as="figcaption" className="font-handwritten text-xl text-[#6F5A4B] text-center">
+                  {letterPhotoCaption}
+                </EditableText>
+              </figure>
+            </EditableImage>
           </div>
         </article>
       </div>
@@ -583,12 +592,15 @@ export function PolaroidMemoriesSection({
           <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6F5A4B]">
             {eyebrow}
           </span>
-          <h2
+          <EditableText
+            fieldKey="letterHeading"
+            label="Letter Heading"
+            as="h2"
             className="text-3xl sm:text-4xl font-semibold text-[#5D493B] mt-1"
             style={{ fontFamily: '"Cormorant Garamond", serif' }}
           >
             {heading}
-          </h2>
+          </EditableText>
         </div>
 
         {withTimelineFilter && (
@@ -633,13 +645,15 @@ export function PolaroidMemoriesSection({
                   </span>
                   <PinIcon size={15} className="text-[#C5A46D]" />
                 </div>
-                <PhotoOrPlaceholder
-                  photo={item.photo}
-                  alt={item.title}
-                  fallbackLabel={item.title}
-                  aspectClass={maxPhotos <= 2 ? 'aspect-[4/3]' : 'aspect-square'}
-                  className="mb-3"
-                />
+                <EditableImage index={item.idx} label={`Memory Photo #${item.idx + 1}`}>
+                  <PhotoOrPlaceholder
+                    photo={item.photo}
+                    alt={item.title}
+                    fallbackLabel={item.title}
+                    aspectClass={maxPhotos <= 2 ? 'aspect-[4/3]' : 'aspect-square'}
+                    className="mb-3"
+                  />
+                </EditableImage>
                 <h3 className="font-handwritten text-2xl text-[#5D493B] leading-snug">
                   {item.title}
                 </h3>
@@ -705,9 +719,9 @@ export function OneLastThingReveal({
               exit={{ opacity: 0, y: -8 }}
               className="mt-8 bg-[#FFF9F0] border border-[#C5A46D] rounded-2xl p-7 shadow-sm text-center"
             >
-              <p className="font-handwritten text-3xl text-[#5D493B] leading-snug">
+              <EditableText fieldKey="hiddenMessage" label="Hidden Message" as="p" multiline className="font-handwritten text-3xl text-[#5D493B] leading-snug">
                 {hiddenMessage}
-              </p>
+              </EditableText>
             </motion.div>
           )}
         </AnimatePresence>
@@ -741,16 +755,19 @@ export function ThankYouClosingSection({
           />
         </div>
 
-        <h2
+        <EditableText
+          fieldKey="closingHeading"
+          label="Closing Heading"
+          as="h2"
           className="text-4xl sm:text-5xl font-semibold text-[#5D493B] mt-2"
           style={{ fontFamily: '"Cormorant Garamond", serif' }}
         >
           {closingHeading}
-        </h2>
+        </EditableText>
 
-        <p className="text-base sm:text-lg text-[#6F5A4B] max-w-xl leading-relaxed">
+        <EditableText fieldKey="closingMessage" label="Closing Message" as="p" multiline className="text-base sm:text-lg text-[#6F5A4B] max-w-xl leading-relaxed">
           {closingMessage}
-        </p>
+        </EditableText>
 
         <div className="pt-5 flex items-center gap-6 border-t border-[#E3BEB6]">
           <div className="text-left">

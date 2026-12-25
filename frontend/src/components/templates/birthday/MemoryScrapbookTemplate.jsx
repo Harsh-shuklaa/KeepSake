@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Bookmark, Sparkles, Scissors, Heart } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 import {
   resolveBirthdayMoodboardSlots,
   WashiTape,
@@ -89,12 +90,12 @@ const MemoryScrapbookTemplate = ({ content = {}, isPreview = false }) => {
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#B85D43]">
             Handmade Digital Scrapbook · For {recipientName}
           </p>
-          <h1 className="font-handwritten text-4xl sm:text-6xl text-[#2C241E] leading-tight">
+          <EditableText fieldKey="heading" label="Scrapbook Title" as="h1" className="font-handwritten text-4xl sm:text-6xl text-[#2C241E] leading-tight">
             {heading}
-          </h1>
-          <p className="text-xs sm:text-sm text-stone-600 max-w-xl mx-auto">
+          </EditableText>
+          <EditableText fieldKey="subtitle" label="Subtitle" as="p" className="text-xs sm:text-sm text-stone-600 max-w-xl mx-auto">
             {subtitle}
-          </p>
+          </EditableText>
         </motion.header>
 
         {/* Polaroid Collage Wall */}
@@ -117,19 +118,21 @@ const MemoryScrapbookTemplate = ({ content = {}, isPreview = false }) => {
                     colorClass={WASHI_COLORS[idx % WASHI_COLORS.length]}
                     className="absolute -top-2.5 left-1/2 -translate-x-1/2 -rotate-3 z-10"
                   />
-                  <div className="relative aspect-square overflow-hidden bg-stone-100">
-                    <CroppedPhoto
-                      src={photo.src}
-                      alt={captionText || `Scrapbook Polaroid ${idx + 1}`}
-                      crop={photo.crop}
-                      className="w-full h-full object-cover"
-                    />
-                    {isPreview && photo.isSample && (
-                      <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-white/90 text-[9px] font-semibold uppercase tracking-wider text-stone-500 shadow-sm">
-                        Slot {idx + 1}
-                      </span>
-                    )}
-                  </div>
+                  <EditableImage index={idx} label={`Polaroid #${idx + 1}`}>
+                    <div className="relative aspect-square overflow-hidden bg-stone-100">
+                      <CroppedPhoto
+                        src={photo.src}
+                        alt={captionText || `Scrapbook Polaroid ${idx + 1}`}
+                        crop={photo.crop}
+                        className="w-full h-full object-cover"
+                      />
+                      {isPreview && photo.isSample && (
+                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-white/90 text-[9px] font-semibold uppercase tracking-wider text-stone-500 shadow-sm">
+                          Slot {idx + 1}
+                        </span>
+                      )}
+                    </div>
+                  </EditableImage>
                   <figcaption className="font-handwritten text-lg sm:text-xl text-stone-700 text-center mt-2.5 sm:mt-3 leading-tight min-h-[1.5rem]">
                     {captionText}
                   </figcaption>
@@ -154,24 +157,26 @@ const MemoryScrapbookTemplate = ({ content = {}, isPreview = false }) => {
                 Special Memories I Keep Close
               </h2>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {memories.map((mem, idx) => (
-                <div
-                  key={idx}
-                  className={`relative p-5 pt-6 rounded-xl border shadow-sm transition duration-300 hover:shadow-md ${
-                    STICKY_STYLES[idx % STICKY_STYLES.length]
-                  }`}
-                >
-                  <WashiTape
-                    colorClass={WASHI_COLORS[idx % WASHI_COLORS.length]}
-                    className="mx-auto -mt-8 mb-3"
-                  />
-                  <p className="font-handwritten text-2xl text-stone-800 leading-snug text-center">
-                    “{mem}”
-                  </p>
-                </div>
-              ))}
-            </div>
+            <EditableSection fieldKey="memories" label="Special Memories">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {memories.map((mem, idx) => (
+                  <div
+                    key={idx}
+                    className={`relative p-5 pt-6 rounded-xl border shadow-sm transition duration-300 hover:shadow-md ${
+                      STICKY_STYLES[idx % STICKY_STYLES.length]
+                    }`}
+                  >
+                    <WashiTape
+                      colorClass={WASHI_COLORS[idx % WASHI_COLORS.length]}
+                      className="mx-auto -mt-8 mb-3"
+                    />
+                    <p className="font-handwritten text-2xl text-stone-800 leading-snug text-center">
+                      “{mem}”
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </EditableSection>
           </section>
         )}
 
@@ -185,15 +190,15 @@ const MemoryScrapbookTemplate = ({ content = {}, isPreview = false }) => {
               </p>
               <Heart size={14} className="text-rose-400 fill-rose-200" />
             </div>
-            <p className="font-handwritten text-2xl text-stone-800 leading-relaxed whitespace-pre-line">
+            <EditableText fieldKey="notes" label="Personal Note" as="p" multiline className="font-handwritten text-2xl text-stone-800 leading-relaxed whitespace-pre-line">
               {notes}
-            </p>
+            </EditableText>
           </div>
 
           <div className="relative bg-[#2C241E] text-[#FAF6EE] rounded-2xl p-6 sm:p-8 shadow-md flex flex-col justify-between space-y-4">
             <Sparkles size={20} className="text-amber-300" />
-            <p className="font-serif text-xl sm:text-2xl leading-relaxed">{finalMessage}</p>
-            <p className="font-handwritten text-2xl text-amber-200">— Always, {senderName}</p>
+            <EditableText fieldKey="finalMessage" label="Final Message" as="p" multiline className="font-serif text-xl sm:text-2xl leading-relaxed">{finalMessage}</EditableText>
+            <p className="font-handwritten text-2xl text-amber-200">— Always, <EditableText fieldKey="senderName" label="Your Name" as="span">{senderName}</EditableText></p>
           </div>
         </section>
       </div>

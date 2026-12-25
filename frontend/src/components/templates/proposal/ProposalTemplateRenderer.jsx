@@ -3,6 +3,7 @@ import TheQuestionNoteTemplate from './TheQuestionNoteTemplate';
 import OurStoryToForeverTemplate from './OurStoryToForeverTemplate';
 import TheBigQuestionTemplate from './TheBigQuestionTemplate';
 import { PROPOSAL_TEMPLATE_MAP } from '../../../lib/proposalTemplates';
+import FloatingMusicPill from '../FloatingMusicPill';
 
 const COMPONENT_MAP = {
   'proposal-the-question-note': TheQuestionNoteTemplate,
@@ -18,7 +19,17 @@ export const ProposalTemplateRenderer = ({ templateSlug, content = {}, isPreview
     ...content,
   };
 
-  return <Component content={mergedContent} isPreview={isPreview} />;
+  return (
+    <>
+      <Component content={mergedContent} isPreview={isPreview} />
+      <FloatingMusicPill
+        musicUrl={mergedContent.musicUrl}
+        label={mergedContent.musicFileName || 'Our Song'}
+        accentColor="#B58E3E"
+        isPreview={isPreview}
+      />
+    </>
+  );
 };
 
 export const ProposalTemplateThumbnail = ({ templateSlug, previewImageUrl = null }) => {

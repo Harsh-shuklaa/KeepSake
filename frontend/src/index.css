@@ -99,3 +99,11 @@
   background-size: 22px 22px;
   background-position: 0 0, 11px 11px;
 }
+
+.preview-animations-paused,
+.preview-animations-paused *,
+.preview-animations-paused *::before,
+.preview-animations-paused *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0.01ms !important;
+}

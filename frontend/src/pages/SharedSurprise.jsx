@@ -3,6 +3,7 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { Lock, HelpCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { apiRequest } from '../lib/apiClient';
 import SurpriseRenderer from '../components/SurpriseRenderer';
+import { KeepsakeLogoMark } from '../components/Navbar';
 
 const SharedSurprise = () => {
   const { id, slug } = useParams();
@@ -159,8 +160,9 @@ const SharedSurprise = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
-        <p className="font-serif text-xl text-roseAccent animate-pulse">Preparing your surprise...</p>
+      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6 gap-4">
+        <KeepsakeLogoMark size={32} />
+        <p className="font-serif text-xl text-charcoal animate-pulse">Preparing your Keepsake...</p>
       </div>
     );
   }
@@ -168,11 +170,17 @@ const SharedSurprise = () => {
   if (error || (!surprise && !lockedMeta)) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-6 text-center">
-        <div className="saas-card p-8 max-w-md space-y-4">
-          <h1 className="font-serif text-2xl font-semibold text-charcoal">Surprise Unavailable</h1>
+        <div className="rounded-2xl bg-white border border-borderWarm p-8 max-w-md w-full space-y-4 shadow-sm">
+          <div className="flex justify-center">
+            <KeepsakeLogoMark size={28} />
+          </div>
+          <h1 className="font-serif text-2xl font-medium text-charcoal">Surprise Unavailable</h1>
           <p className="text-sm text-mutedInk">{error || 'This link may be unpublished or expired.'}</p>
-          <Link to="/" className="inline-block px-5 py-2.5 rounded-xl bg-charcoal text-white text-sm font-semibold">
-            Create Your Own Surprise
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center rounded-full bg-stitchAccent text-charcoal px-6 py-2.5 text-sm font-medium transition-transform hover:-translate-y-0.5"
+          >
+            Create Your Own Gift
           </Link>
         </div>
       </div>
@@ -182,16 +190,22 @@ const SharedSurprise = () => {
   if (lockedMeta) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
-        <form onSubmit={handleUnlock} className="saas-card p-8 max-w-md w-full text-center space-y-5">
-          <div className="w-12 h-12 rounded-2xl bg-roseSoft text-roseAccent flex items-center justify-center mx-auto">
-            <Lock size={22} />
+        <form
+          onSubmit={handleUnlock}
+          className="rounded-2xl bg-white border border-borderWarm p-8 max-w-md w-full text-center space-y-5 shadow-sm"
+        >
+          <div className="w-12 h-12 rounded-full bg-stitchAccentSoft border border-stitchAccent text-charcoal flex items-center justify-center mx-auto">
+            <Lock size={20} />
           </div>
           <div>
-            <h1 className="font-serif text-2xl font-semibold text-charcoal">
+            <span className="inline-flex items-center rounded-full bg-stitchSecondary text-charcoal px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.8px] mb-2">
+              Private Keepsake
+            </span>
+            <h1 className="font-serif text-3xl font-medium text-charcoal">
               For {lockedMeta.receiverName}
             </h1>
-            <p className="text-xs text-mutedInk mt-1">
-              From {lockedMeta.senderName} · Enter the secret passcode to unlock
+            <p className="text-sm text-mutedInk mt-1">
+              From {lockedMeta.senderName} · Enter the secret passcode to unseal
             </p>
           </div>
           <div className="space-y-3">
@@ -205,7 +219,7 @@ const SharedSurprise = () => {
               }}
               placeholder="Enter passcode"
               autoComplete="off"
-              className="w-full px-4 py-3 rounded-xl border border-borderWarm text-center text-sm outline-none focus:border-charcoal disabled:opacity-50"
+              className="w-full px-4 py-3 rounded-xl border border-[#CCC5C0] bg-canvas text-center text-sm text-charcoal outline-none focus:border-charcoal disabled:opacity-50"
             />
 
             {pinError && (
@@ -223,10 +237,10 @@ const SharedSurprise = () => {
             <button
               type="submit"
               disabled={isLockedOut || unlocking || !pinInput.trim()}
-              className="w-full py-3 rounded-xl bg-charcoal text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-3 rounded-full bg-stitchAccent text-charcoal text-sm font-medium inline-flex items-center justify-center gap-2 transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
             >
               {unlocking && <Loader2 size={15} className="animate-spin" />}
-              {isLockedOut ? 'Temporarily Locked' : unlocking ? 'Checking...' : 'Unlock Surprise'}
+              {isLockedOut ? 'Temporarily Locked' : unlocking ? 'Checking...' : 'Unseal Keepsake'}
             </button>
           </div>
 
@@ -237,13 +251,13 @@ const SharedSurprise = () => {
                   type="button"
                   onClick={handleRequestHint}
                   disabled={hintLoading}
-                  className="text-xs font-medium text-roseAccent hover:underline inline-flex items-center gap-1 disabled:opacity-50"
+                  className="text-xs font-medium text-charcoal underline underline-offset-4 hover:text-mutedInk inline-flex items-center gap-1 disabled:opacity-50"
                 >
                   {hintLoading ? <Loader2 size={12} className="animate-spin" /> : <HelpCircle size={13} />}
                   Need a hint?
                 </button>
               ) : hintText ? (
-                <div className="rounded-xl bg-canvas border border-borderWarm px-3.5 py-2.5 text-xs text-charcoal space-y-0.5">
+                <div className="rounded-xl bg-surfaceLow border border-borderWarm px-3.5 py-2.5 text-xs text-charcoal space-y-0.5">
                   <p className="font-semibold text-[11px] uppercase tracking-wider text-mutedInk">Passcode Hint</p>
                   <p>{hintText}</p>
                 </div>

@@ -3,6 +3,7 @@ import MilesApartTemplate from './MilesApartTemplate';
 import CountdownToUsTemplate from './CountdownToUsTemplate';
 import AcrossTimezonesTemplate from './AcrossTimezonesTemplate';
 import { LONG_DISTANCE_TEMPLATE_MAP } from '../../../lib/longDistanceTemplates';
+import FloatingMusicPill from '../FloatingMusicPill';
 
 const COMPONENT_MAP = {
   'long-distance-miles-apart': MilesApartTemplate,
@@ -18,7 +19,17 @@ export const LongDistanceTemplateRenderer = ({ templateSlug, content = {}, isPre
     ...content,
   };
 
-  return <Component content={mergedContent} isPreview={isPreview} />;
+  return (
+    <>
+      <Component content={mergedContent} isPreview={isPreview} />
+      <FloatingMusicPill
+        musicUrl={mergedContent.musicUrl}
+        label={mergedContent.musicFileName || 'Across The Miles'}
+        accentColor="#4F5D8A"
+        isPreview={isPreview}
+      />
+    </>
+  );
 };
 
 export const LongDistanceTemplateThumbnail = ({ templateSlug, previewImageUrl = null }) => {

@@ -10,6 +10,15 @@ export const DISCOVERY_CATEGORIES = [
   { id: 'Emotional and Personal', label: 'Emotional and Personal' },
 ];
 
+// Top 5 occasions featured on the homepage (all other active occasions remain on /occasions)
+export const FEATURED_OCCASION_SLUGS = [
+  'birthday',
+  'anniversary',
+  'valentines-day',
+  'best-friend',
+  'congratulations',
+];
+
 // Availability statuses: 'active' | 'coming_soon' | 'hidden'
 const ACTIVE_OCCASION_SLUGS = new Set([
   'valentines-day',

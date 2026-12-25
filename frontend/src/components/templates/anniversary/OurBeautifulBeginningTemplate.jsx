@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, Calendar, Sparkles } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 import {
   SAMPLE_PARENTS_PHOTOS,
   getPhotoUrl,
@@ -126,23 +127,34 @@ const OurBeautifulBeginningTemplate = ({ content = {}, isPreview = false }) => {
             Our Beautiful Beginning
           </span>
 
-          <h1
+          <EditableText
+            fieldKey="heading"
+            label="Main Heading"
+            as="h1"
             className="text-4xl sm:text-6xl leading-[1.12] tracking-tight text-[#3B2820]"
             style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
           >
             {heading}
-          </h1>
+          </EditableText>
 
-          <p
+          <EditableText
+            fieldKey="subtitle"
+            label="Subtitle"
+            as="p"
             className="mt-4 text-2xl sm:text-3xl text-[#6E5549]"
             style={{ fontFamily: "'Caveat', cursive" }}
           >
             {subtitle}
-          </p>
+          </EditableText>
 
-          <p className="mt-3 text-xs uppercase tracking-[0.25em] text-[#9E7D47] font-sans">
+          <EditableText
+            fieldKey="parentsNames"
+            label="Parents Names"
+            as="p"
+            className="mt-3 text-xs uppercase tracking-[0.25em] text-[#9E7D47] font-sans"
+          >
             {parentsNames}
-          </p>
+          </EditableText>
 
           <motion.button
             type="button"
@@ -188,29 +200,33 @@ const OurBeautifulBeginningTemplate = ({ content = {}, isPreview = false }) => {
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
                   <div className="sm:col-span-5 aspect-[4/3] rounded-xl overflow-hidden border border-[#E9DDCC]">
-                    <CroppedPhoto
-                      src={getPhotoUrl(photo)}
-                      crop={photo?.crop}
-                      alt={m.title}
-                      className="w-full h-full object-cover"
-                    />
+                    <EditableImage index={(idx + 1) % photos.length} label={`Milestone Photo #${idx + 1}`}>
+                      <CroppedPhoto
+                        src={getPhotoUrl(photo)}
+                        crop={photo?.crop}
+                        alt={m.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </EditableImage>
                   </div>
                   <div className="sm:col-span-7">
-                    <span className="inline-block px-3 py-0.5 rounded-full bg-[#E9DDCC]/70 text-[11px] font-sans font-semibold tracking-widest text-[#3B2820]">
-                      {m.year || m.date || `Moment ${idx + 1}`}
-                    </span>
-                    <h3
-                      className="mt-2.5 text-2xl text-[#3B2820]"
-                      style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
-                    >
-                      {m.title}
-                    </h3>
-                    <p
-                      className="mt-2 text-xl text-[#6E5549] leading-relaxed"
-                      style={{ fontFamily: "'Caveat', cursive" }}
-                    >
-                      {m.description || m.caption}
-                    </p>
+                    <EditableSection fieldKey="milestones" label="Milestones Timeline">
+                      <span className="inline-block px-3 py-0.5 rounded-full bg-[#E9DDCC]/70 text-[11px] font-sans font-semibold tracking-widest text-[#3B2820]">
+                        {m.year || m.date || `Moment ${idx + 1}`}
+                      </span>
+                      <h3
+                        className="mt-2.5 text-2xl text-[#3B2820]"
+                        style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                      >
+                        {m.title}
+                      </h3>
+                      <p
+                        className="mt-2 text-xl text-[#6E5549] leading-relaxed"
+                        style={{ fontFamily: "'Caveat', cursive" }}
+                      >
+                        {m.description || m.caption}
+                      </p>
+                    </EditableSection>
                   </div>
                 </div>
               </motion.div>
@@ -235,36 +251,42 @@ const OurBeautifulBeginningTemplate = ({ content = {}, isPreview = false }) => {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 bg-[#FFFDF9] p-3.5 rounded-xl border-2 border-[#C5A46D]/60 shadow-[0_18px_40px_-18px_rgba(59,40,32,0.28)]">
-              <div className="aspect-[4/3] overflow-hidden rounded-lg">
-                <CroppedPhoto
-                  src={getPhotoUrl(photos[0])}
-                  crop={photos[0]?.crop}
-                  alt="Featured wedding photograph"
-                  className="w-full h-full object-cover sepia-[0.08]"
-                />
+            <EditableImage index={0} label="Wedding Lead Photo" className="lg:col-span-7">
+              <div className="bg-[#FFFDF9] p-3.5 rounded-xl border-2 border-[#C5A46D]/60 shadow-[0_18px_40px_-18px_rgba(59,40,32,0.28)]">
+                <div className="aspect-[4/3] overflow-hidden rounded-lg">
+                  <CroppedPhoto
+                    src={getPhotoUrl(photos[0])}
+                    crop={photos[0]?.crop}
+                    alt="Featured wedding photograph"
+                    className="w-full h-full object-cover sepia-[0.08]"
+                  />
+                </div>
+                <p
+                  className="mt-3 text-center text-2xl text-[#3B2820]"
+                  style={{ fontFamily: "'Caveat', cursive" }}
+                >
+                  {photos[0]?.caption || 'The day our family story began'}
+                </p>
               </div>
-              <p
-                className="mt-3 text-center text-2xl text-[#3B2820]"
-                style={{ fontFamily: "'Caveat', cursive" }}
-              >
-                {photos[0]?.caption || 'The day our family story began'}
-              </p>
-            </div>
+            </EditableImage>
 
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-6">
-              <PolaroidFrame
-                photo={photos[1] || photos[0]}
-                caption={photos[1]?.caption || 'Promises spoken from the heart'}
-                dateLabel={weddingDate}
-                tilt={-2}
-              />
-              <PolaroidFrame
-                photo={photos[2] || photos[0]}
-                caption={photos[2]?.caption || 'Smiles that never faded'}
-                dateLabel="Forever Cherished"
-                tilt={2}
-              />
+              <EditableImage index={1} label="Wedding Polaroid #2">
+                <PolaroidFrame
+                  photo={photos[1] || null}
+                  caption={photos[1]?.caption || 'Promises spoken from the heart'}
+                  dateLabel={weddingDate}
+                  tilt={-2}
+                />
+              </EditableImage>
+              <EditableImage index={2} label="Wedding Polaroid #3">
+                <PolaroidFrame
+                  photo={photos[2] || null}
+                  caption={photos[2]?.caption || 'Smiles that never faded'}
+                  dateLabel="Forever Cherished"
+                  tilt={2}
+                />
+              </EditableImage>
             </div>
           </div>
         </div>
@@ -283,19 +305,26 @@ const OurBeautifulBeginningTemplate = ({ content = {}, isPreview = false }) => {
           >
             Dear Mom &amp; Dad...
           </h2>
-          <p
+          <EditableText
+            fieldKey="message"
+            label="Your Letter"
+            as="p"
+            multiline
             className="mt-5 text-2xl sm:text-[26px] leading-relaxed text-[#3B2820] whitespace-pre-line"
             style={{ fontFamily: "'Caveat', cursive" }}
           >
             {letterText}
-          </p>
+          </EditableText>
           <div className="mt-7 pt-5 border-t border-[#E9DDCC] flex items-center justify-between">
-            <span
+            <EditableText
+              fieldKey="senderName"
+              label="Signed By"
+              as="span"
               className="text-2xl text-[#9E7D47]"
               style={{ fontFamily: "'Caveat', cursive" }}
             >
               {senderName}
-            </span>
+            </EditableText>
             <Heart size={18} className="fill-[#D9B5AD] text-[#B87D72]" />
           </div>
         </div>
@@ -317,13 +346,14 @@ const OurBeautifulBeginningTemplate = ({ content = {}, isPreview = false }) => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {loveCards.map((card, idx) => (
-            <InteractiveMemoryCard
-              key={idx}
-              index={idx}
-              title={card.title}
-              message={card.message}
-              defaultOpen={idx === 0}
-            />
+            <EditableSection key={idx} fieldKey="specialMemories" label="Love Notes">
+              <InteractiveMemoryCard
+                index={idx}
+                title={card.title}
+                message={card.message}
+                defaultOpen={idx === 0}
+              />
+            </EditableSection>
           ))}
         </div>
       </section>
@@ -334,7 +364,7 @@ const OurBeautifulBeginningTemplate = ({ content = {}, isPreview = false }) => {
         <div className="relative z-10 max-w-2xl mx-auto">
           <div className="w-64 sm:w-72 mx-auto mb-8">
             <PolaroidFrame
-              photo={photos[3] || photos[0]}
+              photo={photos[3] || null}
               caption={parentsNames}
               dateLabel="Happy Anniversary"
               tilt={-1.5}

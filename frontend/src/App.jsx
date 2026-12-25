@@ -20,6 +20,9 @@ import TemplatePreview from './pages/TemplatePreview';
 import CreateSurprise from './pages/CreateSurprise';
 import AuthPage from './pages/AuthPage';
 import UserDashboard from './pages/UserDashboard';
+import MyGiftsPage from './pages/MyGiftsPage';
+import CheckoutPublishPage from './pages/CheckoutPublishPage';
+import HowItWorksPricingPage from './pages/HowItWorksPricingPage';
 import AdminDashboard from './pages/AdminDashboard';
 import SharedSurprise from './pages/SharedSurprise';
 import InfoPage from './pages/InfoPage';
@@ -82,6 +85,11 @@ const AnimatedRoutes = () => {
         <Route path="/create" element={<CreateSurprise />} />
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/dashboard" element={<UserDashboard />} />
+        <Route path="/my-gifts" element={<MyGiftsPage />} />
+        <Route path="/how-it-works" element={<HowItWorksPricingPage />} />
+        <Route path="/pricing" element={<HowItWorksPricingPage />} />
+        <Route path="/checkout" element={<CheckoutPublishPage />} />
+        <Route path="/checkout/:id" element={<CheckoutPublishPage />} />
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/surprise/:slug" element={<SharedSurprise />} />
         <Route path="/s/:id" element={<SharedSurprise />} />

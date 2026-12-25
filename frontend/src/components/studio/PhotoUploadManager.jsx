@@ -206,6 +206,7 @@ const PhotoUploadManager = ({
       {photos.length > 0 && (
         <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
           {photos.map((photo, idx) => {
+            if (!photo || (!photo.url && !photo.src)) return null;
             const slotSpec = getSlotSpecForTemplate(templateSlug, idx);
             const activeAspect = photo.crop?.aspect || slotSpec.aspect;
             return (

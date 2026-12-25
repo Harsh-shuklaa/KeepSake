@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Flame, PartyPopper, Sparkles, Cake, RotateCcw } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 import { resolveBirthdayPhotos, PhotoLightbox } from './birthdayShared';
 
 const BALLOON_COLORS = [
@@ -77,10 +78,12 @@ const BirthdayCelebrationTemplate = ({ content = {}, isPreview = false }) => {
           <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#FF5E7E] text-white text-xs font-bold uppercase tracking-wider shadow">
             <PartyPopper size={14} /> Birthday Celebration
           </span>
-          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#241C1A] leading-tight">
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-bold text-[#241C1A] leading-tight">
             {heading}
-          </h1>
-          <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">{message}</p>
+          </EditableText>
+          <EditableText fieldKey="message" label="Celebration Message" as="p" multiline className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">
+            {message}
+          </EditableText>
         </motion.header>
 
         {/* Poppable Floating Balloons */}
@@ -182,25 +185,26 @@ const BirthdayCelebrationTemplate = ({ content = {}, isPreview = false }) => {
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {photos.map((photo, idx) => (
-              <div
-                key={idx}
-                onClick={() => !isPreview && setLightboxIdx(idx)}
-                className={`group bg-white p-2 rounded-2xl border border-amber-200/70 shadow-sm hover:shadow-md transition ${
-                  isPreview ? '' : 'cursor-pointer'
-                }`}
-              >
-                <div className="aspect-square rounded-xl overflow-hidden bg-stone-100">
-                  <CroppedPhoto
-                    src={photo.src}
-                    alt={photo.caption || `Celebration ${idx + 1}`}
-                    crop={photo.crop}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                  />
+              <EditableImage key={idx} index={idx} label={`Celebration Photo #${idx + 1}`}>
+                <div
+                  onClick={() => !isPreview && setLightboxIdx(idx)}
+                  className={`group bg-white p-2 rounded-2xl border border-amber-200/70 shadow-sm hover:shadow-md transition ${
+                    isPreview ? '' : 'cursor-pointer'
+                  }`}
+                >
+                  <div className="aspect-square rounded-xl overflow-hidden bg-stone-100">
+                    <CroppedPhoto
+                      src={photo.src}
+                      alt={photo.caption || `Celebration ${idx + 1}`}
+                      crop={photo.crop}
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                    />
+                  </div>
+                  {photo.caption && (
+                    <p className="mt-1.5 text-[11px] text-stone-600 text-center">{photo.caption}</p>
+                  )}
                 </div>
-                {photo.caption && (
-                  <p className="mt-1.5 text-[11px] text-stone-600 text-center">{photo.caption}</p>
-                )}
-              </div>
+              </EditableImage>
             ))}
           </div>
         </section>
@@ -209,9 +213,11 @@ const BirthdayCelebrationTemplate = ({ content = {}, isPreview = false }) => {
         {birthdayWish && (
           <footer className="bg-[#241C1A] text-[#FFF8EB] rounded-3xl p-7 sm:p-9 text-center space-y-3 shadow-lg">
             <Sparkles size={18} className="mx-auto text-amber-300" />
-            <p className="font-serif text-xl sm:text-2xl leading-relaxed">{birthdayWish}</p>
+            <EditableText fieldKey="birthdayWish" label="Birthday Wish" as="p" multiline className="font-serif text-xl sm:text-2xl leading-relaxed">
+              {birthdayWish}
+            </EditableText>
             <p className="text-xs uppercase tracking-widest text-amber-200">
-              Cheers to you · From {senderName}
+              Cheers to you · From <EditableText fieldKey="senderName" label="Your Name" as="span">{senderName}</EditableText>
             </p>
           </footer>
         )}

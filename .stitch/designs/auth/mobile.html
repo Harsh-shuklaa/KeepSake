@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — Keepsake Mobile</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="58ce86e6a0d4cbd5===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#25221F',
+        'on-primary': '#FFFFFF',
+        'accent': '#DFAE9F',
+        'on-accent': '#25221F',
+        'accent-soft': '#FFEDE8',
+        'secondary': '#E9DFD2',
+        'on-secondary': '#25221F',
+        'gold': '#C6A46D',
+        'on-gold': '#25221F',
+        'gold-soft': '#FFEED9',
+        'surface': '#FAF8F5',
+        'surface-elevated': '#FFFFFF',
+        'surface-low': '#F5F1EC',
+        'surface-high': '#E4DCD1',
+        'on-surface': '#25221F',
+        'on-surface-muted': '#625E5A',
+        'outline': '#CCC5C0',
+        'outline-subtle': '#E8E1DC',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'section-sm': '64px',
+        'section-lg': '96px',
+      },
+      fontFamily: {
+        'display': ['"Playfair Display"', 'sans-serif'],
+        'headline': ['"Playfair Display"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['60px', { lineHeight: '68px', letterSpacing: '-0.8px', fontWeight: '500' }],
+        'display-xl-mobile': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'card-hover': '350ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-hover': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'card-hover': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen w-full overflow-x-hidden flex flex-col justify-between px-5 py-lg">
+
+    <!-- Minimal Auth Header -->
+    <header class="flex items-center justify-between">
+      <a href="#home" class="flex items-center gap-xs">
+        <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect x="2" y="4" width="24" height="20" rx="4" stroke="#25221F" stroke-width="1.5" fill="#FFFFFF"></rect>
+          <path d="M14 19.2C14 19.2 8.5 15.6 8.5 12.1C8.5 10.5 9.8 9.3 11.3 9.3C12.4 9.3 13.4 9.9 14 10.8C14.6 9.9 15.6 9.3 16.7 9.3C18.2 9.3 19.5 10.5 19.5 12.1C19.5 15.6 14 19.2 14 19.2Z" fill="#DFAE9F" stroke="#25221F" stroke-width="1.2"></path>
+        </svg>
+        <span class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Keepsake</span>
+      </a>
+      <a href="#home" class="font-label text-label-md text-on-surface-muted" data-design-text-token="label-md">Back</a>
+    </header>
+
+    <!-- Centered Auth Card -->
+    <main class="my-xl flex flex-col gap-lg">
+      <div class="flex flex-col gap-xs">
+        <h1 class="font-display text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">Welcome Back</h1>
+        <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Sign in to open your drafts and live Keepsakes.</p>
+      </div>
+
+      <div class="rounded-xl bg-surface-elevated border border-outline-subtle p-5 flex flex-col gap-md">
+        <button type="button" class="w-full inline-flex items-center justify-center gap-sm rounded-full border border-outline bg-surface-elevated text-on-surface py-3 px-4 font-label text-label-md">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"></path>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"></path>
+            <path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10.1 0 12s.4 3.8 1.2 5.4l4-3.1z"></path>
+            <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c1-2.9 3.7-4.9 6.8-4.9z"></path>
+          </svg>
+          <span data-design-text-token="label-md">Continue with Google</span>
+        </button>
+
+        <div class="flex items-center gap-sm">
+          <span class="flex-1 h-px bg-outline-subtle"></span>
+          <span class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">or</span>
+          <span class="flex-1 h-px bg-outline-subtle"></span>
+        </div>
+
+        <form action="#my-gifts" class="flex flex-col gap-md">
+          <div class="flex flex-col gap-xs">
+            <label for="mobile-email" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Email address</label>
+            <input id="mobile-email" type="email" placeholder="ananya@example.com" required class="w-full rounded-md border border-outline bg-surface px-3.5 py-2.5 font-body text-body-md text-on-surface placeholder:text-on-surface-muted/60 focus:border-primary focus:ring-0">
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <div class="flex items-center justify-between">
+              <label for="mobile-password" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Password</label>
+              <a href="#forgot" class="font-label text-label-sm text-on-surface-muted underline underline-offset-4" data-design-text-token="label-sm">Forgot?</a>
+            </div>
+            <div class="relative">
+              <input id="mobile-password" type="password" placeholder="Enter your password" required class="w-full rounded-md border border-outline bg-surface px-3.5 py-2.5 pr-10 font-body text-body-md text-on-surface placeholder:text-on-surface-muted/60 focus:border-primary focus:ring-0">
+              <button type="button" id="mobile-toggle-password" aria-label="Show password" class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-muted">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="mt-xs w-full inline-flex items-center justify-center rounded-full bg-accent text-on-accent py-3 px-6 font-label text-label-lg">
+            <span data-design-text-token="label-lg">Sign In</span>
+          </button>
+        </form>
+      </div>
+
+      <p class="text-center font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">
+        New to Keepsake? <a href="#signup" class="font-label text-label-md text-on-surface underline underline-offset-4">Create an account</a>
+      </p>
+    </main>
+
+    <footer class="text-center font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">
+      © 2026 Keepsake
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var toggle = document.getElementById('mobile-toggle-password');
+      var input = document.getElementById('mobile-password');
+      if (toggle && input) {
+        toggle.addEventListener('click', function () {
+          var isPwd = input.getAttribute('type') === 'password';
+          input.setAttribute('type', isPwd ? 'text' : 'password');
+          toggle.setAttribute('aria-label', isPwd ? 'Hide password' : 'Show password');
+          var icon = toggle.querySelector('.material-symbols-outlined');
+          if (icon) icon.textContent = isPwd ? 'visibility_off' : 'visibility';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

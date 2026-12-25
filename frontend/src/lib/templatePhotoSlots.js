@@ -144,15 +144,48 @@ export function getSlotSpecForTemplate(templateSlug, slotIndex = 0, customSlots 
   };
 }
 
+export const PHOTO_SHAPE_PRESETS = [
+  { id: 'default', label: 'Original', style: {} },
+  { id: 'square', label: 'Square', style: { borderRadius: '0px' } },
+  { id: 'rounded', label: 'Rounded', style: { borderRadius: '18px' } },
+  { id: 'circle', label: 'Circle', style: { borderRadius: '9999px' } },
+  {
+    id: 'heart',
+    label: 'Heart',
+    style: {
+      clipPath: 'path("M 0.5 0.92 C 0.12 0.68 0.02 0.44 0.08 0.24 C 0.14 0.06 0.36 0.04 0.5 0.22 C 0.64 0.04 0.86 0.06 0.92 0.24 C 0.98 0.44 0.88 0.68 0.5 0.92 Z")',
+    },
+    cssClip: 'polygon(50% 92%, 15% 60%, 5% 36%, 12% 16%, 28% 8%, 42% 14%, 50% 26%, 58% 14%, 72% 8%, 88% 16%, 95% 36%, 85% 60%)',
+  },
+];
+
+export function getPhotoShapeStyle(shapeId = 'default') {
+  if (shapeId === 'square') return { borderRadius: '0px' };
+  if (shapeId === 'rounded') return { borderRadius: '20px' };
+  if (shapeId === 'circle') return { borderRadius: '9999px' };
+  if (shapeId === 'heart') {
+    return {
+      clipPath:
+        'polygon(50% 92%, 15% 62%, 5% 38%, 10% 18%, 26% 8%, 42% 14%, 50% 27%, 58% 14%, 74% 8%, 90% 18%, 95% 38%, 85% 62%)',
+    };
+  }
+  return {};
+}
+
 export function normalizeCropData(crop, fallbackAspect = '1:1') {
   const x = Number.isFinite(Number(crop?.x)) ? Math.min(100, Math.max(0, Number(crop.x))) : 50;
   const y = Number.isFinite(Number(crop?.y)) ? Math.min(100, Math.max(0, Number(crop.y))) : 50;
   const zoom = Number.isFinite(Number(crop?.zoom)) ? Math.min(3, Math.max(1, Number(crop.zoom))) : 1;
+  const rawRotate = Number(crop?.rotate ?? 0);
+  const rotate = Number.isFinite(rawRotate) ? ((rawRotate % 360) + 360) % 360 : 0;
+  const shape = PHOTO_SHAPE_PRESETS.some((p) => p.id === crop?.shape) ? crop.shape : 'default';
   const aspect = crop?.aspect || fallbackAspect;
   return {
     x,
     y,
     zoom,
+    rotate,
+    shape,
     aspect,
     ratio: parseAspectRatio(aspect),
   };

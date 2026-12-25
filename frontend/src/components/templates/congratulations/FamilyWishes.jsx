@@ -1,6 +1,8 @@
 import React from 'react';
 import { HeartHandshake, Quote } from 'lucide-react';
 import { CONGRATS_COLORS, CONGRATS_FONTS } from './congratulationsShared';
+import { EditableSection } from '../../studio/StudioEditContext';
+import CroppedPhoto from '../../studio/CroppedPhoto';
 
 const FamilyWishes = ({ wishes = [] }) => {
   const validWishes = (Array.isArray(wishes) ? wishes : []).filter(
@@ -31,7 +33,8 @@ const FamilyWishes = ({ wishes = [] }) => {
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+        <EditableSection fieldKey="familyWishes" label="Family & Friends Wishes">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {validWishes.map((wish, idx) => {
             const avatar = wish.photoUrl || wish.imageUrl || '';
             return (
@@ -48,7 +51,7 @@ const FamilyWishes = ({ wishes = [] }) => {
 
                 <div className="pt-4 border-t border-[#E7E2DA] flex items-center gap-3">
                   {avatar ? (
-                    <img
+                    <CroppedPhoto
                       src={avatar}
                       alt={wish.name || 'Friend'}
                       className="w-11 h-11 rounded-full object-cover border border-[#D4AF37]"
@@ -76,7 +79,8 @@ const FamilyWishes = ({ wishes = [] }) => {
               </article>
             );
           })}
-        </div>
+          </div>
+        </EditableSection>
       </div>
     </section>
   );

@@ -7,6 +7,7 @@ import { apiRequest } from '../lib/apiClient';
 import {
   OCCASIONS_CATALOG,
   DISCOVERY_CATEGORIES,
+  FEATURED_OCCASION_SLUGS,
   resolveOccasion,
 } from '../engine/occasionRegistry';
 import { getStitchOccasionImage } from '../lib/stitchOccasionImages';
@@ -33,7 +34,19 @@ const OccasionsPage = () => {
   const occasions = useMemo(() => {
     const dbMap = new Map((dbOccasions || []).map((o) => [o.slug, o]));
     return OCCASIONS_CATALOG.map((occ) => resolveOccasion(occ.slug, dbMap.get(occ.slug)))
-      .filter((o) => o && o.availabilityStatus !== 'hidden');
+      .filter((o) => o && o.availabilityStatus !== 'hidden')
+      .sort((a, b) => {
+        const aFeat = FEATURED_OCCASION_SLUGS.indexOf(a.slug);
+        const bFeat = FEATURED_OCCASION_SLUGS.indexOf(b.slug);
+        if (aFeat !== -1 || bFeat !== -1) {
+          if (aFeat === -1) return 1;
+          if (bFeat === -1) return -1;
+          return aFeat - bFeat;
+        }
+        const aActive = a.availabilityStatus === 'active' ? 0 : 1;
+        const bActive = b.availabilityStatus === 'active' ? 0 : 1;
+        return aActive - bActive;
+      });
   }, [dbOccasions]);
 
   const filtered = useMemo(() => {
@@ -240,17 +253,24 @@ const OccasionsPage = () => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-charcoal/35 to-transparent" />
                     <div className="relative h-full p-4 sm:p-6 flex flex-col justify-between">
-                      <span
-                        className={`self-start rounded-full px-3 py-1 text-[10px] sm:text-xs font-semibold ${
-                          isActive
-                            ? 'bg-white/95 text-charcoal'
-                            : 'bg-charcoal/80 text-white/90 border border-white/20'
-                        }`}
-                      >
-                        {isActive
-                          ? `${occ.templateCount || 3} templates • From ₹49`
-                          : 'Coming Soon'}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5 self-start">
+                        {FEATURED_OCCASION_SLUGS.includes(occ.slug) && (
+                          <span className="rounded-full px-2.5 py-1 text-[10px] sm:text-xs font-semibold bg-stitchGold text-charcoal">
+                            Top Pick
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-3 py-1 text-[10px] sm:text-xs font-semibold ${
+                            isActive
+                              ? 'bg-white/95 text-charcoal'
+                              : 'bg-charcoal/80 text-white/90 border border-white/20'
+                          }`}
+                        >
+                          {isActive
+                            ? `${occ.templateCount || 3} templates • From ₹49`
+                            : 'Coming Soon'}
+                        </span>
+                      </div>
 
                       <div className="flex items-end justify-between gap-3">
                         <div>

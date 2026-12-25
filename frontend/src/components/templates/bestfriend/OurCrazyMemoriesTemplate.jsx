@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Sparkles, Zap } from 'lucide-react';
 import { resolveBirthdayPhotos, PhotoLightbox, WashiTape } from '../birthday/birthdayShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 import { STICKER_PRESETS } from '../../../lib/bestFriendTemplates';
 
 const FRAME_STYLES = [
@@ -60,9 +61,9 @@ const OurCrazyMemoriesTemplate = ({ content = {}, isPreview = false }) => {
             <Zap size={13} /> Besties Forever · {recipientName} &amp; {senderName}
           </div>
 
-          <h1 className="font-serif text-4xl sm:text-6xl font-bold tracking-tight text-[#1E1B18] leading-[1.06]">
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-4xl sm:text-6xl font-bold tracking-tight text-[#1E1B18] leading-[1.06]">
             {heading}
-          </h1>
+          </EditableText>
 
           <DoodleSquiggle className="mx-auto text-[#FF5A5F]" />
 
@@ -104,14 +105,16 @@ const OurCrazyMemoriesTemplate = ({ content = {}, isPreview = false }) => {
                 colorClass={TAPES[idx % TAPES.length]}
                 className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-10 -rotate-2"
               />
-              <div className={`${ASPECTS[idx % ASPECTS.length]} rounded-xl overflow-hidden bg-stone-100`}>
-                <CroppedPhoto
-                  src={photo.src}
-                  alt={photo.caption || `Best friend memory ${idx + 1}`}
-                  crop={photo.crop}
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                />
-              </div>
+              <EditableImage index={idx} label={`Memory Photo #${idx + 1}`}>
+                <div className={`${ASPECTS[idx % ASPECTS.length]} rounded-xl overflow-hidden bg-stone-100`}>
+                  <CroppedPhoto
+                    src={photo.src}
+                    alt={photo.caption || `Best friend memory ${idx + 1}`}
+                    crop={photo.crop}
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  />
+                </div>
+              </EditableImage>
               {photo.caption && (
                 <p className="mt-2.5 px-1 font-handwritten text-xl text-[#1E1B18] leading-tight">
                   {photo.caption}
@@ -123,17 +126,19 @@ const OurCrazyMemoriesTemplate = ({ content = {}, isPreview = false }) => {
 
         {/* Friendship Highlights */}
         {highlights.length > 0 && (
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {highlights.map((item, idx) => (
-              <div
-                key={idx}
-                className="p-4 rounded-2xl bg-white border-2 border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] flex items-start gap-2.5"
-              >
-                <Sparkles size={16} className="text-[#FF5A5F] shrink-0 mt-0.5" />
-                <p className="text-xs sm:text-sm font-semibold leading-snug">{item}</p>
-              </div>
-            ))}
-          </section>
+          <EditableSection fieldKey="highlights" label="Friendship Highlights">
+            <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {highlights.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-2xl bg-white border-2 border-[#1E1B18] shadow-[3px_3px_0px_#1E1B18] flex items-start gap-2.5"
+                >
+                  <Sparkles size={16} className="text-[#FF5A5F] shrink-0 mt-0.5" />
+                  <p className="text-xs sm:text-sm font-semibold leading-snug">{item}</p>
+                </div>
+              ))}
+            </section>
+          </EditableSection>
         )}
 
         {/* Personal Note Card */}
@@ -141,11 +146,11 @@ const OurCrazyMemoriesTemplate = ({ content = {}, isPreview = false }) => {
           <p className="text-xs font-bold uppercase tracking-widest text-[#FFE066]">
             A Note To My Favorite Human
           </p>
-          <p className="text-base sm:text-lg leading-relaxed whitespace-pre-line font-medium">
+          <EditableText fieldKey="message" label="Personal Note" as="p" multiline className="text-base sm:text-lg leading-relaxed whitespace-pre-line font-medium">
             {message}
-          </p>
+          </EditableText>
           <p className="font-handwritten text-3xl text-[#FFE066]">
-            — Forever your bestie, {senderName}
+            — Forever your bestie, <EditableText fieldKey="senderName" label="Your Name" as="span">{senderName}</EditableText>
           </p>
         </section>
       </div>

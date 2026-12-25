@@ -1,24 +1,31 @@
 import React from 'react';
-import { normalizeCropData } from '../../lib/templatePhotoSlots';
+import { normalizeCropData, getPhotoShapeStyle } from '../../lib/templatePhotoSlots';
 
 export function getCroppedImageStyle(crop, extraStyle = {}) {
-  const { x, y, zoom } = normalizeCropData(crop);
+  const { x, y, zoom, rotate, shape } = normalizeCropData(crop);
+  const transforms = [];
+  if (zoom > 1) transforms.push(`scale(${zoom})`);
+  if (rotate) transforms.push(`rotate(${rotate}deg)`);
+  const shapeStyle = getPhotoShapeStyle(shape);
+
   return {
     objectFit: 'cover',
     objectPosition: `${x}% ${y}%`,
-    ...(zoom > 1
+    ...(transforms.length > 0
       ? {
-          transform: `scale(${zoom})`,
+          transform: transforms.join(' '),
           transformOrigin: `${x}% ${y}%`,
         }
       : {}),
+    ...shapeStyle,
     ...extraStyle,
   };
 }
 
 /**
  * Shared cropped photo renderer so the crop editor, live studio preview,
- * and published keepsake page render identical framing, zoom, and position.
+ * and published keepsake page render identical framing, zoom, rotation,
+ * shape mask, and position.
  */
 const CroppedPhoto = ({
   src,

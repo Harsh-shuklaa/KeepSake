@@ -9,6 +9,7 @@ import {
   HiddenSurpriseCard,
   ScrapbookClosingCard,
 } from './openWhenShared';
+import { EditableText, EditableSection } from '../../studio/StudioEditContext';
 
 const WAVEFORM_BARS = [24, 48, 34, 62, 42, 75, 50, 82, 46, 68, 38, 72, 54, 40, 60, 32, 52, 28];
 
@@ -119,7 +120,8 @@ export default function ForeverWithYouTemplate({ content = {}, isPreview = false
             <OpenWhenCollection letters={openWhenLetters} maxItems={10} />
 
             {safeTimeline.length > 0 && (
-              <section className="bg-[#FFFDF9] rounded-[2rem] border border-[#E7DFD3] p-7 sm:p-10 space-y-5 shadow-sm">
+              <EditableSection fieldKey="timeline" label="Emotional Memory Timeline">
+                <section className="bg-[#FFFDF9] rounded-[2rem] border border-[#E7DFD3] p-7 sm:p-10 space-y-5 shadow-sm">
                 <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#2A2128] flex items-center gap-2">
                   <Clock size={20} className="text-[#C6A464]" />
                   <span>Our Memory Timeline</span>
@@ -144,7 +146,8 @@ export default function ForeverWithYouTemplate({ content = {}, isPreview = false
                     </div>
                   ))}
                 </div>
-              </section>
+                </section>
+              </EditableSection>
             )}
 
             <PolaroidScrapbookGrid
@@ -160,9 +163,9 @@ export default function ForeverWithYouTemplate({ content = {}, isPreview = false
               <div className="w-12 h-12 mx-auto rounded-full bg-[#F4EAD2] text-[#9A7A3E] flex items-center justify-center">
                 {finalOpened ? <MailOpen size={22} /> : <Mail size={22} />}
               </div>
-              <h3 className="font-serif text-2xl font-semibold text-[#2A2128]">
+              <EditableText fieldKey="finalEnvelopePrompt" label="Final Envelope Title" as="h3" className="font-serif text-2xl font-semibold text-[#2A2128]">
                 {finalEnvelopePrompt}
-              </h3>
+              </EditableText>
               {!finalOpened ? (
                 <button
                   type="button"

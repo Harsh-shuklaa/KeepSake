@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Music, Play, Pause, Volume2, VolumeX, Sparkles } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 import { resolveBirthdayPhotos, PhotoLightbox } from './birthdayShared';
 
 const BirthdayMemoriesTemplate = ({ content = {}, isPreview = false }) => {
@@ -98,11 +99,11 @@ const BirthdayMemoriesTemplate = ({ content = {}, isPreview = false }) => {
           <span className="inline-flex items-center gap-2 px-4 py-1 rounded-full border border-[#E5B869]/40 bg-[#E5B869]/10 text-[#E5B869] text-[11px] font-semibold uppercase tracking-[0.25em]">
             <Sparkles size={12} /> A Birthday Film in Frames
           </span>
-          <h1 className="font-serif text-4xl sm:text-6xl font-semibold tracking-tight leading-tight">
+          <EditableText fieldKey="heading" label="Headline" as="h1" className="font-serif text-4xl sm:text-6xl font-semibold tracking-tight leading-tight">
             {heading}
-          </h1>
+          </EditableText>
           <p className="text-xs sm:text-sm uppercase tracking-[0.25em] text-stone-300">
-            Curated for {recipientName} · By {senderName}
+            Curated for <EditableText fieldKey="recipientName" label="Recipient Name" as="span">{recipientName}</EditableText> · By <EditableText fieldKey="senderName" label="Your Name" as="span">{senderName}</EditableText>
           </p>
         </motion.div>
       </section>
@@ -119,14 +120,16 @@ const BirthdayMemoriesTemplate = ({ content = {}, isPreview = false }) => {
             onClick={() => !isPreview && setLightboxIdx(photos.indexOf(photo) >= 0 ? photos.indexOf(photo) : idx)}
             className={`group space-y-3 ${isPreview ? '' : 'cursor-pointer'}`}
           >
-            <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-white/10 bg-[#1E1B18] shadow-2xl">
-              <CroppedPhoto
-                src={photo.src}
-                alt={photo.caption || `Memory ${idx + 1}`}
-                crop={photo.crop}
-                className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-700"
-              />
-            </div>
+            <EditableImage index={photos.indexOf(photo) >= 0 ? photos.indexOf(photo) : idx} label={`Memory Photo #${idx + 1}`}>
+              <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-white/10 bg-[#1E1B18] shadow-2xl">
+                <CroppedPhoto
+                  src={photo.src}
+                  alt={photo.caption || `Memory ${idx + 1}`}
+                  crop={photo.crop}
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-700"
+                />
+              </div>
+            </EditableImage>
             {photo.caption && (
               <figcaption className="flex items-center justify-between text-xs sm:text-sm text-stone-300 px-1">
                 <span className="font-serif italic text-base text-[#E5B869]">{photo.caption}</span>
@@ -146,9 +149,9 @@ const BirthdayMemoriesTemplate = ({ content = {}, isPreview = false }) => {
           className="max-w-2xl mx-auto text-center py-12 px-6 rounded-3xl border border-[#E5B869]/25 bg-[#1C1815] space-y-4"
         >
           <p className="text-[11px] uppercase tracking-[0.25em] text-[#E5B869]">Closing Note</p>
-          <p className="font-serif text-xl sm:text-3xl leading-relaxed text-[#FAF8F5]">
+          <EditableText fieldKey="closingMessage" label="Closing Note" as="p" multiline className="font-serif text-xl sm:text-3xl leading-relaxed text-[#FAF8F5]">
             “{closingMessage}”
-          </p>
+          </EditableText>
           <p className="text-xs uppercase tracking-widest text-stone-400 pt-2">
             Happy Birthday, {recipientName} — {senderName}
           </p>

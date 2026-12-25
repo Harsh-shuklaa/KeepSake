@@ -74,7 +74,7 @@ export default function ALittleThankYouTemplate({ content = {} }) {
         />
 
         <ThankYouClosingSection
-          closingPhoto={photos[1] || photos[0]}
+          closingPhoto={photos[1] || null}
           closingHeading={closingHeading}
           closingMessage={closingMessage}
           recipientName={recipientName}

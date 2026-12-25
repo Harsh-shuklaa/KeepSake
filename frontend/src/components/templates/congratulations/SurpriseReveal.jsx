@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Gift, Sparkles } from 'lucide-react';
 import { CONGRATS_COLORS, CONGRATS_FONTS, fireCelebrationConfetti } from './congratulationsShared';
+import { EditableText } from '../../studio/StudioEditContext';
 
 const SurpriseReveal = ({
   surpriseTitle = '',
@@ -83,17 +84,26 @@ const SurpriseReveal = ({
                   <Sparkles size={14} /> Unlocked
                 </div>
                 {surpriseTitle && (
-                  <h3
+                  <EditableText
+                    fieldKey="surpriseTitle"
+                    label="Surprise Title"
+                    as="h3"
                     className="text-2xl sm:text-3xl font-semibold text-white"
                     style={{ fontFamily: CONGRATS_FONTS.display }}
                   >
                     {surpriseTitle}
-                  </h3>
+                  </EditableText>
                 )}
                 {surpriseMessage && (
-                  <p className="text-sm sm:text-base leading-relaxed text-[#FFEFCC]">
+                  <EditableText
+                    fieldKey="surpriseMessage"
+                    label="Surprise Message"
+                    as="p"
+                    multiline
+                    className="text-sm sm:text-base leading-relaxed text-[#FFEFCC]"
+                  >
                     {surpriseMessage}
-                  </p>
+                  </EditableText>
                 )}
               </motion.div>
             )}

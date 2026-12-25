@@ -33,8 +33,8 @@ const Navbar = () => {
   const navLinks = [
     { label: 'Home', to: '/' },
     { label: 'Explore Occasions', to: '/occasions' },
-    { label: 'How It Works', to: '/#how-it-works', hash: 'how-it-works' },
-    { label: 'Pricing', to: '/#pricing', hash: 'pricing' },
+    { label: 'How It Works', to: '/how-it-works' },
+    { label: 'Pricing', to: '/pricing' },
   ];
 
   const handleNavClick = (e, item) => {
@@ -73,7 +73,7 @@ const Navbar = () => {
               onClick={(e) => handleNavClick(e, item)}
               className={`text-[15px] font-medium transition-colors duration-150 ${
                 isActive(item.to)
-                  ? 'text-charcoal font-semibold'
+                  ? 'text-charcoal underline underline-offset-8 decoration-stitchAccent decoration-2'
                   : 'text-mutedInk hover:text-charcoal'
               }`}
             >
@@ -85,8 +85,13 @@ const Navbar = () => {
         {/* Right: Desktop Actions */}
         <div className="hidden lg:flex items-center gap-6">
           <Link
-            to={user ? '/dashboard' : '/auth?redirect=/dashboard'}
-            className="text-[15px] font-medium text-mutedInk hover:text-charcoal transition-colors"
+            to={user ? '/my-gifts' : '/auth?redirect=/my-gifts'}
+            aria-current={isActive('/my-gifts') ? 'page' : undefined}
+            className={`text-[15px] font-medium transition-colors ${
+              isActive('/my-gifts')
+                ? 'text-charcoal underline underline-offset-8 decoration-stitchAccent decoration-2'
+                : 'text-mutedInk hover:text-charcoal'
+            }`}
           >
             My Gifts
           </Link>
@@ -165,9 +170,12 @@ const Navbar = () => {
           ))}
           <div className="pt-3 border-t border-borderWarm flex items-center justify-between">
             <Link
-              to={user ? '/dashboard' : '/auth?redirect=/dashboard'}
+              to={user ? '/my-gifts' : '/auth?redirect=/my-gifts'}
+              aria-current={isActive('/my-gifts') ? 'page' : undefined}
               onClick={() => setMobileOpen(false)}
-              className="text-sm font-medium text-mutedInk"
+              className={`text-sm font-medium ${
+                isActive('/my-gifts') ? 'text-charcoal font-semibold' : 'text-mutedInk'
+              }`}
             >
               My Gifts
             </Link>

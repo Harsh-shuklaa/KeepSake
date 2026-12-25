@@ -7,6 +7,7 @@ import {
   formatAchievementDate,
 } from './congratulationsShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 
 const AchievementSection = ({ content = {}, spotlightPhoto = null }) => {
   const achievementType = content.achievementType || 'Achievement';
@@ -31,25 +32,27 @@ const AchievementSection = ({ content = {}, spotlightPhoto = null }) => {
             className="bg-white p-3.5 rounded-2xl border shadow-lg"
             style={{ borderColor: CONGRATS_COLORS.gold }}
           >
-            <div className="w-full h-64 sm:h-72 rounded-xl overflow-hidden bg-[#152238] flex items-center justify-center">
-              {spotlightPhoto?.src ? (
-                <CroppedPhoto
-                  photo={spotlightPhoto}
-                  alt={achievementTitle}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center text-center p-6 space-y-2">
-                  <TrophyCrestIllustration className="w-32 h-36" />
-                  <span
-                    className="text-xs uppercase tracking-widest"
-                    style={{ fontFamily: CONGRATS_FONTS.mono, color: CONGRATS_COLORS.goldSoft }}
-                  >
-                    Official Keepsake Crest
-                  </span>
-                </div>
-              )}
-            </div>
+            <EditableImage index={0} label="Achievement Photo">
+              <div className="w-full h-64 sm:h-72 rounded-xl overflow-hidden bg-[#152238] flex items-center justify-center">
+                {spotlightPhoto?.src ? (
+                  <CroppedPhoto
+                    photo={spotlightPhoto}
+                    alt={achievementTitle}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-center p-6 space-y-2">
+                    <TrophyCrestIllustration className="w-32 h-36" />
+                    <span
+                      className="text-xs uppercase tracking-widest"
+                      style={{ fontFamily: CONGRATS_FONTS.mono, color: CONGRATS_COLORS.goldSoft }}
+                    >
+                      Official Keepsake Crest
+                    </span>
+                  </div>
+                )}
+              </div>
+            </EditableImage>
           </div>
         </div>
 
@@ -91,9 +94,9 @@ const AchievementSection = ({ content = {}, spotlightPhoto = null }) => {
             </div>
           </div>
 
-          <p className="text-base sm:text-lg leading-relaxed max-w-2xl" style={{ color: CONGRATS_COLORS.ink }}>
+          <EditableText fieldKey="achievementSummary" label="Achievement Summary" as="p" multiline className="text-base sm:text-lg leading-relaxed max-w-2xl" style={{ color: CONGRATS_COLORS.ink }}>
             {summary}
-          </p>
+          </EditableText>
         </div>
       </div>
     </section>

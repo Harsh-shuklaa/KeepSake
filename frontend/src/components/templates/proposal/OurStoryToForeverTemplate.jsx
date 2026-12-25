@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, Clock, Heart, Gem } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection, useStudioEdit } from '../../studio/StudioEditContext';
 
 export default function OurStoryToForeverTemplate({ content = {} }) {
   const {
@@ -15,6 +16,7 @@ export default function OurStoryToForeverTemplate({ content = {} }) {
     photos = [],
   } = content;
 
+  const { isEditable } = useStudioEdit();
   const safeTimeline = Array.isArray(timeline) ? timeline : [];
   const safeReasons = Array.isArray(reasons) ? reasons : [];
   const safePhotos = (Array.isArray(photos) ? photos : []).slice(0, 18);
@@ -31,16 +33,17 @@ export default function OurStoryToForeverTemplate({ content = {} }) {
             <Sparkles size={14} />
             <span>For {recipientName}</span>
           </div>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#2A181D] leading-tight">
+          <EditableText fieldKey="heading" label="Story Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold text-[#2A181D] leading-tight">
             {heading}
-          </h1>
-          <p className="text-base sm:text-lg text-[#664850] leading-relaxed max-w-xl mx-auto whitespace-pre-line">
+          </EditableText>
+          <EditableText fieldKey="introMessage" label="Opening Note" as="p" multiline className="text-base sm:text-lg text-[#664850] leading-relaxed max-w-xl mx-auto whitespace-pre-line">
             {introMessage}
-          </p>
+          </EditableText>
         </motion.header>
 
         {safeTimeline.length > 0 && (
-          <section className="bg-white rounded-3xl border border-[#F4DCE2] p-7 sm:p-9 space-y-5">
+          <EditableSection fieldKey="timeline" label="Our Journey Timeline">
+            <section className="bg-white rounded-3xl border border-[#F4DCE2] p-7 sm:p-9 space-y-5">
             <h2 className="font-serif text-2xl font-semibold text-[#2A181D] flex items-center gap-2">
               <Clock size={18} className="text-[#9D4E63]" />
               <span>How We Got Here</span>
@@ -65,11 +68,13 @@ export default function OurStoryToForeverTemplate({ content = {} }) {
                 </div>
               ))}
             </div>
-          </section>
+            </section>
+          </EditableSection>
         )}
 
         {safeReasons.length > 0 && (
-          <section className="space-y-4">
+          <EditableSection fieldKey="reasons" label="Reasons I Choose Forever">
+            <section className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-[#2A181D] flex items-center gap-2">
               <Heart size={18} className="text-[#9D4E63]" />
               <span>Why Forever With You</span>
@@ -92,10 +97,11 @@ export default function OurStoryToForeverTemplate({ content = {} }) {
                 );
               })}
             </div>
-          </section>
+            </section>
+          </EditableSection>
         )}
 
-        {safePhotos.length > 0 && (
+        {(safePhotos.length > 0 || isEditable) && (
           <section className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-[#2A181D]">
               Our Favorite Chapters
@@ -106,33 +112,40 @@ export default function OurStoryToForeverTemplate({ content = {} }) {
                 const caption = typeof photo === 'object' ? photo?.caption : '';
                 if (!src) return null;
                 return (
-                  <figure
-                    key={idx}
-                    className="rounded-2xl overflow-hidden bg-white border border-[#F4DCE2] shadow-sm"
-                  >
-                    <CroppedPhoto
-                      src={src}
-                      crop={photo?.crop}
-                      alt={caption || `Memory ${idx + 1}`}
-                      className="w-full h-44 object-cover"
-                    />
-                    {caption && (
-                      <figcaption className="p-2.5 text-xs text-[#664850] italic">
-                        {caption}
-                      </figcaption>
-                    )}
-                  </figure>
+                  <EditableImage key={idx} index={idx} label="Couple Photo">
+                    <figure className="rounded-2xl overflow-hidden bg-white border border-[#F4DCE2] shadow-sm">
+                      <CroppedPhoto
+                        src={src}
+                        crop={photo?.crop}
+                        alt={caption || `Memory ${idx + 1}`}
+                        className="w-full h-44 object-cover"
+                      />
+                      {caption && (
+                        <figcaption className="p-2.5 text-xs text-[#664850] italic">
+                          {caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  </EditableImage>
                 );
               })}
+              {isEditable && safePhotos.length < 18 && (
+                <EditableImage index={safePhotos.length} label="Couple Photo">
+                  <div className="rounded-2xl border-2 border-dashed border-[#F4DCE2] bg-white h-44 flex flex-col items-center justify-center text-center gap-1">
+                    <span className="text-xs font-semibold text-[#9D4E63]">+ Add Photo</span>
+                    <span className="text-[11px] text-[#664850]">{safePhotos.length}/18</span>
+                  </div>
+                </EditableImage>
+              )}
             </div>
           </section>
         )}
 
         <section className="rounded-3xl bg-[#9D4E63] text-white p-8 sm:p-10 text-center space-y-3 shadow-md">
           <Gem size={26} className="mx-auto text-[#F9DCE3]" />
-          <h2 className="font-serif text-2xl sm:text-4xl font-semibold">
+          <EditableText fieldKey="questionText" label="Proposal Question" as="h2" className="font-serif text-2xl sm:text-4xl font-semibold">
             {questionText}
-          </h2>
+          </EditableText>
           <p className="text-xs uppercase tracking-[0.2em] text-[#F9DCE3]">
             Forever yours, {senderName}
           </p>

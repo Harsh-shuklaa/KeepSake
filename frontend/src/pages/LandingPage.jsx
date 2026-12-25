@@ -23,7 +23,11 @@ import {
 } from '../components/home/HomeShowcaseAndBento';
 import { apiRequest } from '../lib/apiClient';
 import { GLOBAL_PLANS, mergeGlobalPlans, formatInr } from '../lib/pricing';
-import { OCCASION_MAP, OCCASIONS_CATALOG } from '../engine/occasionRegistry';
+import {
+  OCCASION_MAP,
+  OCCASIONS_CATALOG,
+  FEATURED_OCCASION_SLUGS,
+} from '../engine/occasionRegistry';
 import { getStitchOccasionImage } from '../lib/stitchOccasionImages';
 import { getOccasionFallbackImage } from '../lib/occasionCardArtwork';
 
@@ -63,12 +67,17 @@ const LandingPage = () => {
     };
   }, []);
 
-  // Only show built / active occasions on the Homepage (all 39 remain on /occasions)
-  const activeOccasions = (
+  // Show Top 5 Featured occasions on the Homepage (all 10+ active & 39 total remain on /occasions)
+  const activePool =
     occasions.length > 0
       ? occasions.filter((occ) => OCCASION_MAP[occ.slug]?.availabilityStatus === 'active')
-      : OCCASIONS_CATALOG.filter((occ) => occ.availabilityStatus === 'active')
-  );
+      : OCCASIONS_CATALOG.filter((occ) => occ.availabilityStatus === 'active');
+
+  const activeOccasions = FEATURED_OCCASION_SLUGS.map(
+    (slug) =>
+      activePool.find((o) => o.slug === slug) ||
+      OCCASIONS_CATALOG.find((o) => o.slug === slug)
+  ).filter(Boolean);
 
   return (
     <div className="min-h-screen bg-canvas text-charcoal flex flex-col overflow-x-hidden">

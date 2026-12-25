@@ -388,15 +388,18 @@ const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.tr
       });
     }
 
-    // Atomically validate edit limit and reserve an edit slot (prevents race conditions)
-    const editSlot = await consumeEditSlotAtomic({
-      surpriseId: id,
-      userId: user?.id || null,
-      currentEditCount: existing.edit_count || 0,
-      maxEdits,
-      token: user?.accessToken || null,
-      supaRestFn: supaRest,
-    });
+    // Only enforce/consume edit slots on paid or published surprises (unpaid drafts edit freely before checkout)
+    const shouldCountEdit = Boolean(existing.is_paid || existing.status === 'published');
+    const editSlot = shouldCountEdit
+      ? await consumeEditSlotAtomic({
+          surpriseId: id,
+          userId: user?.id || null,
+          currentEditCount: existing.edit_count || 0,
+          maxEdits,
+          token: user?.accessToken || null,
+          supaRestFn: supaRest,
+        })
+      : { editCount: Math.max(0, Number(existing.edit_count || 0)), maxEdits, method: 'draft' };
 
     if (user?.id && !existing.user_id) {
       updates.user_id = user.id;
@@ -415,7 +418,9 @@ const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.tr
       });
     } catch (saveErr) {
       // Failed save must NOT consume an edit
-      await releaseEditSlotBestEffort(id, editSlot.editCount, supaRest);
+      if (shouldCountEdit) {
+        await releaseEditSlotBestEffort(id, editSlot.editCount, supaRest);
+      }
       throw saveErr;
     }
 

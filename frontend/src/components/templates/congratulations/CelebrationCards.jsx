@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Sparkles, Heart, Star, HandHeart } from 'lucide-react';
 import { CONGRATS_COLORS, CONGRATS_FONTS } from './congratulationsShared';
+import { EditableSection } from '../../studio/StudioEditContext';
+import CroppedPhoto from '../../studio/CroppedPhoto';
 
 const CARD_BACKGROUNDS = [
   CONGRATS_COLORS.softPeach,
@@ -48,7 +50,8 @@ const CelebrationCards = ({ cards = [], maxCards = 3, senderName = 'With Love' }
           </span>
         </div>
 
-        <div className={`grid ${gridCols} gap-4 sm:gap-5 items-stretch`}>
+        <EditableSection fieldKey="celebrationCards" label="Celebration Cards">
+          <div className={`grid ${gridCols} gap-4 sm:gap-5 items-stretch`}>
           {visibleCards.map((card, idx) => {
             const isOpen = Boolean(revealed[idx]);
             const bg = CARD_BACKGROUNDS[idx % CARD_BACKGROUNDS.length];
@@ -98,7 +101,7 @@ const CelebrationCards = ({ cards = [], maxCards = 3, senderName = 'With Love' }
                         Revealed Note
                       </span>
                       {cardImage && (
-                        <img
+                        <CroppedPhoto
                           src={cardImage}
                           alt={card.title || 'Celebration card'}
                           className="w-full h-28 object-cover rounded-xl border border-[#E7E2DA]"
@@ -119,7 +122,8 @@ const CelebrationCards = ({ cards = [], maxCards = 3, senderName = 'With Love' }
               </div>
             );
           })}
-        </div>
+          </div>
+        </EditableSection>
       </div>
     </section>
   );

@@ -24,6 +24,7 @@ import { resolveTemplate, DEDICATED_COMPONENT_KEYS } from '../engine/templateReg
 import { resolveMusicSelection } from '../lib/musicLibrary';
 import RecipientResponseSection from './recipient/RecipientResponseSection';
 import KeepsakeDownloadBar from './recipient/KeepsakeDownloadBar';
+import RecipientGiftExperience from './recipient/RecipientGiftExperience';
 import CroppedPhoto from './studio/CroppedPhoto';
 
 export const RENDER_THEMES = {
@@ -104,6 +105,7 @@ const SurpriseRenderer = ({
   selectedSectionId = null,
   onSelectSection = null,
   unlockToken = '',
+  studioEdit = null,
 }) => {
   const cfg = surprise?.config || {};
   const layoutType = propLayout || cfg.layout || cfg.templateLayout || '';
@@ -293,8 +295,8 @@ const SurpriseRenderer = ({
       photos:
         Array.isArray(propContent?.photos) && propContent.photos.length > 0
           ? propContent.photos
-          : photos.length > 0
-          ? photos
+          : rawPhotos.length > 0
+          ? rawPhotos
           : cfg.content?.photos || [],
       musicUrl: disableAudio ? '' : propContent?.musicUrl ?? cfg.content?.musicUrl ?? musicSrc ?? '',
     };
@@ -316,6 +318,7 @@ const SurpriseRenderer = ({
             config: cfg,
           }}
           mode={effectivePreview ? 'live-preview' : 'published'}
+          studioEdit={studioEdit}
         />
         {showRecipientExtras && (
           <div style={{ backgroundColor: theme.bg, color: theme.text }}>
@@ -333,6 +336,28 @@ const SurpriseRenderer = ({
           </div>
         )}
       </>
+    );
+  }
+
+  // If this is a standard (non-dedicated-template) surprise being viewed by a recipient,
+  // render the Stitch Recipient Gift Experience layout.
+  const hasCustomAestheticLayout = Boolean(
+    layoutMeta || layoutType === 'polaroid-grid' || layoutType === 'cinematic-editorial' || layoutType === 'interactive-cake' || layoutType === 'virtual-hug'
+  );
+  if (showIntroGate && !effectivePreview && !hasCustomAestheticLayout) {
+    return (
+      <RecipientGiftExperience
+        surprise={surprise}
+        senderName={resolvedSender}
+        receiverName={resolvedReceiver}
+        sections={sections}
+        photos={photos}
+        musicUrl={musicSrc || ''}
+        isPreview={effectivePreview}
+        isDemo={isDemo}
+        disableAudio={disableAudio}
+        unlockToken={unlockToken}
+      />
     );
   }
 

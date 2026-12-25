@@ -203,7 +203,7 @@ export default function ForeverGratefulTemplate({ content = {} }) {
         />
 
         <ThankYouClosingSection
-          closingPhoto={photos[11] || photos[0]}
+          closingPhoto={photos[11] || null}
           closingHeading={closingHeading}
           closingMessage={closingMessage}
           recipientName={recipientName}

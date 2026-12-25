@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Globe, Sparkles, Heart, Send } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, useStudioEdit } from '../../studio/StudioEditContext';
 
 function StarlitCountdown({ targetDate }) {
   const [diff, setDiff] = useState(null);
@@ -62,6 +63,7 @@ export default function AcrossTimezonesTemplate({ content = {} }) {
     photos = [],
   } = content;
 
+  const { isEditable } = useStudioEdit();
   const [hugSent, setHugSent] = useState(false);
   const safePhotos = (Array.isArray(photos) ? photos : []).slice(0, 40);
 
@@ -77,9 +79,9 @@ export default function AcrossTimezonesTemplate({ content = {} }) {
             <Globe size={14} />
             <span>{cityFrom} ↔ {cityTo}</span>
           </div>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-white leading-tight">
+          <EditableText fieldKey="heading" label="Hero Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold text-white leading-tight">
             {heading}
-          </h1>
+          </EditableText>
           {nextMeetDate && <StarlitCountdown targetDate={nextMeetDate} />}
         </motion.header>
 
@@ -91,15 +93,15 @@ export default function AcrossTimezonesTemplate({ content = {} }) {
             </span>
             <span>From {senderName}</span>
           </div>
-          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-white">
+          <EditableText fieldKey="letterTitle" label="Letter Salutation" as="h2" className="font-serif text-2xl sm:text-3xl font-semibold text-white">
             {letterTitle}
-          </h2>
-          <p className="text-base sm:text-lg text-slate-300 leading-relaxed whitespace-pre-line">
+          </EditableText>
+          <EditableText fieldKey="letterContent" label="Heartfelt Letter" as="p" multiline className="text-base sm:text-lg text-slate-300 leading-relaxed whitespace-pre-line">
             {letterContent}
-          </p>
+          </EditableText>
         </section>
 
-        {safePhotos.length > 0 && (
+        {(safePhotos.length > 0 || isEditable) && (
           <section className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-white">
               Memories Across The Miles
@@ -110,24 +112,31 @@ export default function AcrossTimezonesTemplate({ content = {} }) {
                 const caption = typeof photo === 'object' ? photo?.caption : '';
                 if (!src) return null;
                 return (
-                  <figure
-                    key={idx}
-                    className="rounded-2xl overflow-hidden bg-[#1E293B] border border-slate-700"
-                  >
-                    <CroppedPhoto
-                      src={src}
-                      crop={photo?.crop}
-                      alt={caption || `Memory ${idx + 1}`}
-                      className="w-full h-44 object-cover"
-                    />
-                    {caption && (
-                      <figcaption className="p-2.5 text-xs text-slate-300 italic">
-                        {caption}
-                      </figcaption>
-                    )}
-                  </figure>
+                  <EditableImage key={idx} index={idx} label="Memory Photo">
+                    <figure className="rounded-2xl overflow-hidden bg-[#1E293B] border border-slate-700">
+                      <CroppedPhoto
+                        src={src}
+                        crop={photo?.crop}
+                        alt={caption || `Memory ${idx + 1}`}
+                        className="w-full h-44 object-cover"
+                      />
+                      {caption && (
+                        <figcaption className="p-2.5 text-xs text-slate-300 italic">
+                          {caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  </EditableImage>
                 );
               })}
+              {isEditable && safePhotos.length < 40 && (
+                <EditableImage index={safePhotos.length} label="Memory Photo">
+                  <div className="rounded-2xl border-2 border-dashed border-slate-600 bg-[#1E293B] h-44 flex flex-col items-center justify-center text-center gap-1">
+                    <span className="text-xs font-semibold text-[#7DD3FC]">+ Add Photo</span>
+                    <span className="text-[11px] text-slate-400">{safePhotos.length}/40</span>
+                  </div>
+                </EditableImage>
+              )}
             </div>
           </section>
         )}

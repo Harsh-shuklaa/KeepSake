@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { BookOpen, Clock, Camera, Sparkles } from 'lucide-react';
 import { resolveBirthdayPhotos, PhotoLightbox, WashiTape, DoodleStar } from '../birthday/birthdayShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
 
 const ROTATIONS = ['-rotate-2', 'rotate-2', '-rotate-1', 'rotate-1', '-rotate-3', 'rotate-2'];
 const WASHI = ['bg-blue-200/80', 'bg-amber-200/85', 'bg-rose-200/80', 'bg-emerald-200/75'];
@@ -52,7 +53,7 @@ const BestieScrapbookTemplate = ({ content = {}, isPreview = false }) => {
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#2563EB]">
             {recipientName} &amp; {senderName} · Friendship Archive
           </p>
-          <h1 className="font-handwritten text-4xl sm:text-6xl text-[#24201C]">{heading}</h1>
+          <EditableText fieldKey="heading" label="Scrapbook Title" as="h1" className="font-handwritten text-4xl sm:text-6xl text-[#24201C]">{heading}</EditableText>
 
           {/* Interactive Page Tabs */}
           <div className="flex flex-wrap justify-center gap-2 pt-3">
@@ -95,14 +96,16 @@ const BestieScrapbookTemplate = ({ content = {}, isPreview = false }) => {
                   colorClass={WASHI[idx % WASHI.length]}
                   className="absolute -top-2.5 left-1/2 -translate-x-1/2 -rotate-3 z-10"
                 />
-                <div className="aspect-square overflow-hidden bg-stone-100">
-                  <CroppedPhoto
-                    src={photo.src}
-                    alt={photo.caption || `Scrapbook photo ${idx + 1}`}
-                    crop={photo.crop}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+                <EditableImage index={idx} label={`Polaroid #${idx + 1}`}>
+                  <div className="aspect-square overflow-hidden bg-stone-100">
+                    <CroppedPhoto
+                      src={photo.src}
+                      alt={photo.caption || `Scrapbook photo ${idx + 1}`}
+                      crop={photo.crop}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </EditableImage>
                 <p className="font-handwritten text-xl text-stone-700 text-center mt-3 leading-tight">
                   {photo.caption || `Snapshot #${idx + 1}`}
                 </p>
@@ -117,16 +120,18 @@ const BestieScrapbookTemplate = ({ content = {}, isPreview = false }) => {
             <h2 className="font-handwritten text-3xl text-center text-[#2563EB]">
               Our Friendship Timeline
             </h2>
-            <div className="space-y-4 max-w-xl mx-auto">
-              {timeline.map((item, idx) => (
-                <div key={idx} className="flex items-start gap-4">
-                  <span className="shrink-0 px-3 py-1 rounded-full bg-[#FDE68A] text-[#24201C] text-xs font-bold">
-                    {item.date || `Chapter ${idx + 1}`}
-                  </span>
-                  <p className="text-sm text-stone-700 pt-0.5">{item.text}</p>
-                </div>
-              ))}
-            </div>
+            <EditableSection fieldKey="timeline" label="Friendship Timeline">
+              <div className="space-y-4 max-w-xl mx-auto">
+                {timeline.map((item, idx) => (
+                  <div key={idx} className="flex items-start gap-4">
+                    <span className="shrink-0 px-3 py-1 rounded-full bg-[#FDE68A] text-[#24201C] text-xs font-bold">
+                      {item.date || `Chapter ${idx + 1}`}
+                    </span>
+                    <p className="text-sm text-stone-700 pt-0.5">{item.text}</p>
+                  </div>
+                ))}
+              </div>
+            </EditableSection>
           </section>
         )}
 
@@ -160,10 +165,10 @@ const BestieScrapbookTemplate = ({ content = {}, isPreview = false }) => {
               <p className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">
                 Handwritten Note
               </p>
-              <p className="font-handwritten text-2xl sm:text-3xl text-stone-800 leading-relaxed whitespace-pre-line">
+              <EditableText fieldKey="notes" label="Handwritten Note" as="p" multiline className="font-handwritten text-2xl sm:text-3xl text-stone-800 leading-relaxed whitespace-pre-line">
                 {notes}
-              </p>
-              <p className="font-handwritten text-2xl text-[#2563EB] pt-1">— {senderName}</p>
+              </EditableText>
+              <p className="font-handwritten text-2xl text-[#2563EB] pt-1">— <EditableText fieldKey="senderName" label="Your Name" as="span">{senderName}</EditableText></p>
             </div>
           </section>
         )}

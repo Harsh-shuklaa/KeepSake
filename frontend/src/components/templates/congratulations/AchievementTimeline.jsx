@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Calendar } from 'lucide-react';
 import { CONGRATS_COLORS, CONGRATS_FONTS } from './congratulationsShared';
+import { EditableSection } from '../../studio/StudioEditContext';
+import CroppedPhoto from '../../studio/CroppedPhoto';
 
 const AchievementTimeline = ({ timeline = [], maxItems = 6 }) => {
   const items = (Array.isArray(timeline) ? timeline : []).slice(0, maxItems);
@@ -73,41 +75,43 @@ const AchievementTimeline = ({ timeline = [], maxItems = 6 }) => {
 
         {/* Active Milestone Spotlight */}
         {activeItem && (
-          <div
-            className="rounded-2xl p-6 sm:p-8 border grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
-            style={{
-              backgroundColor: CONGRATS_COLORS.midnightDeep,
-              borderColor: CONGRATS_COLORS.gold,
-            }}
-          >
-            <div className={activeItem.photoUrl ? 'lg:col-span-7 space-y-3' : 'lg:col-span-12 space-y-3'}>
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
-                <Calendar size={14} />
-                <span style={{ fontFamily: CONGRATS_FONTS.mono }}>
-                  {activeItem.date || activeItem.year || `Chapter ${safeIdx + 1}`}
-                </span>
+          <EditableSection fieldKey="timeline" label="Achievement Timeline">
+            <div
+              className="rounded-2xl p-6 sm:p-8 border grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+              style={{
+                backgroundColor: CONGRATS_COLORS.midnightDeep,
+                borderColor: CONGRATS_COLORS.gold,
+              }}
+            >
+              <div className={activeItem.photoUrl ? 'lg:col-span-7 space-y-3' : 'lg:col-span-12 space-y-3'}>
+                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
+                  <Calendar size={14} />
+                  <span style={{ fontFamily: CONGRATS_FONTS.mono }}>
+                    {activeItem.date || activeItem.year || `Chapter ${safeIdx + 1}`}
+                  </span>
+                </div>
+                <h3
+                  className="text-2xl sm:text-4xl font-semibold text-white"
+                  style={{ fontFamily: CONGRATS_FONTS.display }}
+                >
+                  {activeItem.title || activeItem.text || `Milestone ${safeIdx + 1}`}
+                </h3>
+                <p className="text-base sm:text-lg leading-relaxed text-[#C5C6CD]">
+                  {activeItem.description || activeItem.caption || 'An unforgettable step on the journey.'}
+                </p>
               </div>
-              <h3
-                className="text-2xl sm:text-4xl font-semibold text-white"
-                style={{ fontFamily: CONGRATS_FONTS.display }}
-              >
-                {activeItem.title || activeItem.text || `Milestone ${safeIdx + 1}`}
-              </h3>
-              <p className="text-base sm:text-lg leading-relaxed text-[#C5C6CD]">
-                {activeItem.description || activeItem.caption || 'An unforgettable step on the journey.'}
-              </p>
-            </div>
 
-            {activeItem.photoUrl && (
-              <div className="lg:col-span-5">
-                <img
-                  src={activeItem.photoUrl}
-                  alt={activeItem.title || 'Milestone'}
-                  className="w-full h-56 sm:h-64 object-cover rounded-xl border border-[#D4AF37]/50"
-                />
-              </div>
-            )}
-          </div>
+              {activeItem.photoUrl && (
+                <div className="lg:col-span-5">
+                  <CroppedPhoto
+                    src={activeItem.photoUrl}
+                    alt={activeItem.title || 'Milestone'}
+                    className="w-full h-56 sm:h-64 object-cover rounded-xl border border-[#D4AF37]/50"
+                  />
+                </div>
+              )}
+            </div>
+          </EditableSection>
         )}
       </div>
     </section>

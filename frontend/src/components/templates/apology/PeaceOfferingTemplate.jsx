@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { HeartHandshake, Sparkles, Clock, Check } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
+import { EditableText, EditableImage, EditableSection, useStudioEdit } from '../../studio/StudioEditContext';
 
 export default function PeaceOfferingTemplate({ content = {} }) {
   const {
@@ -14,6 +15,7 @@ export default function PeaceOfferingTemplate({ content = {} }) {
     photos = [],
   } = content;
 
+  const { isEditable } = useStudioEdit();
   const [revealedPromises, setRevealedPromises] = useState({});
   const safePromises = Array.isArray(promises) ? promises : [];
   const safeTimeline = Array.isArray(timeline) ? timeline : [];
@@ -36,17 +38,18 @@ export default function PeaceOfferingTemplate({ content = {} }) {
             <HeartHandshake size={14} />
             <span>A Peace Offering for {recipientName}</span>
           </div>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#1F2924] leading-tight">
+          <EditableText fieldKey="heading" label="Apology Headline" as="h1" className="font-serif text-3xl sm:text-5xl font-semibold text-[#1F2924] leading-tight">
             {heading}
-          </h1>
-          <p className="text-base sm:text-lg text-[#4B5951] leading-relaxed max-w-xl mx-auto whitespace-pre-line">
+          </EditableText>
+          <EditableText fieldKey="apologyMessage" label="Sincere Message" as="p" multiline className="text-base sm:text-lg text-[#4B5951] leading-relaxed max-w-xl mx-auto whitespace-pre-line">
             {apologyMessage}
-          </p>
+          </EditableText>
         </motion.header>
 
         {/* Interactive Promises */}
         {safePromises.length > 0 && (
-          <section className="space-y-4">
+          <EditableSection fieldKey="promises" label="Promises To Keep">
+            <section className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-2xl font-semibold text-[#1F2924] flex items-center gap-2">
                 <Sparkles size={18} className="text-[#3F6251]" />
@@ -86,12 +89,14 @@ export default function PeaceOfferingTemplate({ content = {} }) {
                 );
               })}
             </div>
-          </section>
+            </section>
+          </EditableSection>
         )}
 
         {/* Timeline */}
         {safeTimeline.length > 0 && (
-          <section className="bg-white rounded-3xl border border-[#E5E0D8] p-7 sm:p-9 space-y-5">
+          <EditableSection fieldKey="timeline" label="Moments Worth Protecting">
+            <section className="bg-white rounded-3xl border border-[#E5E0D8] p-7 sm:p-9 space-y-5">
             <h2 className="font-serif text-2xl font-semibold text-[#1F2924] flex items-center gap-2">
               <Clock size={18} className="text-[#3F6251]" />
               <span>Moments Worth Protecting</span>
@@ -116,11 +121,12 @@ export default function PeaceOfferingTemplate({ content = {} }) {
                 </div>
               ))}
             </div>
-          </section>
+            </section>
+          </EditableSection>
         )}
 
         {/* Photos */}
-        {safePhotos.length > 0 && (
+        {(safePhotos.length > 0 || isEditable) && (
           <section className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-[#1F2924]">
               Our Memories Together
@@ -131,24 +137,31 @@ export default function PeaceOfferingTemplate({ content = {} }) {
                 const caption = typeof photo === 'object' ? photo?.caption : '';
                 if (!src) return null;
                 return (
-                  <figure
-                    key={idx}
-                    className="rounded-2xl overflow-hidden bg-white border border-[#E5E0D8] shadow-sm"
-                  >
-                    <CroppedPhoto
-                      src={src}
-                      crop={photo?.crop}
-                      alt={caption || `Memory ${idx + 1}`}
-                      className="w-full h-44 object-cover"
-                    />
-                    {caption && (
-                      <figcaption className="p-2.5 text-xs text-[#4B5951] italic">
-                        {caption}
-                      </figcaption>
-                    )}
-                  </figure>
+                  <EditableImage key={idx} index={idx} label="Shared Photo">
+                    <figure className="rounded-2xl overflow-hidden bg-white border border-[#E5E0D8] shadow-sm">
+                      <CroppedPhoto
+                        src={src}
+                        crop={photo?.crop}
+                        alt={caption || `Memory ${idx + 1}`}
+                        className="w-full h-44 object-cover"
+                      />
+                      {caption && (
+                        <figcaption className="p-2.5 text-xs text-[#4B5951] italic">
+                          {caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  </EditableImage>
                 );
               })}
+              {isEditable && safePhotos.length < 18 && (
+                <EditableImage index={safePhotos.length} label="Shared Photo">
+                  <div className="rounded-2xl border-2 border-dashed border-[#D9E2DC] bg-white h-44 flex flex-col items-center justify-center text-center gap-1">
+                    <span className="text-xs font-semibold text-[#3F6251]">+ Add Photo</span>
+                    <span className="text-[11px] text-[#6B7A72]">{safePhotos.length}/18</span>
+                  </div>
+                </EditableImage>
+              )}
             </div>
           </section>
         )}
