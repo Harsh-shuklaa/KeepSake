@@ -179,11 +179,42 @@ export async function handleAuthRoutes(req, res, url, send) {
     const admins = await supaRest(`admin_users?user_id=eq.${encodeURIComponent(user.id)}&select=role`, {
       token: user.accessToken,
     }).catch(() => []);
+
+    let profile = profiles?.[0] || null;
+    const metaName = sanitizeText(user.user_metadata?.full_name || user.user_metadata?.name || '');
+    const metaAvatar = sanitizeText(user.user_metadata?.avatar_url || user.user_metadata?.picture || '');
+
+    // Auto-sync Google/OAuth name & avatar into profiles when missing
+    if ((!profile || !profile.full_name) && metaName) {
+      const updatedProfiles = await supaRest('profiles', {
+        method: 'POST',
+        token: user.accessToken,
+        prefer: 'resolution=merge-duplicates,return=representation',
+        body: {
+          id: user.id,
+          email: user.email,
+          full_name: metaName,
+          ...(metaAvatar && !profile?.avatar_url ? { avatar_url: metaAvatar } : {}),
+        },
+      }).catch(() => null);
+      if (updatedProfiles?.[0]) {
+        profile = updatedProfiles[0];
+      } else {
+        profile = {
+          ...(profile || { id: user.id, email: user.email }),
+          full_name: metaName,
+          ...(metaAvatar && !profile?.avatar_url ? { avatar_url: metaAvatar } : {}),
+        };
+      }
+    }
+
     return send(200, {
       user: {
         id: user.id,
         email: user.email,
-        profile: profiles?.[0] || null,
+        fullName: profile?.full_name || metaName || '',
+        avatarUrl: profile?.avatar_url || metaAvatar || '',
+        profile,
         isAdmin: Array.isArray(admins) && admins.length > 0,
       },
     });

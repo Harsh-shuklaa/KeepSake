@@ -126,8 +126,9 @@ const UserDashboard = () => {
     navigate('/');
   };
 
-  const firstName =
-    (user?.profile?.full_name || user?.email?.split('@')[0] || 'Creator').split(' ')[0];
+  const rawDisplayName =
+    user?.profile?.full_name || user?.fullName || user?.email?.split('@')[0] || 'Creator';
+  const firstName = rawDisplayName.trim().split(/\s+/)[0] || 'Creator';
   const liveGifts = surprises.filter((s) => s.status === 'published');
   const draftGifts = surprises.filter((s) => s.status !== 'published');
   const totalOpens = surprises.reduce(
