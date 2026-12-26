@@ -97,13 +97,68 @@ export const AuthProvider = ({ children }) => {
       body: { email },
     });
 
+  const sendEmailOtp = (email, fullName = '') =>
+    apiRequest('/api/auth/otp/send', {
+      method: 'POST',
+      body: { email, fullName },
+    });
+
+  const verifyEmailOtp = async (email, token, fullName = '') => {
+    const data = await apiRequest('/api/auth/otp/verify', {
+      method: 'POST',
+      body: { email, token, fullName },
+    });
+    if (data.accessToken) {
+      setStoredToken(data.accessToken);
+      if (data.refreshToken) setStoredRefreshToken(data.refreshToken);
+      await refreshUser();
+    }
+    return data;
+  };
+
+  const completeOAuthSession = async (accessToken, refreshToken = null) => {
+    if (!accessToken) return null;
+    setStoredToken(accessToken);
+    if (refreshToken) setStoredRefreshToken(refreshToken);
+    await refreshUser();
+    return true;
+  };
+
+  const startGoogleSignIn = async (redirectPath = '/my-gifts') => {
+    const returnUrl = `${window.location.origin}/auth?redirect=${encodeURIComponent(redirectPath)}`;
+    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+    if (supabaseUrl) {
+      window.location.href = `${supabaseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(returnUrl)}`;
+      return;
+    }
+    const data = await apiRequest(`/api/auth/oauth/google?redirect_to=${encodeURIComponent(returnUrl)}`);
+    if (data?.url) {
+      window.location.href = data.url;
+    } else {
+      throw new Error('Google sign-in URL could not be generated.');
+    }
+  };
+
   const logout = () => {
     clearSession();
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, forgotPassword, resendVerification, logout, refreshUser }}
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        sendEmailOtp,
+        verifyEmailOtp,
+        completeOAuthSession,
+        startGoogleSignIn,
+        forgotPassword,
+        resendVerification,
+        logout,
+        refreshUser,
+      }}
     >
       {children}
     </AuthContext.Provider>

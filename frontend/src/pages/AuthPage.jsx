@@ -29,30 +29,77 @@ const AuthPage = () => {
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get('redirect') || '/my-gifts';
   const [mode, setMode] = useState(
-    searchParams.get('mode') === 'register' ? 'register' : 'login'
-  ); // 'login' | 'register' | 'forgot'
+    searchParams.get('mode') === 'register'
+      ? 'register'
+      : searchParams.get('mode') === 'password'
+      ? 'login'
+      : 'otp'
+  ); // 'otp' | 'login' | 'register' | 'forgot'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
 
-  const { login, register, forgotPassword, resendVerification } = useAuth();
+  const {
+    login,
+    register,
+    sendEmailOtp,
+    verifyEmailOtp,
+    completeOAuthSession,
+    startGoogleSignIn,
+    forgotPassword,
+    resendVerification,
+  } = useAuth();
   const navigate = useNavigate();
+
+  // Handle Google OAuth redirect callback (#access_token=...&refresh_token=...)
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash || hash.length < 2) return;
+    const hashParams = new URLSearchParams(hash.slice(1));
+    const accessToken = hashParams.get('access_token');
+    const refreshToken = hashParams.get('refresh_token');
+    const oauthError =
+      hashParams.get('error_description') || hashParams.get('error');
+
+    if (oauthError) {
+      setError(decodeURIComponent(oauthError.replace(/\+/g, ' ')));
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+      return;
+    }
+
+    if (accessToken) {
+      setGoogleLoading(true);
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+      completeOAuthSession(accessToken, refreshToken)
+        .then(() => navigate(redirectTo, { replace: true }))
+        .catch((err) => {
+          setError(err?.message || 'Google sign-in could not be completed.');
+          setGoogleLoading(false);
+        });
+    }
+  }, [completeOAuthSession, navigate, redirectTo]);
 
   useEffect(() => {
     const paramMode = searchParams.get('mode');
     if (paramMode === 'register') setMode('register');
     else if (paramMode === 'login') setMode('login');
+    else if (paramMode === 'otp') setMode('otp');
   }, [searchParams]);
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
     setError('');
     setInfo('');
+    setOtpSent(false);
+    setOtpCode('');
     setNeedsConfirmation(false);
   };
 
@@ -63,7 +110,16 @@ const AuthPage = () => {
     setNeedsConfirmation(false);
     setLoading(true);
     try {
-      if (mode === 'login') {
+      if (mode === 'otp') {
+        if (!otpSent) {
+          const res = await sendEmailOtp(email.trim(), fullName.trim());
+          setOtpSent(true);
+          setInfo(res.message || 'We sent a 6-digit verification code to your email.');
+        } else {
+          await verifyEmailOtp(email.trim(), otpCode.trim(), fullName.trim());
+          navigate(redirectTo);
+        }
+      } else if (mode === 'login') {
         await login(email, password);
         navigate(redirectTo);
       } else if (mode === 'register') {
@@ -94,41 +150,66 @@ const AuthPage = () => {
     if (!email) return;
     setError('');
     try {
-      const res = await resendVerification(email);
-      setInfo(res.message || 'Confirmation email resent.');
+      if (mode === 'otp') {
+        const res = await sendEmailOtp(email.trim(), fullName.trim());
+        setInfo(res.message || 'Verification code resent.');
+      } else {
+        const res = await resendVerification(email);
+        setInfo(res.message || 'Confirmation email resent.');
+      }
     } catch (err) {
-      setError(err.message || 'Unable to resend confirmation email.');
+      setError(err.message || 'Unable to resend email.');
     }
   };
 
-  const handleGoogleClick = () => {
+  const handleGoogleClick = async () => {
     setError('');
-    setInfo('Google sign-in is coming soon. Please continue with email below.');
+    setInfo('');
+    setGoogleLoading(true);
+    try {
+      await startGoogleSignIn(redirectTo);
+    } catch (err) {
+      setError(err?.message || 'Unable to start Google sign-in.');
+      setGoogleLoading(false);
+    }
   };
 
+  const isOtp = mode === 'otp';
   const isLogin = mode === 'login';
   const isRegister = mode === 'register';
   const isForgot = mode === 'forgot';
 
-  const desktopHeading = isLogin
+  const desktopHeading = isOtp
+    ? 'Sign In'
+    : isLogin
     ? 'Sign In'
     : isRegister
     ? 'Create Account'
     : 'Reset Password';
 
-  const desktopSubheading = isLogin
+  const desktopSubheading = isOtp
+    ? otpSent
+      ? `Enter the 6-digit code sent to ${email}.`
+      : 'No password needed — continue with Google or email code.'
+    : isLogin
     ? 'Enter your details to access My Gifts.'
     : isRegister
     ? 'Create your account to start crafting Keepsakes.'
     : 'Enter your email to receive a password reset link.';
 
-  const mobileHeading = isLogin
+  const mobileHeading = isOtp
+    ? 'Welcome'
+    : isLogin
     ? 'Welcome Back'
     : isRegister
     ? 'Create Account'
     : 'Reset Password';
 
-  const mobileSubheading = isLogin
+  const mobileSubheading = isOtp
+    ? otpSent
+      ? `Enter the 6-digit code sent to ${email}.`
+      : 'Continue with Google or a quick email code.'
+    : isLogin
     ? 'Sign in to open your drafts and live Keepsakes.'
     : isRegister
     ? 'Start crafting personalized digital gifts in minutes.'
@@ -240,17 +321,18 @@ const AuthPage = () => {
                 <button
                   type="button"
                   onClick={handleGoogleClick}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#CCC5C0] bg-white text-charcoal py-3 px-4 lg:px-5 text-[13px] lg:text-[15px] font-medium transition-colors duration-150 hover:bg-stitchSecondary/50"
+                  disabled={googleLoading || loading}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#CCC5C0] bg-white text-charcoal py-3 px-4 lg:px-5 text-[13px] lg:text-[15px] font-medium transition-colors duration-150 hover:bg-stitchSecondary/50 disabled:opacity-60"
                 >
                   <GoogleIcon />
-                  <span>Continue with Google</span>
+                  <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
                 </button>
 
                 <div className="flex items-center gap-2 lg:gap-4 lg:my-6">
                   <span className="flex-1 h-px bg-borderWarm" />
                   <span className="text-[12px] font-semibold uppercase tracking-[0.8px] text-mutedInk">
                     <span className="lg:hidden">or</span>
-                    <span className="hidden lg:inline">or with email</span>
+                    <span className="hidden lg:inline">or with email code</span>
                   </span>
                   <span className="flex-1 h-px bg-borderWarm" />
                 </div>
@@ -289,14 +371,59 @@ const AuthPage = () => {
                   id="auth-email"
                   type="email"
                   required
+                  disabled={isOtp && otpSent}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ananya@example.com"
-                  className="w-full rounded-xl border border-[#CCC5C0] bg-canvas px-3.5 py-2.5 lg:px-4 lg:py-3 text-[16px] text-charcoal placeholder:text-mutedInk/60 focus:outline-none focus:border-charcoal focus:ring-0"
+                  className="w-full rounded-xl border border-[#CCC5C0] bg-canvas px-3.5 py-2.5 lg:px-4 lg:py-3 text-[16px] text-charcoal placeholder:text-mutedInk/60 focus:outline-none focus:border-charcoal focus:ring-0 disabled:opacity-60"
                 />
               </div>
 
-              {!isForgot && (
+              {isOtp && otpSent && (
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="auth-otp"
+                      className="text-[13px] font-medium text-charcoal"
+                    >
+                      6-digit verification code
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtpCode('');
+                        setInfo('');
+                        setError('');
+                      }}
+                      className="text-[12px] font-semibold text-mutedInk hover:text-charcoal underline underline-offset-4"
+                    >
+                      Change email
+                    </button>
+                  </div>
+                  <input
+                    id="auth-otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    required
+                    maxLength={8}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
+                    placeholder="123456"
+                    className="w-full rounded-xl border border-[#CCC5C0] bg-canvas px-3.5 py-2.5 lg:px-4 lg:py-3 text-[20px] tracking-[0.35em] text-center font-medium text-charcoal placeholder:text-mutedInk/40 placeholder:tracking-normal focus:outline-none focus:border-charcoal focus:ring-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleResend}
+                    className="self-start text-[12px] font-semibold text-charcoal underline underline-offset-4 hover:text-mutedInk mt-1"
+                  >
+                    Resend code
+                  </button>
+                </div>
+              )}
+
+              {!isForgot && !isOtp && (
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
                     <label
@@ -357,7 +484,7 @@ const AuthPage = () => {
                 </p>
               )}
 
-              {needsConfirmation && email && (
+              {needsConfirmation && email && !isOtp && (
                 <button
                   type="button"
                   onClick={handleResend}
@@ -369,11 +496,15 @@ const AuthPage = () => {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || googleLoading}
                 className="mt-1 lg:mt-2 w-full inline-flex items-center justify-center rounded-full bg-stitchAccent text-charcoal py-3 lg:py-3.5 px-6 text-[15px] font-medium transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60 disabled:hover:translate-y-0"
               >
                 {loading
                   ? 'Please wait...'
+                  : isOtp
+                  ? otpSent
+                    ? 'Verify & Sign In'
+                    : 'Send 6-digit Code'
                   : isLogin
                   ? 'Sign In'
                   : isRegister
@@ -384,15 +515,26 @@ const AuthPage = () => {
 
             {/* Desktop Switch Mode Link Inside Card */}
             <p className="hidden lg:block mt-6 text-center text-[14px] text-mutedInk">
-              {isLogin ? (
+              {isOtp ? (
                 <>
-                  New to Keepsake?{' '}
+                  Have a password?{' '}
                   <button
                     type="button"
-                    onClick={() => switchMode('register')}
+                    onClick={() => switchMode('login')}
                     className="text-[13px] font-medium text-charcoal underline underline-offset-4 hover:text-mutedInk"
                   >
-                    Create an account
+                    Sign in with password
+                  </button>
+                </>
+              ) : isLogin ? (
+                <>
+                  Prefer no password?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('otp')}
+                    className="text-[13px] font-medium text-charcoal underline underline-offset-4 hover:text-mutedInk"
+                  >
+                    Use email code
                   </button>
                 </>
               ) : (
@@ -400,10 +542,10 @@ const AuthPage = () => {
                   Already have an account?{' '}
                   <button
                     type="button"
-                    onClick={() => switchMode('login')}
+                    onClick={() => switchMode('otp')}
                     className="text-[13px] font-medium text-charcoal underline underline-offset-4 hover:text-mutedInk"
                   >
-                    Sign In
+                    Continue with email code
                   </button>
                 </>
               )}
@@ -412,26 +554,26 @@ const AuthPage = () => {
 
           {/* Mobile Switch Mode Link Outside Card */}
           <p className="lg:hidden text-center text-[14px] text-mutedInk">
-            {isLogin ? (
+            {isOtp ? (
               <>
-                New to Keepsake?{' '}
-                <button
-                  type="button"
-                  onClick={() => switchMode('register')}
-                  className="text-[13px] font-medium text-charcoal underline underline-offset-4"
-                >
-                  Create an account
-                </button>
-              </>
-            ) : (
-              <>
-                Already have an account?{' '}
+                Have a password?{' '}
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
                   className="text-[13px] font-medium text-charcoal underline underline-offset-4"
                 >
-                  Sign In
+                  Sign in with password
+                </button>
+              </>
+            ) : (
+              <>
+                Prefer no password?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('otp')}
+                  className="text-[13px] font-medium text-charcoal underline underline-offset-4"
+                >
+                  Use email code
                 </button>
               </>
             )}

@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
 import { supaAuthRequest, supaRest } from '../lib/supabaseAdmin.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -6,6 +7,82 @@ import { mergeCanonicalPlans, normalizePlanId } from '../config/pricing.js';
 import { isSurpriseExpired } from '../lib/surpriseTracking.js';
 
 export async function handleAuthRoutes(req, res, url, send) {
+  if (req.method === 'POST' && url === '/api/auth/otp/send') {
+    const body = await readJsonBody(req);
+    const email = validateEmail(body.email);
+    const fullName = sanitizeText(body.fullName || body.full_name || '');
+
+    await supaAuthRequest('otp', {
+      method: 'POST',
+      body: {
+        email,
+        create_user: true,
+        ...(fullName ? { data: { full_name: fullName } } : {}),
+      },
+    });
+
+    return send(200, {
+      sent: true,
+      message: 'We sent a 6-digit verification code to your email.',
+    });
+  }
+
+  if (req.method === 'POST' && url === '/api/auth/otp/verify') {
+    const body = await readJsonBody(req);
+    const email = validateEmail(body.email);
+    const token = String(body.token || body.otp || '').replace(/\s+/g, '');
+
+    if (!token || token.length < 6) {
+      throw new AppError(400, 'Please enter a valid 6-digit code', 'VALIDATION_ERROR');
+    }
+
+    const authData = await supaAuthRequest('verify', {
+      method: 'POST',
+      body: {
+        type: 'email',
+        email,
+        token,
+      },
+    });
+
+    if (authData?.user?.id) {
+      const fullName =
+        sanitizeText(body.fullName || body.full_name || '') ||
+        authData.user.user_metadata?.full_name ||
+        '';
+      await supaRest('profiles', {
+        method: 'POST',
+        token: authData.access_token || null,
+        prefer: 'resolution=merge-duplicates,return=representation',
+        body: {
+          id: authData.user.id,
+          email,
+          ...(fullName ? { full_name: fullName } : {}),
+        },
+      }).catch(() => {});
+    }
+
+    return send(200, {
+      accessToken: authData.access_token,
+      refreshToken: authData.refresh_token,
+      expiresIn: authData.expires_in,
+      user: authData.user,
+    });
+  }
+
+  if (req.method === 'GET' && url.startsWith('/api/auth/oauth/google')) {
+    if (!env.supabaseUrl) {
+      throw new AppError(500, 'Supabase URL is not configured', 'CONFIG_ERROR');
+    }
+    const parsed = new URL(req.url, 'http://localhost');
+    const redirectTo = parsed.searchParams.get('redirect_to') || env.siteUrl || '';
+    const params = new URLSearchParams({ provider: 'google' });
+    if (redirectTo) params.set('redirect_to', redirectTo);
+    return send(200, {
+      url: `${env.supabaseUrl}/auth/v1/authorize?${params.toString()}`,
+    });
+  }
+
   if (req.method === 'POST' && url === '/api/auth/register') {
     const body = await readJsonBody(req);
     const email = validateEmail(body.email);
