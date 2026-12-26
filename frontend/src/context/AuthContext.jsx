@@ -126,7 +126,15 @@ export const AuthProvider = ({ children }) => {
 
   const startGoogleSignIn = async (redirectPath = '/my-gifts') => {
     const returnUrl = `${window.location.origin}/auth?redirect=${encodeURIComponent(redirectPath)}`;
-    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+    const rawSupabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+    let supabaseUrl = '';
+    if (rawSupabaseUrl) {
+      try {
+        supabaseUrl = new URL(rawSupabaseUrl).origin;
+      } catch {
+        supabaseUrl = rawSupabaseUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+      }
+    }
     if (supabaseUrl) {
       window.location.href = `${supabaseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(returnUrl)}`;
       return;
