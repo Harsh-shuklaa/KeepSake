@@ -1,10 +1,12 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useRef } from 'react';
 
 const StudioEditContext = createContext({
   isEditable: false,
+  isEditing: false,
   selectedElement: null,
   selectElement: () => {},
   clearSelection: () => {},
+  updateField: null,
   stylesMap: {},
 });
 
@@ -13,6 +15,7 @@ export function StudioEditProvider({
   selectedElement = null,
   onSelectElement = () => {},
   onClearSelection = () => {},
+  updateField = null,
   stylesMap = {},
   children,
 }) {
@@ -20,9 +23,11 @@ export function StudioEditProvider({
     <StudioEditContext.Provider
       value={{
         isEditable,
+        isEditing: isEditable,
         selectedElement,
         selectElement: onSelectElement,
         clearSelection: onClearSelection,
+        updateField,
         stylesMap: stylesMap || {},
       }}
     >
@@ -87,7 +92,8 @@ export function EditableText({
   style = {},
   children,
 }) {
-  const { isEditable, selectedElement, selectElement, stylesMap } = useStudioEdit();
+  const { isEditable, selectedElement, selectElement, updateField, stylesMap } = useStudioEdit();
+  const initialTextRef = useRef('');
   const savedStyle = stylesMap?.[fieldKey] || {};
 
   const decorations = [];
@@ -106,9 +112,13 @@ export function EditableText({
     ...(savedStyle.bold === true
       ? { fontWeight: 700 }
       : savedStyle.bold === false
-      ? {}
+      ? { fontWeight: 400 }
       : {}),
-    ...(savedStyle.italic === true ? { fontStyle: 'italic' } : {}),
+    ...(savedStyle.italic === true
+      ? { fontStyle: 'italic' }
+      : savedStyle.italic === false
+      ? { fontStyle: 'normal' }
+      : {}),
     ...(decorations.length > 0
       ? { textDecoration: decorations.join(' ') }
       : {}),
@@ -133,37 +143,73 @@ export function EditableText({
   }
 
   const isSelected = selectedElement?.type === 'text' && selectedElement?.key === fieldKey;
+  const canInlineEdit = typeof updateField === 'function' && Boolean(fieldKey);
+
+  const handleSelect = (e) => {
+    e.stopPropagation();
+    selectElement({
+      type: 'text',
+      key: fieldKey,
+      label: label || fieldKey,
+      multiline,
+    });
+  };
+
+  const handleFocus = (e) => {
+    initialTextRef.current = e.currentTarget.innerText.replace(/\r/g, '');
+    selectElement({
+      type: 'text',
+      key: fieldKey,
+      label: label || fieldKey,
+      multiline,
+    });
+  };
+
+  const handleBlur = (e) => {
+    if (!canInlineEdit) return;
+    const nextText = e.currentTarget.innerText.replace(/\r/g, '');
+    if (nextText !== initialTextRef.current) {
+      updateField(fieldKey, nextText);
+      initialTextRef.current = nextText;
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (canInlineEdit) {
+      if (!multiline && e.key === 'Enter') {
+        e.preventDefault();
+        e.currentTarget.blur();
+      } else if (e.key === 'Escape') {
+        e.currentTarget.innerText = initialTextRef.current;
+        e.currentTarget.blur();
+      }
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleSelect(e);
+    }
+  };
 
   return (
     <Tag
-      role="button"
+      contentEditable={canInlineEdit}
+      suppressContentEditableWarning={canInlineEdit}
+      role={canInlineEdit ? 'textbox' : 'button'}
+      aria-label={label || fieldKey}
+      aria-multiline={canInlineEdit && multiline ? true : undefined}
       tabIndex={0}
-      onClick={(e) => {
-        e.stopPropagation();
-        selectElement({
-          type: 'text',
-          key: fieldKey,
-          label: label || fieldKey,
-          multiline,
-        });
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          e.stopPropagation();
-          selectElement({
-            type: 'text',
-            key: fieldKey,
-            label: label || fieldKey,
-            multiline,
-          });
-        }
-      }}
-      title={`Click to edit ${label || fieldKey}`}
-      className={`${className} relative cursor-pointer rounded-lg transition-all duration-150 ${
+      onClick={handleSelect}
+      onFocus={canInlineEdit ? handleFocus : undefined}
+      onBlur={canInlineEdit ? handleBlur : undefined}
+      onKeyDown={handleKeyDown}
+      title={canInlineEdit ? `Click to type inline or format ${label || fieldKey}` : `Click to edit ${label || fieldKey}`}
+      className={`${className} relative rounded-md transition-all duration-150 ${
+        canInlineEdit ? 'cursor-text outline-none' : 'cursor-pointer'
+      } ${
         isSelected
           ? 'ring-2 ring-[#D96C83] ring-offset-2 bg-[#D96C83]/5'
-          : 'hover:outline hover:outline-2 hover:outline-dashed hover:outline-[#D96C83]/50 hover:outline-offset-4'
+          : 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-[#D96C83]/65 hover:outline-offset-2'
       }`.trim()}
       style={mergedStyle}
     >

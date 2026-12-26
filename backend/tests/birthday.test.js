@@ -10,10 +10,13 @@ const EXPECTED_SLUGS = [
   'birthday-surprise-box',
   'birthday-memories',
   'birthday-celebration',
+  'birthday-box',
+  'birthday-dream-gallery',
+  'birthday-enchanted-garden',
 ];
 
-test('Birthday templates catalog defines all 5 distinct templates with field schemas', () => {
-  assert.equal(BIRTHDAY_TEMPLATES.length, 5);
+test('Birthday templates catalog defines all 8 distinct templates with field schemas', () => {
+  assert.equal(BIRTHDAY_TEMPLATES.length, 8);
   assert.equal(BIRTHDAY_TEMPLATE_CATEGORIES.length, 6);
 
   const slugs = BIRTHDAY_TEMPLATES.map((t) => t.slug);

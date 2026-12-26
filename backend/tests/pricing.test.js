@@ -104,12 +104,11 @@ test('all template catalogs have no obsolete ₹99/₹199/₹299/₹399 template
     ...AESTHETIC_TEMPLATES,
   ];
   assert.ok(allTemplates.length > 0);
+  const allowedPrices = new Set([4900, 7900, 9900]);
   for (const tpl of allTemplates) {
-    assert.equal(
-      tpl.price_paise,
-      4900,
-      `Template ${tpl.slug} should use starting price 4900 paise, got ${tpl.price_paise}`
+    assert.ok(
+      allowedPrices.has(tpl.price_paise),
+      `Template ${tpl.slug} should use a canonical plan price (4900/7900/9900), got ${tpl.price_paise}`
     );
-    assert.equal(tpl.is_premium, false, `Template ${tpl.slug} should not carry legacy is_premium=true`);
   }
 });

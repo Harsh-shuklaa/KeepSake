@@ -75,6 +75,30 @@ const TEMPLATE_SLOT_MAP = {
     { aspect: '4:3', label: 'Heirloom Album Frame' },
     { aspect: '1:1', label: 'Family Polaroid' },
   ],
+  'the-eternal-love-story': [
+    { aspect: '1:1', label: 'Couple Heart Portrait' },
+    { aspect: '3:4', label: 'Memory Frame 01' },
+    { aspect: '4:5', label: 'Memory Frame 02' },
+    { aspect: '4:3', label: 'Memory Frame 03' },
+  ],
+  'starlit-vows': [
+    { aspect: '1:1', label: 'Moon Medallion Portrait' },
+    { aspect: '4:3', label: 'Memory 01' },
+    { aspect: '4:3', label: 'Memory 02' },
+    { aspect: '4:3', label: 'Memory 03' },
+  ],
+  'pressed-botanicals': [
+    { aspect: '3:4', label: 'Cathedral Arch Portrait' },
+    { aspect: '4:5', label: 'Specimen 01' },
+    { aspect: '4:5', label: 'Specimen 02' },
+    { aspect: '4:5', label: 'Specimen 03' },
+  ],
+  'our-love-film': [
+    { aspect: '16:10', label: 'Cinema Poster Still' },
+    { aspect: '4:3', label: 'Frame 01' },
+    { aspect: '4:3', label: 'Frame 02' },
+    { aspect: '4:3', label: 'Frame 03' },
+  ],
 
   'best-friend-crazy-memories': [
     { aspect: '3:4', label: 'Portrait Collage' },
@@ -87,6 +111,65 @@ const TEMPLATE_SLOT_MAP = {
   'best-friend-open-when': [{ aspect: '1:1', label: 'Envelope Snapshot' }],
   'best-friend-unbreakable-duo': [{ aspect: '16:9', label: 'Duo Hero Frame' }],
 
+  'valentine-the-love-vault': Array.from({ length: 15 }, (_, i) => ({
+    aspect: '3:4',
+    label: `VAULT ${String(i + 1).padStart(2, '0')}`,
+  })),
+  'valentine-the-cinematic-us': Array.from({ length: 15 }, (_, i) => ({
+    aspect: '16:10',
+    label: `FRAME ${String(i + 1).padStart(2, '0')}`,
+  })),
+  'valentine-the-enchanted-universe': Array.from({ length: 12 }, (_, i) => ({
+    aspect: '1:1',
+    label: `STAR ${String(i + 1).padStart(2, '0')}`,
+  })),
+  'valentine-the-royal-romance': [
+    { aspect: '4:5', label: 'Hero Editorial Plate' },
+    ...Array.from({ length: 12 }, (_, i) => ({
+      aspect: '3:4',
+      label: `Slot ${String(i + 1).padStart(2, '0')}`,
+    })),
+  ],
+  'valentine-the-parisian-love-story': [
+    { aspect: '4:3', label: 'Postcard Hero Photo' },
+    ...Array.from({ length: 12 }, (_, i) => ({
+      aspect: '1:1',
+      label: `Carte ${String(i + 1).padStart(2, '0')}`,
+    })),
+  ],
+  'valentine-the-golden-hour': [
+    { aspect: '16:9', label: 'Hero Frame · 16:9' },
+    ...Array.from({ length: 15 }, (_, i) => ({
+      aspect: '4:3',
+      label: `FRAME ${String(i + 1).padStart(2, '0')}`,
+    })),
+  ],
+  'valentine-the-love-letter': [
+    { aspect: '3:4', label: 'Photo Slot 01' },
+    { aspect: '3:4', label: 'Photo Slot 02' },
+    { aspect: '3:4', label: 'Photo Slot 03' },
+    { aspect: '3:4', label: 'Photo Slot 04' },
+    { aspect: '3:4', label: 'Photo Slot 05' },
+    { aspect: '3:4', label: 'Photo Slot 06' },
+  ],
+  'valentine-our-little-world': [
+    { aspect: '1:1', label: 'Polaroid Slot 01' },
+    { aspect: '1:1', label: 'Polaroid Slot 02' },
+    { aspect: '1:1', label: 'Polaroid Slot 03' },
+    { aspect: '1:1', label: 'Polaroid Slot 04' },
+    { aspect: '1:1', label: 'Polaroid Slot 05' },
+    { aspect: '1:1', label: 'Polaroid Slot 06' },
+    { aspect: '1:1', label: 'Cover Polaroid' },
+  ],
+  'valentine-midnight-romance': [
+    { aspect: '16:9', label: 'Plate 00 · Hero Photo' },
+    { aspect: '3:4', label: 'Archive Plate 01' },
+    { aspect: '3:4', label: 'Archive Plate 02' },
+    { aspect: '3:4', label: 'Archive Plate 03' },
+    { aspect: '3:4', label: 'Archive Plate 04' },
+    { aspect: '3:4', label: 'Archive Plate 05' },
+    { aspect: '3:4', label: 'Archive Plate 06' },
+  ],
   'valentine-letter-for-you': [{ aspect: '4:3', label: 'Letter Memory' }],
   'valentine-polaroid-wall': [{ aspect: '1:1', label: 'Polaroid Wall Frame' }],
   'valentine-starlight-constellation': [{ aspect: '16:10', label: 'Constellation Frame' }],

@@ -1,7 +1,7 @@
 import { supaRest } from './supabaseAdmin.js';
 import { getAllCatalogTemplates, getExpectedOccasionMappings } from './templateCatalog.js';
 
-export const EXPECTED_SCHEMA_VERSION = '013';
+export const EXPECTED_SCHEMA_VERSION = '019';
 
 export const REQUIRED_TABLES = [
   { name: 'occasions', migration: '001_production_schema.sql', publicReadable: true },

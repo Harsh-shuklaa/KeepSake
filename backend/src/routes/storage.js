@@ -3,15 +3,43 @@ import { env } from '../config/env.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
 import { supaRest, supaStorageDelete, supaStorageUpload } from '../lib/supabaseAdmin.js';
 import { optionalAuth, requireAdmin, requireAuth } from '../middleware/auth.js';
-import { validateUploadMetadata } from '../validators/schemas.js';
+import { detectAudioFormatFromBytes, validateUploadMetadata } from '../validators/schemas.js';
 import { isValidCustomAudioPath } from '../data/musicLibrary.js';
 
+const isAdminUser = async (user) => {
+  if (!user?.id) return false;
+  const rows = await supaRest(`admin_users?user_id=eq.${encodeURIComponent(user.id)}&select=role`).catch(() => []);
+  return Array.isArray(rows) && rows.length > 0;
+};
+
 const MAX_PHOTO_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_AUDIO_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024;
 const GUEST_SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const ALLOWED_PHOTO_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/webm',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/aac',
+]);
+const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 
-const getGuestSecret = () =>
-  env.supabaseServiceKey || env.razorpayKeySecret || env.supabaseAnonKey || 'keepsake-guest-upload-secret';
+const getGuestSecret = () => {
+  const secret =
+    env.supabaseServiceKey ||
+    env.razorpayKeySecret ||
+    (env.nodeEnv === 'production' ? '' : env.supabaseAnonKey || 'keepsake-guest-upload-secret');
+  if (!secret) {
+    throw new AppError(500, 'Guest session secret is not configured', 'CONFIG_ERROR');
+  }
+  return secret;
+};
 
 export const signGuestSession = (guestId, ttlMs = GUEST_SESSION_TTL_MS) => {
   const exp = Date.now() + ttlMs;
@@ -58,7 +86,22 @@ export const detectImageMimeFromBytes = (buf) => {
   return null;
 };
 
-const readRawBinaryBody = (req, maxBytes) =>
+export const detectVideoMimeFromBytes = (buf) => {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  // WebM / Matroska: 1A 45 DF A3
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) {
+    return 'video/webm';
+  }
+  // ISO BMFF (MP4 / MOV): "ftyp" at byte offset 4
+  if (buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const brand = buf.subarray(8, 12).toString('ascii');
+    if (brand === 'qt  ') return 'video/quicktime';
+    return 'video/mp4';
+  }
+  return null;
+};
+
+const readRawBinaryBody = (req, maxBytes, limitLabel = 'Photo exceeds the 5MB upload limit. Please choose a smaller image.') =>
   new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -68,7 +111,7 @@ const readRawBinaryBody = (req, maxBytes) =>
       total += chunk.length;
       if (total > maxBytes) {
         settled = true;
-        reject(new AppError(413, 'Photo exceeds the 5MB upload limit. Please choose a smaller image.', 'FILE_TOO_LARGE'));
+        reject(new AppError(413, limitLabel, 'FILE_TOO_LARGE'));
         return;
       }
       chunks.push(chunk);
@@ -171,6 +214,98 @@ export async function handleStorageRoutes(req, res, url, send) {
     });
   }
 
+  // Server-mediated audio/video upload for Signature/Luxury templates (authenticated or signed guest session)
+  if (req.method === 'POST' && url === '/api/storage/upload-media') {
+    const user = await optionalAuth(req);
+    const guestToken = req.headers['x-guest-token'];
+    const guestId = user ? null : verifyGuestToken(guestToken);
+
+    if (!user && !guestId) {
+      throw new AppError(
+        401,
+        'Your upload session has expired. Please refresh and try uploading again.',
+        'UNAUTHORIZED'
+      );
+    }
+
+    const declaredMime = String(req.headers['content-type'] || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    const isAudio = ALLOWED_AUDIO_MIMES.has(declaredMime);
+    const isVideo = ALLOWED_VIDEO_MIMES.has(declaredMime);
+
+    if (!isAudio && !isVideo) {
+      throw new AppError(
+        415,
+        'Unsupported media format. Upload MP3/WAV/M4A/OGG/WebM for audio or MP4/WebM/MOV for video.',
+        'INVALID_FILE_TYPE'
+      );
+    }
+
+    const maxBytes = isVideo ? MAX_VIDEO_UPLOAD_BYTES : MAX_AUDIO_UPLOAD_BYTES;
+    const limitLabel = isVideo
+      ? 'Video exceeds the 25MB upload limit. Please choose a smaller clip.'
+      : 'Audio exceeds the 10MB upload limit. Please choose a smaller file.';
+    const buffer = await readRawBinaryBody(req, maxBytes, limitLabel);
+    if (!buffer.length) {
+      throw new AppError(400, 'Selected media file is empty.', 'EMPTY_FILE');
+    }
+
+    // Verify actual file magic bytes (never trust Content-Type header alone)
+    const detectedMime = isVideo
+      ? detectVideoMimeFromBytes(buffer)
+      : detectAudioFormatFromBytes(buffer);
+    if (!detectedMime) {
+      throw new AppError(
+        415,
+        isVideo
+          ? 'The selected file does not appear to be a valid MP4, WebM, or MOV video.'
+          : 'The selected file does not appear to be a valid MP3, WAV, M4A, OGG, AAC, or WebM audio file.',
+        'INVALID_FILE_SIGNATURE'
+      );
+    }
+
+    const rawName = sanitizeText(String(req.headers['x-file-name'] || (isVideo ? 'video.mp4' : 'voice.mp3')));
+    const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || (isVideo ? 'video.mp4' : 'voice.mp3');
+    const uniquePrefix = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+    const ownerPrefix = user ? user.id : `guests/${guestId}`;
+    const folder = isVideo ? 'video' : 'voice';
+    const objectPath = `${ownerPrefix}/${folder}/${uniquePrefix}-${safeName}`;
+    const surpriseId = sanitizeText(String(req.headers['x-surprise-id'] || '')) || null;
+
+    await supaStorageUpload('surprise-photos', objectPath, buffer, detectedMime, user?.accessToken || null);
+    const publicUrl = `${env.supabaseUrl}/storage/v1/object/public/surprise-photos/${objectPath}`;
+
+    const assetRow = await supaRest('surprise_assets', {
+      method: 'POST',
+      token: user?.accessToken || null,
+      prefer: 'return=representation',
+      body: {
+        user_id: user?.id || null,
+        guest_session_id: guestId || null,
+        surprise_id: surpriseId,
+        bucket: 'surprise-photos',
+        object_path: objectPath,
+        public_url: publicUrl,
+        mime_type: detectedMime,
+        size_bytes: buffer.length,
+      },
+    }).catch(() => null);
+
+    return send(201, {
+      url: publicUrl,
+      publicUrl,
+      kind: folder,
+      bucket: 'surprise-photos',
+      objectPath,
+      mimeType: detectedMime,
+      sizeBytes: buffer.length,
+      guestId: guestId || null,
+      asset: assetRow?.[0] || null,
+    });
+  }
+
   // Validate & Register Uploaded Asset Metadata (blocks executables & invalid paths)
   if (req.method === 'POST' && url === '/api/storage/register-asset') {
     const user = await optionalAuth(req);
@@ -189,7 +324,8 @@ export async function handleStorageRoutes(req, res, url, send) {
       if (!isValidCustomAudioPath(objectPath)) {
         throw new AppError(400, 'Invalid music storage path. Expected custom/<owner>/<file>.mp3', 'VALIDATION_ERROR');
       }
-      if (objectPath.startsWith('library/') && (!user || user.role !== 'admin')) {
+      const userIsAdmin = user ? await isAdminUser(user) : false;
+      if (objectPath.startsWith('library/') && !userIsAdmin) {
         throw new AppError(403, 'Only admins can register library music assets', 'FORBIDDEN');
       }
       if (objectPath.startsWith('custom/')) {
@@ -197,7 +333,7 @@ export async function handleStorageRoutes(req, res, url, send) {
         if (!user && !folderOwner.startsWith('guest-')) {
           throw new AppError(401, 'Authentication required for custom audio registration', 'UNAUTHORIZED');
         }
-        if (user && folderOwner !== user.id && !folderOwner.startsWith('guest-') && user.role !== 'admin') {
+        if (user && folderOwner !== user.id && !folderOwner.startsWith('guest-') && !userIsAdmin) {
           throw new AppError(403, 'Cannot register audio asset under another user folder', 'FORBIDDEN');
         }
       }

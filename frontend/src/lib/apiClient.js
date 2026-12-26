@@ -43,7 +43,10 @@ export async function apiRequest(path, { method = 'GET', body = null, auth = fal
       path.startsWith('/api/dashboard') ||
       path.startsWith('/api/profile') ||
       path.startsWith('/api/wishlists') ||
-      path.startsWith('/api/reviews'))
+      path.startsWith('/api/reviews') ||
+      path.startsWith('/api/coupons') ||
+      path.startsWith('/api/create-order') ||
+      path.startsWith('/api/verify-payment'))
   ) {
     headers.Authorization = `Bearer ${token}`;
   }

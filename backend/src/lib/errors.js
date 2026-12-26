@@ -11,15 +11,21 @@ export const sendJson = (res, status, data, origin = '*') => {
   if (res.headersSent || res.writableEnded) {
     return true;
   }
-  res.writeHead(status, {
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-razorpay-signature, x-razorpay-event-id, x-unlock-token, x-guest-token, x-guest-session, x-file-name, x-surprise-id, x-preview-mode',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-  });
+  };
+  if (origin) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    if (origin !== '*') {
+      headers['Vary'] = 'Origin';
+    }
+  }
+  res.writeHead(status, headers);
   res.end(JSON.stringify(data));
   return true;
 };

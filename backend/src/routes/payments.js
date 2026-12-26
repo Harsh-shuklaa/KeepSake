@@ -34,7 +34,10 @@ export const verifyWebhookSignature = (rawBody, signature, secret) => {
   return sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
 };
 
-const resolvePlanAndAmount = async (rawPlanId, couponCode) => {
+const FOUNDER_COUPON_CODE = 'CEOOFKEEPSAKE';
+const FOUNDER_EMAIL = 'harsh9468121516@gmail.com';
+
+const resolvePlanAndAmount = async (rawPlanId, couponCode, userEmail = null) => {
   const planId = normalizePlanId(rawPlanId, { strict: true });
   let dbPlan = null;
   try {
@@ -57,8 +60,28 @@ const resolvePlanAndAmount = async (rawPlanId, couponCode) => {
   let discountPaise = 0;
   let couponId = null;
 
+  let isLifetimeFree = false;
+
   if (couponCode) {
     const code = sanitizeText(couponCode).toUpperCase();
+    if (code === FOUNDER_COUPON_CODE) {
+      const normalizedEmail = String(userEmail || '').trim().toLowerCase();
+      if (!normalizedEmail || normalizedEmail !== FOUNDER_EMAIL) {
+        throw new AppError(403, 'This coupon is restricted to an authorized account.', 'COUPON_RESTRICTED');
+      }
+      isLifetimeFree = true;
+      discountPaise = grossAmount;
+      return {
+        plan,
+        planId,
+        couponId: null,
+        grossAmount,
+        discountPaise,
+        finalAmount: 0,
+        isLifetimeFree,
+      };
+    }
+
     const coupons = await supaRest(`coupons?code=eq.${encodeURIComponent(code)}&is_active=eq.true&select=*`).catch(() => []);
     const coupon = coupons?.[0];
     if (!coupon) throw new AppError(400, 'Invalid coupon code', 'INVALID_COUPON');
@@ -79,14 +102,56 @@ const resolvePlanAndAmount = async (rawPlanId, couponCode) => {
         : Math.min(coupon.discount_value, grossAmount);
   }
 
-  return {
-    plan,
-    planId,
-    couponId,
-    grossAmount,
-    discountPaise,
-    finalAmount: Math.max(0, grossAmount - discountPaise),
-  };
+    return {
+      plan,
+      planId,
+      couponId,
+      grossAmount,
+      discountPaise,
+      finalAmount: Math.max(0, grossAmount - discountPaise),
+      isLifetimeFree,
+    };
+};
+
+const incrementCouponUsageAtomic = async (couponId) => {
+  if (!couponId) return;
+  // Prefer transactional PostgreSQL RPC from migration 019 when deployed
+  try {
+    const rpcRes = await supaRest('rpc/increment_coupon_usage', {
+      method: 'POST',
+      body: { p_coupon_id: couponId },
+    });
+    const row = Array.isArray(rpcRes) ? rpcRes[0] : rpcRes;
+    if (row && typeof row.ok === 'boolean') {
+      if (!row.ok && row.reason === 'COUPON_EXHAUSTED') {
+        throw new AppError(400, 'Coupon usage limit reached', 'COUPON_EXHAUSTED');
+      }
+      if (row.ok) return;
+    }
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    // Fallback to optimistic CAS loop if RPC isn't yet deployed in older DBs
+  }
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cRows = await supaRest(`coupons?id=eq.${encodeURIComponent(couponId)}&select=used_count,max_uses`).catch(() => []);
+    const coupon = cRows?.[0];
+    if (!coupon) return;
+    const currentUses = Number(coupon.used_count || 0);
+    if (coupon.max_uses !== null && currentUses >= coupon.max_uses) {
+      throw new AppError(400, 'Coupon usage limit reached', 'COUPON_EXHAUSTED');
+    }
+    const updated = await supaRest(
+      `coupons?id=eq.${encodeURIComponent(couponId)}&used_count=eq.${currentUses}`,
+      {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: { used_count: currentUses + 1 },
+      }
+    ).catch(() => null);
+    if (Array.isArray(updated) && updated.length > 0) return;
+  }
+  console.error(`[PAYMENT] Failed to atomically increment coupon ${couponId}`);
 };
 
 export async function handlePaymentRoutes(req, res, url, send) {
@@ -114,7 +179,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
     }
     assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
 
-    const { plan, planId, couponId, grossAmount, discountPaise, finalAmount } = await resolvePlanAndAmount(rawPlanId, couponCode);
+    const { plan, planId, couponId, grossAmount, discountPaise, finalAmount, isLifetimeFree } = await resolvePlanAndAmount(rawPlanId, couponCode, user?.email || null);
     const tplSlug = surprise.config?.templateSlug;
     if (tplSlug) {
       const catalogTpl = getAllCatalogTemplates().find((t) => t.slug === tplSlug || t.id === tplSlug);
@@ -132,6 +197,9 @@ export async function handlePaymentRoutes(req, res, url, send) {
     const occasion = surprise.config?.occasion || 'surprise';
     const templateName = surprise.config?.templateName || surprise.config?.templateSlug || surprise.title || 'Custom Template';
     if (finalAmount === 0) {
+      if (couponId) {
+        await incrementCouponUsageAtomic(couponId);
+      }
       const freeOrderId = `free_${crypto.randomBytes(6).toString('hex')}`;
       await supaRest('orders', {
         method: 'POST',
@@ -147,7 +215,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
           razorpay_order_id: freeOrderId,
           status: 'paid',
         },
-      }).catch(() => {});
+      });
       const nextStatus = surprise.status === 'published' ? 'published' : 'draft';
       await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}`, {
         method: 'PATCH',
@@ -157,6 +225,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
           status: nextStatus,
           razorpay_order_id: freeOrderId,
           razorpay_payment_id: freeOrderId,
+          ...(isLifetimeFree ? { expires_at: null } : {}),
           updated_at: new Date().toISOString(),
         },
       });
@@ -199,7 +268,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
       throw new AppError(rzpRes.status, rzpData?.error?.description || 'Razorpay order failed', 'RAZORPAY_ERROR');
     }
 
-    // Record order in DB (non-blocking if migration not yet applied)
+    // Record order in DB (fail fast so verify-payment always has an authoritative order row)
     await supaRest('orders', {
       method: 'POST',
       body: {
@@ -214,7 +283,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
         razorpay_order_id: rzpData.id,
         status: 'created',
       },
-    }).catch(() => {});
+    });
 
     return send(200, {
       orderId: rzpData.id,
@@ -239,7 +308,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
     const user = await optionalAuth(req);
     const guestSessionId = extractGuestSessionId(req);
     const body = await readJsonBody(req);
-    const { surpriseId, razorpay_order_id, razorpay_payment_id, razorpay_signature, planId = 'basic' } = body;
+    const { surpriseId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
 
     if (!surpriseId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       throw new AppError(400, 'Missing payment verification fields', 'VALIDATION_ERROR');
@@ -269,7 +338,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
     if (order && order.surprise_id && order.surprise_id !== surpriseId) {
       throw new AppError(400, 'Order does not match this surprise', 'ORDER_MISMATCH');
     }
-    const effectivePlanId = normalizePlanId(order?.plan_id || surprise?.plan_id || planId);
+    const effectivePlanId = normalizePlanId(order?.plan_id || surprise?.plan_id || 'basic');
 
     const plans = await supaRest(`plans?id=eq.${encodeURIComponent(effectivePlanId)}&select=*`).catch(() => []);
     const plan = formatPlanForResponse(plans?.[0] || DEFAULT_PLAN_MAP[effectivePlanId]);
@@ -311,16 +380,13 @@ export async function handlePaymentRoutes(req, res, url, send) {
         body: { status: 'paid', updated_at: new Date().toISOString() },
       }).catch(() => {});
       if (order.coupon_id) {
-        const cRows = await supaRest(`coupons?id=eq.${encodeURIComponent(order.coupon_id)}&select=used_count`).catch(() => []);
-        const currentUses = cRows?.[0]?.used_count || 0;
-        await supaRest(`coupons?id=eq.${encodeURIComponent(order.coupon_id)}`, {
-          method: 'PATCH',
-          body: { used_count: currentUses + 1 },
-        }).catch(() => {});
+        await incrementCouponUsageAtomic(order.coupon_id).catch((err) => {
+          console.error(`[PAYMENT] Coupon usage increment error: ${err.message}`);
+        });
       }
     }
 
-    // Insert payment record
+    // Insert payment record (do not silently swallow persistence failures)
     await supaRest('payments', {
       method: 'POST',
       body: {
@@ -336,6 +402,7 @@ export async function handlePaymentRoutes(req, res, url, send) {
       },
     }).catch((err) => {
       console.error(`[PAYMENT] Failed to persist payment ${razorpay_payment_id}: ${err.message}`);
+      throw new AppError(502, 'Could not record payment. Please contact support with your payment ID.', 'PAYMENT_PERSIST_ERROR');
     });
 
     // Mark surprise as paid (keep status as draft until user clicks Publish Your Website, or preserve if already published)
@@ -446,24 +513,72 @@ export async function handlePaymentRoutes(req, res, url, send) {
     const paymentId = paymentEntity?.id;
 
     if (event.event === 'payment.captured' && orderId) {
+      const orderRows = await supaRest(
+        `orders?razorpay_order_id=eq.${encodeURIComponent(orderId)}&select=id,user_id,surprise_id,plan_id,final_amount_paise,currency`
+      ).catch(() => []);
+      const order = orderRows?.[0] || null;
+
+      if (
+        order &&
+        Number.isFinite(Number(paymentEntity?.amount)) &&
+        Number(paymentEntity.amount) !== Number(order.final_amount_paise)
+      ) {
+        console.error(
+          `[WEBHOOK] Amount mismatch for order ${orderId}: expected ${order.final_amount_paise}, got ${paymentEntity.amount}`
+        );
+        return send(400, { error: 'Payment amount mismatch', code: 'AMOUNT_MISMATCH' });
+      }
+
       await supaRest(`orders?razorpay_order_id=eq.${encodeURIComponent(orderId)}`, {
         method: 'PATCH',
         body: { status: 'paid', updated_at: new Date().toISOString() },
       }).catch(() => {});
 
-      const surpriseId = paymentEntity?.notes?.surpriseId;
+      const surpriseId = order?.surprise_id || paymentEntity?.notes?.surpriseId;
+      if (paymentId) {
+        const existingPay = await supaRest(
+          `payments?razorpay_payment_id=eq.${encodeURIComponent(paymentId)}&select=id`
+        ).catch(() => []);
+        if (!Array.isArray(existingPay) || existingPay.length === 0) {
+          await supaRest('payments', {
+            method: 'POST',
+            body: {
+              order_id: order?.id || null,
+              user_id: order?.user_id || null,
+              surprise_id: surpriseId || null,
+              razorpay_order_id: orderId,
+              razorpay_payment_id: paymentId,
+              amount_paise: Number(paymentEntity?.amount ?? order?.final_amount_paise ?? 0),
+              currency: paymentEntity?.currency || order?.currency || 'INR',
+              method: paymentEntity?.method || null,
+              status: 'captured',
+            },
+          }).catch((err) => {
+            console.error(`[WEBHOOK] Failed to persist payment ${paymentId}: ${err.message}`);
+          });
+        }
+      }
+
       if (surpriseId) {
         const existingRows = await supaRest(
-          `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=status`
+          `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=status,plan_id`
         ).catch(() => []);
         const nextStatus = existingRows?.[0]?.status === 'published' ? 'published' : 'draft';
+        const effectivePlanId = normalizePlanId(order?.plan_id || existingRows?.[0]?.plan_id || 'basic');
+        const plan = formatPlanForResponse(DEFAULT_PLAN_MAP[effectivePlanId]);
+        const expiresAt = plan?.validity_days
+          ? new Date(Date.now() + plan.validity_days * 86400_000).toISOString()
+          : null;
+
         await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}`, {
           method: 'PATCH',
           body: {
             is_paid: true,
+            plan_id: effectivePlanId,
             status: nextStatus,
             razorpay_order_id: orderId,
             razorpay_payment_id: paymentId,
+            ...(expiresAt ? { expires_at: expiresAt } : {}),
             updated_at: new Date().toISOString(),
           },
         }).catch((err) => {
@@ -476,6 +591,10 @@ export async function handlePaymentRoutes(req, res, url, send) {
         body: { status: 'failed', updated_at: new Date().toISOString() },
       }).catch(() => {});
     } else if (event.event === 'refund.processed' && paymentId) {
+      const payRows = await supaRest(
+        `payments?razorpay_payment_id=eq.${encodeURIComponent(paymentId)}&select=surprise_id,order_id`
+      ).catch(() => []);
+      const surpriseId = payRows?.[0]?.surprise_id || paymentEntity?.notes?.surpriseId || null;
       await supaRest(`payments?razorpay_payment_id=eq.${encodeURIComponent(paymentId)}`, {
         method: 'PATCH',
         body: { status: 'refunded' },
@@ -484,6 +603,12 @@ export async function handlePaymentRoutes(req, res, url, send) {
         await supaRest(`orders?razorpay_order_id=eq.${encodeURIComponent(orderId)}`, {
           method: 'PATCH',
           body: { status: 'refunded', updated_at: new Date().toISOString() },
+        }).catch(() => {});
+      }
+      if (surpriseId) {
+        await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}`, {
+          method: 'PATCH',
+          body: { is_paid: false, status: 'unpublished', updated_at: new Date().toISOString() },
         }).catch(() => {});
       }
     }

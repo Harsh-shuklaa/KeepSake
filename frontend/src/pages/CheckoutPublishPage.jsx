@@ -2,14 +2,13 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  Building2,
   Check,
   CheckCircle2,
-  CreditCard,
+  ExternalLink,
   Loader2,
   Lock,
-  QrCode,
   Share2,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { KeepsakeLogoMark } from '../components/Navbar';
@@ -28,43 +27,6 @@ const loadRazorpay = () =>
     document.body.appendChild(script);
   });
 
-const POPULAR_BANKS = [
-  'HDFC Bank',
-  'ICICI Bank',
-  'State Bank of India',
-  'Axis Bank',
-];
-
-const QRCodeGraphic = ({ size = 108, label = 'QR code for your Keepsake' }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 108 108"
-    fill="none"
-    aria-label={label}
-  >
-    <rect width="108" height="108" fill="#FFFFFF" />
-    <rect x="8" y="8" width="28" height="28" rx="3" stroke="#25221F" strokeWidth="4" />
-    <rect x="16" y="16" width="12" height="12" fill="#25221F" />
-    <rect x="72" y="8" width="28" height="28" rx="3" stroke="#25221F" strokeWidth="4" />
-    <rect x="80" y="16" width="12" height="12" fill="#25221F" />
-    <rect x="8" y="72" width="28" height="28" rx="3" stroke="#25221F" strokeWidth="4" />
-    <rect x="16" y="80" width="12" height="12" fill="#25221F" />
-    <rect x="46" y="12" width="8" height="8" fill="#25221F" />
-    <rect x="58" y="20" width="8" height="8" fill="#25221F" />
-    <rect x="46" y="34" width="16" height="8" fill="#DFAE9F" />
-    <rect x="12" y="46" width="16" height="8" fill="#25221F" />
-    <rect x="38" y="48" width="12" height="12" fill="#25221F" />
-    <rect x="58" y="48" width="12" height="12" fill="#25221F" />
-    <rect x="78" y="46" width="18" height="8" fill="#25221F" />
-    <rect x="48" y="68" width="10" height="10" fill="#25221F" />
-    <rect x="68" y="68" width="14" height="14" fill="#25221F" />
-    <rect x="88" y="76" width="12" height="12" fill="#DFAE9F" />
-    <rect x="46" y="88" width="16" height="10" fill="#25221F" />
-    <rect x="72" y="90" width="24" height="8" fill="#25221F" />
-  </svg>
-);
-
 const CheckoutPublishPage = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
@@ -78,10 +40,8 @@ const CheckoutPublishPage = () => {
   const [view, setView] = useState(
     searchParams.get('published') === '1' ? 'published' : 'checkout'
   ); // 'checkout' | 'published'
-  const [payMethod, setPayMethod] = useState('upi'); // 'upi' | 'card' | 'netbanking'
-  const [upiId, setUpiId] = useState('');
-  const [selectedBank, setSelectedBank] = useState('HDFC Bank');
   const [processing, setProcessing] = useState(false);
+  const [couponCode, setCouponCode] = useState('');
   const [payError, setPayError] = useState('');
   const [publishedSlug, setPublishedSlug] = useState('');
   const [copied, setCopied] = useState(false);
@@ -120,10 +80,12 @@ const CheckoutPublishPage = () => {
   const plan = getPlanById(GLOBAL_PLANS, planId) || {
     name: 'Premium',
     price_inr: 79,
-    durationLabel: '1 Year',
+    validity_days: 180,
   };
   const priceInr = Number(plan?.price_inr ?? 79);
-  const receiverName = surprise?.receiver_name || surprise?.receiverName || 'Maya';
+  const validityDays = Number(plan?.validity_days || 180);
+  const validityLabel = validityDays >= 365 ? '1 full year' : `${validityDays} days`;
+  const receiverName = surprise?.receiver_name || surprise?.receiverName || 'your special person';
   const giftTitle =
     surprise?.title || `Twenty-Six Candles for ${receiverName}`;
   const activeSlug =
@@ -159,24 +121,28 @@ const CheckoutPublishPage = () => {
   const handlePayAndPublish = async () => {
     setPayError('');
     if (!surpriseId) {
-      setView('published');
+      setPayError('No gift draft selected. Please create or open a draft before checking out.');
       return;
     }
 
     setProcessing(true);
     try {
-      const orderRes = await apiRequest('/api/payments/create-order', {
+      const orderRes = await apiRequest('/api/create-order', {
         method: 'POST',
         auth: true,
-        body: { surpriseId, planId },
+        body: {
+          surpriseId,
+          planId,
+          ...(couponCode.trim() ? { couponCode: couponCode.trim() } : {}),
+        },
       });
 
-      if (orderRes?.alreadyPaid || orderRes?.skipPayment) {
+      if (orderRes?.freeUnlocked || orderRes?.alreadyPaid || orderRes?.skipPayment) {
         const pubRes = await apiRequest(
           `/api/surprises/${encodeURIComponent(surpriseId)}/publish`,
           { method: 'POST', auth: true }
         );
-        setPublishedSlug(pubRes?.slug || pubRes?.surprise?.slug || activeSlug);
+        setPublishedSlug(pubRes?.publicSlug || pubRes?.slug || pubRes?.surprise?.slug || activeSlug);
         setView('published');
         return;
       }
@@ -197,23 +163,24 @@ const CheckoutPublishPage = () => {
           theme: { color: '#25221F' },
           handler: async (response) => {
             try {
-              const verifyRes = await apiRequest('/api/payments/verify', {
+              const verifyRes = await apiRequest('/api/verify-payment', {
                 method: 'POST',
                 auth: true,
                 body: {
                   surpriseId,
+                  planId,
                   razorpay_order_id: response.razorpay_order_id,
                   razorpay_payment_id: response.razorpay_payment_id,
                   razorpay_signature: response.razorpay_signature,
                 },
               });
               let slug = verifyRes?.slug || verifyRes?.surprise?.slug;
-              if (!slug) {
+              if (!slug || verifyRes?.status !== 'published') {
                 const pubRes = await apiRequest(
                   `/api/surprises/${encodeURIComponent(surpriseId)}/publish`,
                   { method: 'POST', auth: true }
                 );
-                slug = pubRes?.slug || pubRes?.surprise?.slug || activeSlug;
+                slug = pubRes?.publicSlug || pubRes?.slug || pubRes?.surprise?.slug || activeSlug;
               }
               setPublishedSlug(slug);
               setView('published');
@@ -336,7 +303,7 @@ const CheckoutPublishPage = () => {
                     {giftTitle}
                   </span>
                   <span className="text-[14px] text-mutedInk">
-                    {plan.name} Plan • 1 Year
+                    {plan.name} Plan • {validityLabel}
                   </span>
                 </div>
               </div>
@@ -362,127 +329,53 @@ const CheckoutPublishPage = () => {
                 </p>
               </div>
 
-              {/* Payment Method Card */}
+              {/* Secure Razorpay Checkout Card */}
               <div className="rounded-2xl bg-white border border-borderWarm p-4 md:p-8 flex flex-col gap-4 md:gap-6 shadow-sm">
                 <div className="flex items-center justify-between">
                   <h2 className="font-serif text-[20px] md:text-[24px] font-medium text-charcoal">
-                    Payment Method
+                    Secure Checkout
                   </h2>
                   <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-mutedInk">
                     <Lock size={14} className="hidden md:inline-block" aria-hidden="true" />
-                    <span className="md:hidden">Encrypted</span>
-                    <span className="hidden md:inline">256-bit Encrypted</span>
+                    <span>Powered by Razorpay</span>
                   </span>
                 </div>
 
-                {/* Method Tabs */}
-                <div className="grid grid-cols-3 gap-1.5 md:gap-2" role="tablist">
-                  {[
-                    { id: 'upi', label: 'UPI / QR', mobileLabel: 'UPI / QR', icon: QrCode },
-                    { id: 'card', label: 'Card', mobileLabel: 'Card', icon: CreditCard },
-                    { id: 'netbanking', label: 'NetBanking', mobileLabel: 'Bank', icon: Building2 },
-                  ].map((tab) => {
-                    const Icon = tab.icon;
-                    const active = payMethod === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setPayMethod(tab.id)}
-                        className={`rounded-lg px-2 md:px-4 py-2 md:py-3 text-[12px] md:text-[13px] font-medium flex items-center justify-center gap-1.5 md:gap-2 transition-colors ${
-                          active
-                            ? 'border-2 border-charcoal bg-canvas text-charcoal'
-                            : 'border border-borderWarm bg-white text-mutedInk hover:text-charcoal'
-                        }`}
-                      >
-                        <Icon size={16} className="hidden md:inline-block" aria-hidden="true" />
-                        <span className="md:hidden">{tab.mobileLabel}</span>
-                        <span className="hidden md:inline">{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* UPI Panel */}
-                {payMethod === 'upi' && (
-                  <div className="flex flex-col gap-2 md:gap-3">
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[13px] font-medium text-charcoal">
-                        <span className="md:hidden">UPI ID</span>
-                        <span className="hidden md:inline">Enter your UPI ID</span>
-                      </span>
-                      <input
-                        type="text"
-                        value={upiId}
-                        onChange={(e) => setUpiId(e.target.value)}
-                        placeholder="you@okicici"
-                        className="rounded-xl border border-[#CCC5C0] bg-canvas px-3.5 py-2.5 md:px-4 md:py-3 text-[16px] text-charcoal placeholder:text-mutedInk/60 focus:outline-none focus:border-charcoal focus:ring-0"
-                      />
-                    </label>
-                    <p className="hidden md:block text-[14px] text-mutedInk">
-                      Works with Google Pay, PhonePe, Paytm, and BHIM UPI.
+                <div className="rounded-xl bg-surfaceLow border border-borderWarm p-4 md:p-5 flex items-start gap-3">
+                  <ShieldCheck size={20} className="text-charcoal shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="text-[14px] leading-[22px] text-mutedInk">
+                    <p className="font-medium text-charcoal">
+                      Pay safely using UPI, Cards, Wallets, or NetBanking
+                    </p>
+                    <p className="mt-1">
+                      When you click Pay below, Razorpay&apos;s encrypted checkout opens directly. We never collect or store your card or UPI details on Keepsake.
                     </p>
                   </div>
-                )}
+                </div>
 
-                {/* Card Panel */}
-                {payMethod === 'card' && (
-                  <div className="flex flex-col gap-3">
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[13px] font-medium text-charcoal">Card Number</span>
-                      <input
-                        type="text"
-                        placeholder="4532 •••• •••• 8910"
-                        className="rounded-xl border border-[#CCC5C0] bg-canvas px-3.5 py-2.5 md:px-4 md:py-3 text-[16px] text-charcoal tabular-nums placeholder:text-mutedInk/60 focus:outline-none focus:border-charcoal focus:ring-0"
-                      />
-                    </label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[13px] font-medium text-charcoal">Expiry</span>
-                        <input
-                          type="text"
-                          placeholder="08 / 29"
-                          className="rounded-xl border border-[#CCC5C0] bg-canvas px-3.5 py-2.5 md:px-4 md:py-3 text-[16px] text-charcoal tabular-nums placeholder:text-mutedInk/60 focus:outline-none focus:border-charcoal focus:ring-0"
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[13px] font-medium text-charcoal">CVV</span>
-                        <input
-                          type="password"
-                          placeholder="•••"
-                          className="rounded-xl border border-[#CCC5C0] bg-canvas px-3.5 py-2.5 md:px-4 md:py-3 text-[16px] text-charcoal tabular-nums placeholder:text-mutedInk/60 focus:outline-none focus:border-charcoal focus:ring-0"
-                        />
-                      </label>
-                    </div>
+                {!surpriseId && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-[13px] text-amber-900">
+                    No gift draft was found in this link.{' '}
+                    <Link to="/create" className="font-semibold underline underline-offset-2">
+                      Create or open a gift draft
+                    </Link>{' '}
+                    to complete checkout.
                   </div>
                 )}
 
-                {/* NetBanking Panel */}
-                {payMethod === 'netbanking' && (
-                  <div className="flex flex-col gap-2">
-                    <span className="text-[13px] font-medium text-charcoal">
-                      Select Popular Bank
-                    </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {POPULAR_BANKS.map((bank) => (
-                        <button
-                          key={bank}
-                          type="button"
-                          onClick={() => setSelectedBank(bank)}
-                          className={`rounded-xl px-4 py-2.5 text-left text-[13px] font-medium transition-colors ${
-                            selectedBank === bank
-                              ? 'border border-charcoal bg-canvas text-charcoal'
-                              : 'border border-borderWarm bg-white text-mutedInk hover:text-charcoal'
-                          }`}
-                        >
-                          {bank}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-mutedInk">
+                    Promo / Coupon Code (Optional)
+                  </span>
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                    placeholder="Enter coupon code"
+                    autoComplete="off"
+                    className="rounded-xl border border-[#CCC5C0] bg-canvas px-4 py-2.5 text-[14px] text-charcoal placeholder:text-mutedInk/60 focus:outline-none focus:border-charcoal"
+                  />
+                </label>
 
                 {payError && (
                   <p className="text-[13px] text-red-700 bg-red-50 border border-red-200 px-3.5 py-2.5 rounded-lg">
@@ -492,7 +385,7 @@ const CheckoutPublishPage = () => {
 
                 <button
                   type="button"
-                  disabled={processing}
+                  disabled={processing || !surpriseId}
                   onClick={handlePayAndPublish}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-stitchAccent text-charcoal px-6 md:px-8 py-3.5 md:py-4 text-[15px] font-medium transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60 disabled:hover:translate-y-0"
                 >
@@ -539,7 +432,7 @@ const CheckoutPublishPage = () => {
                 <ul className="flex flex-col gap-2.5 text-[14px] text-mutedInk">
                   <li className="flex items-center gap-2">
                     <Check size={16} className="text-charcoal shrink-0" aria-hidden="true" />
-                    <span>Live shareable website for 1 full year</span>
+                    <span>Live shareable website for {validityLabel}</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check size={16} className="text-charcoal shrink-0" aria-hidden="true" />
@@ -594,63 +487,47 @@ const CheckoutPublishPage = () => {
               Copy the link below to send via WhatsApp or text, or save the QR code to print inside a physical card.
             </p>
 
-            {/* Share Card with Link + QR */}
-            <div className="w-full rounded-2xl bg-white border border-borderWarm p-5 md:p-8 shadow-sm flex flex-col md:grid md:grid-cols-12 gap-4 md:gap-8 items-center text-left">
-              {/* Mobile QR on top */}
-              <div className="md:hidden p-2.5 rounded-lg bg-canvas border border-borderWarm">
-                <QRCodeGraphic size={96} label={`QR code for ${shortShareUrl}`} />
+            {/* Share Card with Link */}
+            <div className="w-full rounded-2xl bg-white border border-borderWarm p-5 md:p-8 shadow-sm flex flex-col gap-4 text-left">
+              <span className="text-[12px] font-semibold uppercase tracking-[0.8px] text-mutedInk">
+                UNIQUE SHAREABLE LINK
+              </span>
+
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-canvas border border-borderWarm px-3.5 md:px-4 py-2.5 md:py-3">
+                <span className="text-[14px] md:text-[16px] text-charcoal truncate">
+                  <span className="md:hidden">{shortShareUrl}</span>
+                  <span className="hidden md:inline">{fullShareUrl}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="rounded-full bg-charcoal text-white px-3 md:px-4 py-1 md:py-1.5 text-[12px] font-semibold shrink-0 hover:opacity-90 transition"
+                >
+                  {copied ? 'Copied!' : (
+                    <>
+                      <span className="md:hidden">Copy</span>
+                      <span className="hidden md:inline">Copy Link</span>
+                    </>
+                  )}
+                </button>
               </div>
 
-              <div className="w-full md:col-span-8 flex flex-col gap-3 md:gap-4">
-                <span className="hidden md:inline text-[12px] font-semibold uppercase tracking-[0.8px] text-mutedInk">
-                  UNIQUE SHAREABLE LINK
-                </span>
-
-                <div className="flex items-center justify-between gap-2 rounded-lg bg-canvas border border-borderWarm px-3.5 md:px-4 py-2.5 md:py-3">
-                  <span className="text-[14px] md:text-[16px] text-charcoal truncate">
-                    <span className="md:hidden">{shortShareUrl}</span>
-                    <span className="hidden md:inline">{fullShareUrl}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopyLink}
-                    className="rounded-full bg-charcoal text-white px-3 md:px-4 py-1 md:py-1.5 text-[12px] font-semibold shrink-0 hover:opacity-90 transition"
-                  >
-                    {copied ? 'Copied!' : (
-                      <>
-                        <span className="md:hidden">Copy</span>
-                        <span className="hidden md:inline">Copy Link</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleWhatsAppShare}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-stitchAccent text-charcoal px-6 md:px-5 py-3 md:py-2.5 text-[13px] font-medium hover:-translate-y-0.5 transition-transform"
-                  >
-                    <Share2 size={15} aria-hidden="true" />
-                    <span>Share via WhatsApp</span>
-                  </button>
-                  <Link
-                    to={`/s/${activeSlug}`}
-                    className="hidden md:inline-flex items-center justify-center gap-2 rounded-full border border-[#CCC5C0] bg-white px-5 py-2.5 text-[13px] font-medium text-charcoal hover:bg-surfaceLow transition"
-                  >
-                    <span>Open Live Gift</span>
-                  </Link>
-                </div>
-              </div>
-
-              {/* Desktop QR Code Right Column */}
-              <div className="hidden md:flex md:col-span-4 flex-col items-center gap-2 border-l border-borderWarm pl-6">
-                <div className="p-3 rounded-lg bg-canvas border border-borderWarm">
-                  <QRCodeGraphic size={108} label={`QR code for ${shortShareUrl}`} />
-                </div>
-                <span className="text-[12px] font-semibold text-mutedInk">
-                  Scan to open gift
-                </span>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleWhatsAppShare}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-stitchAccent text-charcoal px-6 md:px-5 py-3 md:py-2.5 text-[13px] font-medium hover:-translate-y-0.5 transition-transform"
+                >
+                  <Share2 size={15} aria-hidden="true" />
+                  <span>Share via WhatsApp</span>
+                </button>
+                <Link
+                  to={`/s/${activeSlug}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#CCC5C0] bg-white px-5 py-2.5 text-[13px] font-medium text-charcoal hover:bg-surfaceLow transition"
+                >
+                  <ExternalLink size={15} aria-hidden="true" />
+                  <span>Open Live Gift</span>
+                </Link>
               </div>
             </div>
 

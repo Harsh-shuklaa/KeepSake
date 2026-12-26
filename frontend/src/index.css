@@ -107,3 +107,181 @@
   animation-play-state: paused !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Valentine's Day Stitch Editorial Utilities */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.love-letter-paper-grain {
+  background-image: radial-gradient(rgba(124, 36, 44, 0.04) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+@media (max-width: 639px) {
+  .love-letter-paper-grain {
+    background-size: 20px 20px;
+  }
+}
+
+.love-letter-envelope-flap {
+  transform-origin: top center;
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.love-letter-envelope-open .love-letter-envelope-flap {
+  transform: rotateX(180deg);
+}
+
+.love-letter-envelope-card {
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease;
+}
+
+.love-letter-envelope-open .love-letter-envelope-card {
+  transform: translateY(-44px);
+  opacity: 1;
+}
+
+@media (max-width: 639px) {
+  .love-letter-envelope-open .love-letter-envelope-card {
+    transform: translateY(-28px);
+  }
+}
+
+.our-world-scrapbook-grid {
+  background-image: radial-gradient(rgba(67, 42, 30, 0.06) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+@media (max-width: 639px) {
+  .our-world-scrapbook-grid {
+    background-size: 22px 22px;
+  }
+}
+
+@keyframes midnightSoftGlow {
+  0%, 100% {
+    opacity: 0.45;
+    transform: translate(-50%, 0) scale(1);
+  }
+  50% {
+    opacity: 0.75;
+    transform: translate(-50%, 0) scale(1.04);
+  }
+}
+
+.midnight-champagne-glow {
+  background: radial-gradient(circle, rgba(221, 195, 153, 0.14) 0%, rgba(89, 25, 41, 0.08) 45%, transparent 72%);
+  animation: midnightSoftGlow 6s ease-in-out infinite;
+}
+
+/* Valentine's Day ₹79 Premium Editorial Utilities */
+.royal-paper-grain {
+  background-color: #fbf7f2;
+  background-image:
+    radial-gradient(rgba(197, 164, 109, 0.09) 1px, transparent 0),
+    radial-gradient(rgba(122, 34, 52, 0.04) 1px, transparent 0);
+  background-size: 26px 26px;
+  background-position: 0 0, 13px 13px;
+}
+
+.parisian-paper-texture {
+  background-color: #fbf5ee;
+  background-image:
+    radial-gradient(rgba(116, 46, 56, 0.05) 1px, transparent 0),
+    linear-gradient(to bottom, rgba(168, 132, 118, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px, 100% 28px;
+}
+
+.parisian-airmail-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #8b2635 0px,
+    #8b2635 12px,
+    #fbf5ee 12px,
+    #fbf5ee 22px,
+    #2f4b7c 22px,
+    #2f4b7c 34px,
+    #fbf5ee 34px,
+    #fbf5ee 44px
+  );
+}
+
+@keyframes cassetteReelSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cassette-reel-spinning {
+  animation: cassetteReelSpin 3.4s linear infinite;
+}
+
+.golden-hour-glow {
+  background:
+    radial-gradient(circle at 75% 18%, rgba(226, 112, 48, 0.22) 0%, rgba(242, 185, 138, 0.14) 36%, transparent 70%),
+    radial-gradient(circle at 18% 72%, rgba(201, 90, 42, 0.12) 0%, transparent 55%);
+}
+
+.golden-film-perforations {
+  background-image: radial-gradient(circle, #2a1d17 3px, transparent 3.5px);
+  background-size: 20px 14px;
+}
+
+/* Valentine's Day ₹99 Signature Collection Utilities */
+.cinema-slate-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #110d0f 0px,
+    #110d0f 16px,
+    #e1c293 16px,
+    #e1c293 32px
+  );
+}
+
+@keyframes enchantedTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.enchanted-star-twinkle {
+  animation: enchantedTwinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes enchantedFlutter {
+  0%, 100% {
+    transform: translateY(0px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(4deg);
+  }
+}
+
+.enchanted-butterfly {
+  animation: enchantedFlutter 4.4s ease-in-out infinite;
+}
+
+.enchanted-celestial-bg {
+  background:
+    radial-gradient(circle at 22% 16%, rgba(209, 188, 255, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 78% 28%, rgba(243, 181, 209, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 52% 82%, rgba(162, 201, 254, 0.12) 0%, transparent 50%),
+    #0c1225;
+}

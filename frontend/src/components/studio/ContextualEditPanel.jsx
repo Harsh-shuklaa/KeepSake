@@ -31,10 +31,11 @@ import { formatInr } from '../../lib/pricing';
 const TEXT_COLOR_SWATCHES = [
   { label: 'Default', value: '' },
   { label: 'Charcoal', value: '#25221F' },
-  { label: 'Rose', value: '#7A1631' },
-  { label: 'Lavender', value: '#5B4B8A' },
-  { label: 'Gold', value: '#9A7A3E' },
-  { label: 'Ivory', value: '#FAF6EE' },
+  { label: 'Burgundy', value: '#7C242C' },
+  { label: 'Terracotta', value: '#A03E3C' },
+  { label: 'Champagne', value: '#DDC399' },
+  { label: 'Blush Rose', value: '#FAB4C1' },
+  { label: 'Ivory', value: '#EDDFE2' },
 ];
 
 const BG_COLOR_SWATCHES = [
@@ -518,16 +519,7 @@ export default function ContextualEditPanel({
               )}
             </button>
 
-            <button
-            type="button"
-            onClick={() => onSelectElement?.({ type: 'photos-manager', label: 'All Photos' })}
-            className="w-full py-2 px-3 rounded-xl bg-surfaceLow border border-borderWarm text-xs font-semibold text-charcoal hover:border-charcoal transition inline-flex items-center justify-center gap-1.5"
-          >
-            <ImageIcon size={13} className="text-roseAccent" />
-            Manage All Photos ({photos.filter((p) => p && (typeof p === 'string' ? p : p.url || p.src)).length}/{maxPhotos}) · Bulk Upload
-          </button>
-
-          {photoUrl && (
+            {photoUrl && (
               <>
                 <button
                   type="button"

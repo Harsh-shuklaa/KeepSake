@@ -19,6 +19,15 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { VALENTINE_TEMPLATE_MAP } from '../../../lib/valentineTemplates';
+import TheLoveLetterTemplate from './TheLoveLetterTemplate';
+import OurLittleWorldTemplate from './OurLittleWorldTemplate';
+import MidnightRomanceTemplate from './MidnightRomanceTemplate';
+import TheRoyalRomanceTemplate from './TheRoyalRomanceTemplate';
+import TheParisianLoveStoryTemplate from './TheParisianLoveStoryTemplate';
+import TheGoldenHourTemplate from './TheGoldenHourTemplate';
+import TheLoveVaultTemplate from './TheLoveVaultTemplate';
+import TheCinematicUsTemplate from './TheCinematicUsTemplate';
+import TheEnchantedUniverseTemplate from './TheEnchantedUniverseTemplate';
 
 const svgUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg.trim())}`;
 
@@ -781,6 +790,204 @@ export const ValentineTemplateThumbnail = ({ templateSlug }) => {
     );
   }
 
+  if (templateSlug === 'valentine-the-love-letter') {
+    return (
+      <div className="w-full h-full bg-[#FDF9F3] p-4 flex flex-col justify-between relative overflow-hidden">
+        <div className="flex items-center justify-between text-[9px] font-semibold uppercase tracking-widest text-[#7C242C]">
+          <span>No. 01</span>
+          <span>14 Feb</span>
+        </div>
+        <div className="flex items-center justify-center gap-2 my-auto">
+          <img
+            src="/valentine-stitch/love_letter_1.jpg"
+            alt="The Love Letter preview"
+            className="w-20 h-28 object-cover rounded-[2px] border border-[#DCC0C0] shadow-sm -rotate-3"
+          />
+          <div className="bg-white border border-[#DCC0C0] p-2.5 rounded-[2px] shadow-sm flex flex-col items-center gap-1 rotate-2">
+            <div className="w-6 h-6 rounded-full bg-[#7C242C] flex items-center justify-center">
+              <Heart size={10} className="text-white fill-white" />
+            </div>
+            <span className="font-serif italic text-[11px] text-[#1C1C18]">A Letter For You</span>
+          </div>
+          <img
+            src="/valentine-stitch/love_letter_2.jpg"
+            alt="The Love Letter preview 2"
+            className="w-20 h-28 object-cover rounded-[2px] border border-[#DCC0C0] shadow-sm rotate-3"
+          />
+        </div>
+        <div className="text-center text-[10px] font-serif italic text-[#564242]">
+          Wax-seal stationery · 6 photos
+        </div>
+      </div>
+    );
+  }
+
+  if (templateSlug === 'valentine-our-little-world') {
+    return (
+      <div className="w-full h-full bg-[#FDF9F4] our-world-scrapbook-grid p-4 flex items-center justify-center -space-x-2 relative overflow-hidden">
+        {[
+          { src: '/valentine-stitch/world_1.jpg', cls: '-rotate-6', tape: '#F8DCE0' },
+          { src: '/valentine-stitch/world_2.jpg', cls: 'rotate-2 z-10 scale-105', tape: '#FFDAD7' },
+          { src: '/valentine-stitch/world_3.jpg', cls: 'rotate-6', tape: '#F8DCE0' },
+        ].map((item, i) => (
+          <div
+            key={i}
+            className={`bg-white p-1.5 pb-4 rounded-[2px] shadow-md border border-[#D4C3BD] w-24 ${item.cls}`}
+          >
+            <div className="w-10 h-2 mx-auto -mt-2.5 mb-1 rounded-[1px]" style={{ backgroundColor: item.tape }} />
+            <img src={item.src} alt="Our Little World preview" className="w-full h-20 object-cover" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (templateSlug === 'valentine-midnight-romance') {
+    return (
+      <div className="w-full h-full bg-[#181214] p-3 flex flex-col justify-between relative overflow-hidden">
+        <div className="text-[9px] font-mono uppercase tracking-widest text-[#DDC399] flex items-center justify-between">
+          <span>Issue 03</span>
+          <span>Midnight</span>
+        </div>
+        <div className="relative rounded-[2px] overflow-hidden border border-[#514345] h-28 my-1">
+          <img
+            src="/valentine-stitch/midnight_hero.jpg"
+            alt="Midnight Romance preview"
+            className="w-full h-full object-cover opacity-90"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#181214] via-transparent to-transparent" />
+          <p className="absolute bottom-1.5 inset-x-2 text-center font-serif italic text-xs text-[#EDDFE2]">
+            You Are My Favourite Story
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {['/valentine-stitch/midnight_1.jpg', '/valentine-stitch/midnight_2.jpg', '/valentine-stitch/midnight_3.jpg'].map((src, i) => (
+            <img key={i} src={src} alt="" className="w-full h-10 object-cover border border-[#514345] rounded-[1px]" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (templateSlug === 'valentine-the-royal-romance') {
+    return (
+      <div className="w-full h-full bg-[#FBF7F2] royal-paper-grain p-3 flex flex-col justify-between relative overflow-hidden border border-[#E6D5B8]">
+        <div className="flex items-center justify-between text-[9px] font-medium uppercase tracking-widest text-[#7A2234]">
+          <span>Royal Edition</span>
+          <span>₹79</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 my-1.5">
+          {['/valentine-stitch/love_letter_6.jpg', '/valentine-stitch/love_letter_1.jpg', '/valentine-stitch/love_letter_4.jpg'].map((src, i) => (
+            <img key={i} src={src} alt="" className="w-full h-24 object-cover rounded-[2px] border border-[#C5A46D]/60" />
+          ))}
+        </div>
+        <div className="text-center text-[10px] font-serif italic text-[#6E1E2E]">
+          The Royal Romance · 12 Photos
+        </div>
+      </div>
+    );
+  }
+
+  if (templateSlug === 'valentine-the-parisian-love-story') {
+    return (
+      <div className="w-full h-full bg-[#FBF5EE] parisian-paper-texture flex flex-col justify-between relative overflow-hidden">
+        <div className="w-full h-1.5 parisian-airmail-stripe" />
+        <div className="p-3 flex items-center justify-center gap-2 my-auto">
+          <img src="/valentine-stitch/love_letter_2.jpg" alt="" className="w-24 h-20 object-cover rounded-[2px] border border-[#D6BCB5] -rotate-2" />
+          <div className="w-14 h-16 border border-dashed border-[#7A2332] bg-[#FBE8EC] rounded-[2px] flex flex-col items-center justify-center rotate-3">
+            <span className="text-[7px] font-semibold uppercase tracking-widest text-[#7A2332]">Paris</span>
+            <Heart size={12} className="text-[#7A2332] fill-[#7A2332] my-0.5" />
+            <span className="text-[7px] text-[#6E4B45]">₹79</span>
+          </div>
+        </div>
+        <div className="pb-2 text-center text-[10px] font-serif italic text-[#7A2332]">
+          Bonjour, Mon Amour · 12 Cartes
+        </div>
+      </div>
+    );
+  }
+
+  if (templateSlug === 'valentine-the-golden-hour') {
+    return (
+      <div className="w-full h-full bg-[#FBF4EA] golden-hour-glow flex flex-col justify-between relative overflow-hidden">
+        <div className="w-full h-2 bg-[#2B1D16] golden-film-perforations" />
+        <div className="p-3 flex flex-col gap-1.5">
+          <div className="relative h-20 rounded-[2px] overflow-hidden border border-[#D6B99F]">
+            <img src="/valentine-stitch/world_5.jpg" alt="" className="w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#1F140E]/80 to-transparent flex items-end p-1.5">
+              <span className="font-serif text-[11px] font-semibold text-[#FBF4EA]">The Golden Hour</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {['/valentine-stitch/world_1.jpg', '/valentine-stitch/world_2.jpg', '/valentine-stitch/world_6.jpg'].map((src, i) => (
+              <img key={i} src={src} alt="" className="w-full h-9 object-cover rounded-[1px] border border-[#DEC6B0]" />
+            ))}
+          </div>
+        </div>
+        <div className="w-full h-2 bg-[#2B1D16] golden-film-perforations" />
+      </div>
+    );
+  }
+
+  if (templateSlug === 'valentine-the-love-vault') {
+    return (
+      <div className="w-full h-full bg-[#151214] p-3 flex flex-col justify-between relative overflow-hidden border border-[#E7C185]/35">
+        <div className="flex items-center justify-between text-[9px] font-mono uppercase tracking-widest text-[#E7C185]">
+          <span>Vault 099</span>
+          <span>₹99</span>
+        </div>
+        <div className="flex items-center justify-center my-auto">
+          <div className="w-20 h-20 rounded-full border-2 border-[#E7C185] bg-[#5E1224]/70 flex flex-col items-center justify-center shadow-[0_0_24px_rgba(231,193,133,0.3)]">
+            <span className="font-serif text-xs text-[#E8E0E3]">Love Vault</span>
+            <span className="text-[8px] font-mono text-[#E7C185] uppercase">Signature</span>
+          </div>
+        </div>
+        <div className="text-center text-[9px] font-mono text-[#FFB2BB] uppercase tracking-wider">
+          15 Photos · Quiz · Voice · Video
+        </div>
+      </div>
+    );
+  }
+
+  if (templateSlug === 'valentine-the-cinematic-us') {
+    return (
+      <div className="w-full h-full bg-[#161214] flex flex-col justify-between relative overflow-hidden">
+        <div className="w-full h-2 cinema-slate-stripe" />
+        <div className="p-3 flex flex-col gap-1.5">
+          <div className="relative h-20 rounded-[2px] overflow-hidden border border-[#E1C293]/40">
+            <img src="/valentine-stitch/midnight_hero.jpg" alt="" className="w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#110D0F]/85 to-transparent flex items-end p-2">
+              <span className="font-serif text-[11px] tracking-widest uppercase text-[#E1C293]">The Cinematic Us</span>
+            </div>
+          </div>
+          <div className="text-center text-[9px] font-mono text-[#FFB3B5] uppercase">
+            15 Frames · Trivia · Video
+          </div>
+        </div>
+        <div className="w-full h-2 cinema-slate-stripe" />
+      </div>
+    );
+  }
+
+  if (templateSlug === 'valentine-the-enchanted-universe') {
+    return (
+      <div className="w-full h-full enchanted-celestial-bg p-3 flex flex-col justify-between relative overflow-hidden border border-[#D1BCFF]/30">
+        <div className="flex items-center justify-between text-[9px] uppercase tracking-widest text-[#A2C9FE]">
+          <span>Celestial</span>
+          <span>₹99</span>
+        </div>
+        <div className="text-center my-auto space-y-1">
+          <Sparkles size={20} className="mx-auto text-[#F3B5D1]" />
+          <p className="font-serif text-sm text-[#DCE1FC]">The Enchanted Universe</p>
+          <p className="text-[9px] text-[#D1BCFF]">Constellation · 12 Stars</p>
+        </div>
+        <div className="text-center text-[9px] text-[#F3B5D1] uppercase tracking-wider">
+          Voice · Video · Starlight
+        </div>
+      </div>
+    );
+  }
+
   // valentine-love-polaroids
   return (
     <div className="w-full h-full bg-[#FAF4F0] p-4 flex items-center justify-center -space-x-2">
@@ -821,6 +1028,24 @@ export const ValentineTemplateRenderer = ({
   const musicUrl = cfg.musicUrl || '';
 
   switch (templateSlug) {
+    case 'valentine-the-love-vault':
+      return <TheLoveVaultTemplate surprise={surprise} isPreview={isPreview} />;
+    case 'valentine-the-cinematic-us':
+      return <TheCinematicUsTemplate surprise={surprise} isPreview={isPreview} />;
+    case 'valentine-the-enchanted-universe':
+      return <TheEnchantedUniverseTemplate surprise={surprise} isPreview={isPreview} />;
+    case 'valentine-the-royal-romance':
+      return <TheRoyalRomanceTemplate surprise={surprise} isPreview={isPreview} />;
+    case 'valentine-the-parisian-love-story':
+      return <TheParisianLoveStoryTemplate surprise={surprise} isPreview={isPreview} />;
+    case 'valentine-the-golden-hour':
+      return <TheGoldenHourTemplate surprise={surprise} isPreview={isPreview} />;
+    case 'valentine-the-love-letter':
+      return <TheLoveLetterTemplate surprise={surprise} isPreview={isPreview} />;
+    case 'valentine-our-little-world':
+      return <OurLittleWorldTemplate surprise={surprise} isPreview={isPreview} />;
+    case 'valentine-midnight-romance':
+      return <MidnightRomanceTemplate surprise={surprise} isPreview={isPreview} />;
     case 'valentine-reasons-i-love-you':
       return <ReasonsILoveYouTemplate data={mergedData} photos={photos} />;
     case 'valentine-romantic-universe':

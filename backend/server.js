@@ -25,9 +25,9 @@ const server = http.createServer(async (req, res) => {
 
   const origin = env.corsOrigins.includes('*')
     ? '*'
-    : env.corsOrigins.includes(req.headers.origin)
+    : req.headers.origin && env.corsOrigins.includes(req.headers.origin)
       ? req.headers.origin
-      : env.corsOrigins[0];
+      : null;
 
   const send = (status, data) => sendJson(res, status, data, origin);
 

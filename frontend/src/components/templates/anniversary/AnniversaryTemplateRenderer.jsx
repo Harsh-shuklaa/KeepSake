@@ -7,6 +7,10 @@ import OurJourneyTemplate from './OurJourneyTemplate';
 import OurBeautifulBeginningTemplate from './OurBeautifulBeginningTemplate';
 import AJourneyOfTogethernessTemplate from './AJourneyOfTogethernessTemplate';
 import ForeverOurFavouriteCoupleTemplate from './ForeverOurFavouriteCoupleTemplate';
+import TheEternalLoveStoryTemplate from './TheEternalLoveStoryTemplate';
+import StarlitVowsTemplate from './StarlitVowsTemplate';
+import PressedBotanicalsTemplate from './PressedBotanicalsTemplate';
+import OurLoveFilmTemplate from './OurLoveFilmTemplate';
 import { ANNIVERSARY_TEMPLATE_MAP } from '../../../lib/anniversaryTemplates';
 
 const COMPONENT_MAP = {
@@ -18,6 +22,10 @@ const COMPONENT_MAP = {
   'our-beautiful-beginning': OurBeautifulBeginningTemplate,
   'a-journey-of-togetherness': AJourneyOfTogethernessTemplate,
   'forever-our-favourite-couple': ForeverOurFavouriteCoupleTemplate,
+  'the-eternal-love-story': TheEternalLoveStoryTemplate,
+  'starlit-vows': StarlitVowsTemplate,
+  'pressed-botanicals': PressedBotanicalsTemplate,
+  'our-love-film': OurLoveFilmTemplate,
 };
 
 export const AnniversaryTemplateRenderer = ({ templateSlug, content = {}, isPreview = false }) => {

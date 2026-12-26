@@ -14,7 +14,7 @@ import {
 } from '../lib/og.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const defaultDistIndex = path.resolve(__dirname, '../../../valentine/dist/index.html');
+const defaultDistIndex = path.resolve(__dirname, '../../../frontend/dist/index.html');
 
 function readFrontendIndexHtml() {
   const candidate = env.frontendDistDir

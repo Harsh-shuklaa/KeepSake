@@ -5,7 +5,10 @@ import {
 } from '../config/pricing.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
 import { supaRest } from '../lib/supabaseAdmin.js';
-import { requireAuth } from '../middleware/auth.js';
+import { optionalAuth, requireAuth } from '../middleware/auth.js';
+
+const FOUNDER_COUPON_CODE = 'CEOOFKEEPSAKE';
+const FOUNDER_EMAIL = 'harsh9468121516@gmail.com';
 
 export async function handleCatalogRoutes(req, res, url, query, send) {
   if (req.method === 'GET' && url === '/api/plans') {
@@ -82,6 +85,26 @@ export async function handleCatalogRoutes(req, res, url, query, send) {
     const code = sanitizeText(body.code).toUpperCase();
     const planId = normalizePlanId(body.planId || 'basic', { strict: true });
     if (!code) throw new AppError(400, 'Coupon code is required', 'VALIDATION_ERROR');
+
+    if (code === FOUNDER_COUPON_CODE) {
+      const user = await optionalAuth(req);
+      const email = String(user?.email || '').trim().toLowerCase();
+      if (!email || email !== FOUNDER_EMAIL) {
+        throw new AppError(403, 'This coupon is restricted to an authorized account.', 'COUPON_RESTRICTED');
+      }
+      const plans = await supaRest(`plans?id=eq.${encodeURIComponent(planId)}&select=*`).catch(() => []);
+      const plan = plans?.[0] || DEFAULT_PLAN_MAP[planId];
+      if (!plan) throw new AppError(404, 'Plan not found', 'NOT_FOUND');
+      return send(200, {
+        valid: true,
+        code: 'CEOofKeepsake',
+        planId,
+        grossAmountPaise: plan.price_paise,
+        discountPaise: plan.price_paise,
+        finalAmountPaise: 0,
+        lifetimeFree: true,
+      });
+    }
 
     const [coupons, plans] = await Promise.all([
       supaRest(`coupons?code=eq.${encodeURIComponent(code)}&is_active=eq.true&select=*`).catch(() => []),

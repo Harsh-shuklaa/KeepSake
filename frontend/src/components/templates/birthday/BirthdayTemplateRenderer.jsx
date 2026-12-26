@@ -4,6 +4,9 @@ import MemoryScrapbookTemplate from './MemoryScrapbookTemplate';
 import SurpriseBoxTemplate from './SurpriseBoxTemplate';
 import BirthdayMemoriesTemplate from './BirthdayMemoriesTemplate';
 import BirthdayCelebrationTemplate from './BirthdayCelebrationTemplate';
+import TheBirthdayBoxTemplate from './TheBirthdayBoxTemplate';
+import TheDreamGalleryTemplate from './TheDreamGalleryTemplate';
+import TheEnchantedGardenTemplate from './TheEnchantedGardenTemplate';
 import { BIRTHDAY_TEMPLATE_MAP } from '../../../lib/birthdayTemplates';
 
 const COMPONENT_MAP = {
@@ -12,6 +15,9 @@ const COMPONENT_MAP = {
   'birthday-surprise-box': SurpriseBoxTemplate,
   'birthday-memories': BirthdayMemoriesTemplate,
   'birthday-celebration': BirthdayCelebrationTemplate,
+  'birthday-box': TheBirthdayBoxTemplate,
+  'birthday-dream-gallery': TheDreamGalleryTemplate,
+  'birthday-enchanted-garden': TheEnchantedGardenTemplate,
 };
 
 export const BirthdayTemplateRenderer = ({ templateSlug, content = {}, isPreview = false }) => {

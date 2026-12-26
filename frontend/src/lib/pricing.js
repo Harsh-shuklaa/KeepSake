@@ -253,6 +253,10 @@ export const getTemplatePlanAvailability = (template = {}, plans = GLOBAL_PLANS)
     minPlanId = normalizePlanId(explicitMin);
   } else if (explicitList && explicitList.length > 0 && !explicitList.includes('basic')) {
     minPlanId = explicitList.includes('premium') ? 'premium' : 'ultimate';
+  } else if (Number(template?.price_paise) >= 9900) {
+    minPlanId = 'ultimate';
+  } else if (Number(template?.price_paise) >= 7900) {
+    minPlanId = 'premium';
   }
 
   const availablePlans =

@@ -6,7 +6,7 @@ import Footer from '../components/Footer';
 import { apiRequest } from '../lib/apiClient';
 import { VALENTINE_TEMPLATES, VALENTINE_TEMPLATE_CATEGORIES } from '../lib/valentineTemplates';
 import { ValentineTemplateThumbnail } from '../components/templates/valentine/ValentineTemplateRenderer';
-import { STARTING_PRICE_INR } from '../lib/pricing';
+import { getTemplatePlanAvailability } from '../lib/pricing';
 import { PlanBadgesInline } from '../components/pricing/GlobalPricingSection';
 
 const ValentineTemplatesPage = () => {
@@ -119,7 +119,7 @@ const ValentineTemplatesPage = () => {
                       {category}
                     </span>
                     <span className="absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-bold bg-[#2D0A14] text-[#FDF8F5]">
-                      From ₹{STARTING_PRICE_INR}
+                      {getTemplatePlanAvailability(tpl).badgeLabel}
                     </span>
                   </div>
 

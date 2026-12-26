@@ -10,6 +10,26 @@ const UNLOCK_TOKEN_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 // Per (IP + slug) failed attempt state.
 // Note: In multi-instance deployments, back this with the `public.passcode_attempts` table.
 const attemptStore = new Map();
+const MAX_ATTEMPT_ENTRIES = 10_000;
+
+const pruneAttemptStore = (now) => {
+  for (const [key, entry] of attemptStore.entries()) {
+    const lockExpired = !entry.lockedUntil || entry.lockedUntil <= now;
+    const windowExpired = now - entry.windowStart > WINDOW_MS;
+    if (lockExpired && windowExpired) {
+      attemptStore.delete(key);
+    }
+  }
+  if (attemptStore.size > MAX_ATTEMPT_ENTRIES) {
+    const excess = attemptStore.size - MAX_ATTEMPT_ENTRIES;
+    let removed = 0;
+    for (const key of attemptStore.keys()) {
+      attemptStore.delete(key);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
+};
 
 export const getClientIp = (req) =>
   req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
@@ -46,6 +66,9 @@ export function assertPasscodeNotLocked(req, slug) {
 export function recordFailedPasscodeAttempt(req, slug) {
   const key = getAttemptKey(req, slug);
   const now = Date.now();
+  if (attemptStore.size > MAX_ATTEMPT_ENTRIES) {
+    pruneAttemptStore(now);
+  }
   const current = attemptStore.get(key);
 
   let entry;

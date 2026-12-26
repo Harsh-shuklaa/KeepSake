@@ -94,10 +94,28 @@ test('Public templates endpoints return aesthetic templates', async () => {
   }
 });
 
-test('Valentine templates catalog has 5 unique designs and payload validation preserves templateContent', () => {
-  assert.equal(VALENTINE_TEMPLATES.length, 5);
+test('Valentine templates catalog has 14 unique designs (3 ₹49 + 3 ₹79 + 3 ₹99 + 5 classic) and payload validation preserves templateContent', () => {
+  assert.equal(VALENTINE_TEMPLATES.length, 14);
   const layouts = new Set(VALENTINE_TEMPLATES.map((t) => t.layout_configuration.layout));
-  assert.equal(layouts.size, 5);
+  assert.equal(layouts.size, 14);
+  for (const slug of ['valentine-the-love-letter', 'valentine-our-little-world', 'valentine-midnight-romance']) {
+    const found = VALENTINE_TEMPLATES.find((t) => t.slug === slug);
+    assert.ok(found, `Missing Stitch ₹49 template: ${slug}`);
+    assert.equal(found.price_paise, 4900, `${slug} must be priced at ₹49`);
+    assert.equal(found.tier, 'mini', `${slug} must be in basic/mini ₹49 tier`);
+  }
+  for (const slug of ['valentine-the-royal-romance', 'valentine-the-parisian-love-story', 'valentine-the-golden-hour']) {
+    const found = VALENTINE_TEMPLATES.find((t) => t.slug === slug);
+    assert.ok(found, `Missing ₹79 Premium template: ${slug}`);
+    assert.equal(found.price_paise, 7900, `${slug} must be priced at ₹79`);
+    assert.equal(found.tier, 'premium', `${slug} must be in premium ₹79 tier`);
+  }
+  for (const slug of ['valentine-the-love-vault', 'valentine-the-cinematic-us', 'valentine-the-enchanted-universe']) {
+    const found = VALENTINE_TEMPLATES.find((t) => t.slug === slug);
+    assert.ok(found, `Missing ₹99 Signature template: ${slug}`);
+    assert.equal(found.price_paise, 9900, `${slug} must be priced at ₹99`);
+    assert.equal(found.tier, 'ultimate', `${slug} must be in ultimate ₹99 tier`);
+  }
   for (const vt of VALENTINE_TEMPLATES) {
     assert.ok(Array.isArray(vt.customization_options?.fields) && vt.customization_options.fields.length > 0);
   }

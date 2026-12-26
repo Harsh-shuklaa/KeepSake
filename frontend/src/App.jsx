@@ -1,48 +1,44 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
 
-// SaaS Pages
-import LandingPage from './pages/LandingPage';
-import OccasionsPage from './pages/OccasionsPage';
-import OccasionDetailPage from './pages/OccasionDetailPage';
-import BirthdayLandingPage from './pages/BirthdayLandingPage';
-import BirthdayTemplatesPage from './pages/BirthdayTemplatesPage';
-import BestFriendLandingPage from './pages/BestFriendLandingPage';
-import BestFriendTemplatesPage from './pages/BestFriendTemplatesPage';
-import AnniversaryLandingPage from './pages/AnniversaryLandingPage';
-import AnniversaryTemplatesPage from './pages/AnniversaryTemplatesPage';
-import ValentineLandingPage from './pages/ValentineLandingPage';
-import ValentineTemplatesPage from './pages/ValentineTemplatesPage';
-import ExploreTemplates from './pages/ExploreTemplates';
-import TemplatePreview from './pages/TemplatePreview';
-import CreateSurprise from './pages/CreateSurprise';
-import AuthPage from './pages/AuthPage';
-import UserDashboard from './pages/UserDashboard';
-import MyGiftsPage from './pages/MyGiftsPage';
-import CheckoutPublishPage from './pages/CheckoutPublishPage';
-import HowItWorksPricingPage from './pages/HowItWorksPricingPage';
-import AdminDashboard from './pages/AdminDashboard';
-import SharedSurprise from './pages/SharedSurprise';
-import InfoPage from './pages/InfoPage';
+// SaaS Pages (route-level code splitting for faster initial load)
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const OccasionsPage = lazy(() => import('./pages/OccasionsPage'));
+const OccasionDetailPage = lazy(() => import('./pages/OccasionDetailPage'));
+const BirthdayLandingPage = lazy(() => import('./pages/BirthdayLandingPage'));
+const BestFriendLandingPage = lazy(() => import('./pages/BestFriendLandingPage'));
+const AnniversaryLandingPage = lazy(() => import('./pages/AnniversaryLandingPage'));
+const ValentineLandingPage = lazy(() => import('./pages/ValentineLandingPage'));
+const ExploreTemplates = lazy(() => import('./pages/ExploreTemplates'));
+const TemplatePreview = lazy(() => import('./pages/TemplatePreview'));
+const CreateSurprise = lazy(() => import('./pages/CreateSurprise'));
+const AuthPage = lazy(() => import('./pages/AuthPage'));
+const UserDashboard = lazy(() => import('./pages/UserDashboard'));
+const MyGiftsPage = lazy(() => import('./pages/MyGiftsPage'));
+const CheckoutPublishPage = lazy(() => import('./pages/CheckoutPublishPage'));
+const HowItWorksPricingPage = lazy(() => import('./pages/HowItWorksPricingPage'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const SharedSurprise = lazy(() => import('./pages/SharedSurprise'));
+const InfoPage = lazy(() => import('./pages/InfoPage'));
 
-// Preserved Legacy Gift Routes (Mtto Experience)
-import Layout from './components/Layout';
-import Welcome from './pages/Welcome';
-import Proposal from './pages/Proposal';
-import NameInput from './pages/NameInput';
-import PreferencesForm from './pages/PreferencesForm';
-import FinalPage from './pages/FinalPage';
-import DateSelection from './pages/DateSelection';
-import LoveQuizPage from './pages/LoveQuizPage';
-import SecretPage from './pages/SecretPage';
+const RouteLoader = () => (
+  <div className="min-h-screen flex items-center justify-center bg-canvas text-charcoal">
+    <div className="flex flex-col items-center gap-3">
+      <div className="w-8 h-8 rounded-full border-2 border-charcoal/20 border-t-charcoal animate-spin" aria-hidden="true" />
+      <span className="text-sm text-mutedInk">Loading…</span>
+    </div>
+  </div>
+);
 
 function App() {
   return (
     <AuthProvider>
       <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <AnimatedRoutes />
+        <Suspense fallback={<RouteLoader />}>
+          <AnimatedRoutes />
+        </Suspense>
       </Router>
     </AuthProvider>
   );
@@ -94,16 +90,6 @@ const AnimatedRoutes = () => {
         <Route path="/surprise/:slug" element={<SharedSurprise />} />
         <Route path="/s/:id" element={<SharedSurprise />} />
         <Route path="/info/:page" element={<InfoPage />} />
-
-        {/* Preserved Personal Gift Routes */}
-        <Route path="/mtto" element={<Layout><Welcome /></Layout>} />
-        <Route path="/name" element={<Layout><NameInput /></Layout>} />
-        <Route path="/proposal" element={<Layout><Proposal /></Layout>} />
-        <Route path="/love-quiz" element={<Layout><LoveQuizPage /></Layout>} />
-        <Route path="/date-selection" element={<Layout><DateSelection /></Layout>} />
-        <Route path="/secret-moon" element={<Layout><SecretPage /></Layout>} />
-        <Route path="/preferences" element={<Layout><PreferencesForm /></Layout>} />
-        <Route path="/final" element={<Layout><FinalPage /></Layout>} />
       </Routes>
     </AnimatePresence>
   );

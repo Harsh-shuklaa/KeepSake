@@ -44,5 +44,8 @@ export const env = {
   frontendDistDir: (process.env.FRONTEND_DIST_DIR || '').trim(),
   maxVoiceNoteBytes: Math.max(256 * 1024, Number(process.env.MAX_VOICE_NOTE_BYTES) || 5 * 1024 * 1024),
   maxVoiceNoteSec: Math.max(15, Number(process.env.MAX_VOICE_NOTE_SEC) || 120),
-  unlockTokenSecret: (process.env.UNLOCK_TOKEN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'dev-unlock-token-secret').trim(),
+  unlockTokenSecret: (
+    process.env.UNLOCK_TOKEN_SECRET ||
+    (process.env.NODE_ENV === 'production' ? '' : process.env.SUPABASE_SERVICE_ROLE_KEY || 'dev-unlock-token-secret')
+  ).trim(),
 };

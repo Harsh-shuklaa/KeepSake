@@ -2240,6 +2240,7 @@ const CreateSurprise = () => {
                   selectedElement,
                   onSelectElement: setSelectedElement,
                   onClearSelection: () => setSelectedElement(null),
+                  updateField: handleTemplateFieldChange,
                 }}
               />
             </div>

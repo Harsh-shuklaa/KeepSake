@@ -22,9 +22,9 @@ export const assertSurpriseOwnerOrGuest = (surprise, user, guestSessionId) => {
     return { mode: 'user', userId: user.id };
   }
 
-  // Guest-created draft (user_id is null)
+  // Guest-created draft (user_id is null) — require matching stored guestSessionId
   const storedGuestId = surprise.config?.guestSessionId || null;
-  if (guestSessionId && (!storedGuestId || storedGuestId === guestSessionId)) {
+  if (guestSessionId && storedGuestId && storedGuestId === guestSessionId) {
     return { mode: 'guest', guestSessionId };
   }
 

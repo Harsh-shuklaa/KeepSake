@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { env } from '../config/env.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
 import { supaRest } from '../lib/supabaseAdmin.js';
 import { assertSurpriseOwnerOrGuest, extractGuestSessionId } from '../lib/surpriseAccess.js';
@@ -331,6 +332,62 @@ export async function handleSurpriseRoutes(req, res, url, send) {
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.trim()) ? val.trim() : null);
 
+const isPrivateOrLocalHost = (hostname) => {
+  const h = String(hostname || '').toLowerCase();
+  return (
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h === '::1' ||
+    h === '0.0.0.0' ||
+    h.startsWith('10.') ||
+    h.startsWith('192.168.') ||
+    h.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
+    h.endsWith('.local') ||
+    h.endsWith('.internal')
+  );
+};
+
+const isAllowedPhotoDownloadUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  if (isPrivateOrLocalHost(parsed.hostname)) return false;
+
+  // Strictly restrict server-side proxy downloads to configured Supabase Storage origin
+  if (env.supabaseUrl) {
+    try {
+      const supaOrigin = new URL(env.supabaseUrl).origin;
+      return parsed.origin === supaOrigin && parsed.pathname.startsWith('/storage/v1/object/');
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
+
+const validatePhotoUrls = (photos) => {
+  for (let i = 0; i < photos.length; i++) {
+    const p = photos[i];
+    const candidate = typeof p === 'string' ? p : p?.url || p?.src || '';
+    if (!candidate) continue;
+    let parsed;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      throw new AppError(400, `Invalid photo URL at index ${i}`, 'VALIDATION_ERROR');
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new AppError(400, `Unsupported photo URL protocol at index ${i}`, 'VALIDATION_ERROR');
+    }
+  }
+};
+
     const updates = {
       updated_at: new Date().toISOString(),
     };
@@ -346,9 +403,15 @@ const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.tr
       updates.expires_at = body.expiresAt || null;
     }
     if (Array.isArray(body.letter)) updates.letter = body.letter;
-    if (Array.isArray(body.photos)) updates.photos = body.photos;
+    if (Array.isArray(body.photos)) {
+      validatePhotoUrls(body.photos);
+      updates.photos = body.photos;
+    }
     if (body.config && typeof body.config === 'object') {
-      updates.config = body.config;
+      updates.config = {
+        ...body.config,
+        ...(existing.config?.guestSessionId ? { guestSessionId: existing.config.guestSessionId } : {}),
+      };
     } else if (Array.isArray(body.sections) || body.theme || body.musicPreference !== undefined || body.musicUrl !== undefined) {
       updates.config = {
         ...(existing.config || {}),
@@ -776,6 +839,9 @@ const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.tr
     const rawUrl = photo?.url || photo?.src || '';
     if (!photo || !rawUrl || !/^https?:\/\//i.test(rawUrl)) {
       throw new AppError(404, 'Photo not found', 'NOT_FOUND');
+    }
+    if (!isAllowedPhotoDownloadUrl(rawUrl)) {
+      throw new AppError(403, 'Photo download is restricted to managed storage assets.', 'FORBIDDEN_URL');
     }
 
     let upstream;

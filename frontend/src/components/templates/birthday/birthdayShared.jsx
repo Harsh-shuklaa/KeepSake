@@ -24,46 +24,67 @@ export const resolveBirthdayPhotos = (photos) => {
  * In published mode with at least one photo, only uploaded photos are shown if
  * `keepPlaceholders` is false.
  */
-export const resolveBirthdayMoodboardSlots = (photos, minSlots = 6, keepPlaceholders = true) => {
-  const normalized = Array.isArray(photos)
-    ? photos
-        .map((p) => {
-          if (typeof p === 'string') return { src: p, url: p, caption: '', isSample: false };
-          const src = p?.src || p?.url || '';
-          return { ...p, src, url: src, isSample: false };
-        })
-        .filter((p) => Boolean(p?.src))
-    : [];
+export const resolveBirthdayMoodboardSlots = (
+  photos,
+  minSlots = 6,
+  keepPlaceholders = true,
+  samplePhotos = null
+) => {
+  const pool =
+    Array.isArray(samplePhotos) && samplePhotos.length > 0
+      ? samplePhotos
+      : ORIGINAL_ART_PHOTOS;
 
-  if (normalized.length === 0) {
-    return ORIGINAL_ART_PHOTOS.slice(0, minSlots).map((p, idx) => ({
-      ...p,
-      url: p.src,
-      isSample: true,
-      slotIndex: idx,
-    }));
-  }
+  const rawList = Array.isArray(photos) ? photos : [];
 
-  if (!keepPlaceholders && normalized.length >= minSlots) {
-    return normalized.map((p, idx) => ({ ...p, slotIndex: idx }));
-  }
+  const normalizeSlot = (p, idx) => {
+    if (!p) return null;
+    if (typeof p === 'string') {
+      return p ? { src: p, url: p, caption: '', isSample: false, slotIndex: idx } : null;
+    }
+    const src = p?.src || p?.url || '';
+    return src ? { ...p, src, url: src, isSample: false, slotIndex: idx } : null;
+  };
 
-  if (normalized.length >= minSlots || !keepPlaceholders) {
-    return normalized.map((p, idx) => ({ ...p, slotIndex: idx }));
-  }
+  // Preserve exact sparse slot indices so uploading/replacing slot #N never shifts into slot #0
+  const maxLen = Math.max(minSlots, rawList.length);
+  const sparse = Array.from({ length: maxLen }, (_, idx) => normalizeSlot(rawList[idx], idx));
+  const uploadedCount = sparse.filter(Boolean).length;
 
-  const filled = normalized.map((p, idx) => ({ ...p, slotIndex: idx }));
-  for (let i = normalized.length; i < minSlots; i++) {
-    const fallback = ORIGINAL_ART_PHOTOS[i % ORIGINAL_ART_PHOTOS.length];
-    filled.push({
-      ...fallback,
-      url: fallback.src,
-      caption: fallback.caption || `Add photo #${i + 1}`,
-      isSample: true,
-      slotIndex: i,
+  if (uploadedCount === 0) {
+    return Array.from({ length: minSlots }, (_, idx) => {
+      const p = pool[idx % pool.length];
+      return {
+        ...p,
+        url: p.src,
+        isSample: true,
+        slotIndex: idx,
+      };
     });
   }
-  return filled;
+
+  if (!keepPlaceholders && uploadedCount >= minSlots) {
+    return sparse.filter(Boolean);
+  }
+
+  const slotCount = keepPlaceholders ? Math.max(minSlots, rawList.length) : maxLen;
+  const resolved = [];
+  for (let i = 0; i < slotCount; i++) {
+    const existing = sparse[i];
+    if (existing) {
+      resolved.push(existing);
+    } else if (keepPlaceholders || i < minSlots) {
+      const fallback = pool[i % pool.length];
+      resolved.push({
+        ...fallback,
+        url: fallback.src,
+        caption: fallback.caption || `Add photo #${i + 1}`,
+        isSample: true,
+        slotIndex: i,
+      });
+    }
+  }
+  return resolved;
 };
 
 export const WashiTape = ({ className = '', colorClass = 'bg-rose-200/80' }) => (
