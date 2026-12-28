@@ -273,18 +273,21 @@ export const getTemplatePlanAvailability = (template = {}, plans = GLOBAL_PLANS)
       ? premiumPlan
       : basicPlan;
 
-  const pricePaise = minPlan.price_paise;
+  const hasSpecialPrice = Number(template?.price_paise) > 9900;
+  const pricePaise = hasSpecialPrice ? Number(template.price_paise) : minPlan.price_paise;
   const priceInr = Math.round(pricePaise / 100);
 
-  const badgeLabel =
-    minPlanId === 'ultimate'
+  const badgeLabel = hasSpecialPrice
+    ? `Premium – ₹${priceInr}`
+    : minPlanId === 'ultimate'
       ? `Ultimate – ₹${priceInr}`
       : minPlanId === 'premium'
       ? `Premium – ₹${priceInr}`
       : `Starting at ₹${priceInr}`;
 
-  const availabilityLabel =
-    minPlanId === 'ultimate'
+  const availabilityLabel = hasSpecialPrice
+    ? `Signature Edition – ₹${priceInr}`
+    : minPlanId === 'ultimate'
       ? 'Ultimate Only'
       : minPlanId === 'premium'
       ? 'Included in Premium and Ultimate'

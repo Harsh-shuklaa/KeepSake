@@ -1,9 +1,14 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Check } from 'lucide-react';
+import { Check, Minus } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { getStitchOccasionImage } from '../lib/stitchOccasionImages';
+import {
+  GLOBAL_PLANS,
+  PLAN_COMPARISON_ROWS,
+  formatInr,
+} from '../lib/pricing';
 
 const STEPS = [
   {
@@ -41,61 +46,39 @@ const STEPS = [
   },
 ];
 
-const PLANS = [
-  {
-    id: 'basic',
-    name: 'Simple Keepsake',
-    mobileName: 'Simple Keepsake',
-    tagline: 'For sweet, thoughtful notes',
-    mobileSummary: '1 letter, 2 photos, active for 30 days.',
-    price: 49,
-    cta: 'Choose Simple',
-    featured: false,
-    buttonStyle:
-      'border border-[#CCC5C0] bg-canvas text-charcoal hover:border-charcoal',
-    features: [
-      '1 heartfelt letter & 2 photos',
-      'Shareable link active for 30 days',
-      'Printable QR code',
-    ],
-  },
-  {
-    id: 'premium',
-    name: 'Premium Keepsake',
-    mobileName: 'Premium',
-    tagline: 'For birthdays, anniversaries & surprises',
-    mobileSummary: '4 photos, acoustic melody, wax seal, 1 year live.',
-    price: 79,
-    cta: 'Choose Premium',
-    featured: true,
-    badge: 'Most Popular',
-    mobileBadge: 'Popular',
-    buttonStyle:
-      'bg-stitchAccent text-charcoal hover:-translate-y-0.5 transition-transform',
-    features: [
-      'Up to 4 polaroid photos & open-when notes',
-      'Wax-sealed reveal & acoustic melody',
-      'Custom link active for 1 full year',
-      'Recipient thank-you reply inbox',
-    ],
-  },
-  {
-    id: 'ultimate',
-    name: 'Forever Archive',
-    mobileName: 'Forever Archive',
-    tagline: 'For weddings & milestone memories',
-    mobileSummary: 'Unlimited photos, group gifts, permanent link + PDF.',
-    price: 99,
-    cta: 'Choose Forever',
-    featured: false,
-    buttonStyle: 'bg-charcoal text-white hover:opacity-90',
-    features: [
-      'Unlimited photos & collaborative group gifts',
-      'Midnight scheduled delivery & passcode lock',
-      'Permanent link + downloadable keepsake PDF',
-    ],
-  },
-];
+const PLANS = GLOBAL_PLANS.map((plan) => {
+  const isPopular = Boolean(plan.is_recommended || plan.id === 'premium');
+  return {
+    id: plan.id,
+    name: `${plan.name} Keepsake`,
+    mobileName: plan.name,
+    tagline: plan.tagline,
+    mobileSummary: `Up to ${plan.max_photos} photos • ${plan.validity_days}-day link • ${plan.max_edits} edits.`,
+    price: plan.price_inr,
+    priceLabel: formatInr(plan.price_paise),
+    cta: `Choose ${plan.name}`,
+    featured: isPopular,
+    badge: isPopular ? 'Most Popular' : undefined,
+    mobileBadge: isPopular ? 'Popular' : undefined,
+    buttonStyle: isPopular
+      ? 'bg-stitchAccent text-charcoal hover:-translate-y-0.5 transition-transform'
+      : plan.id === 'ultimate'
+      ? 'bg-charcoal text-white hover:opacity-90'
+      : 'border border-[#CCC5C0] bg-canvas text-charcoal hover:border-charcoal',
+    features: plan.features || [],
+  };
+});
+
+const renderCellValue = (val, plan) => {
+  const resolved = typeof val === 'function' ? val(plan) : val;
+  if (resolved === true) {
+    return <Check size={16} className="text-charcoal mx-auto" aria-label="Included" />;
+  }
+  if (resolved === false) {
+    return <Minus size={15} className="text-mutedInk/45 mx-auto" aria-label="Not included" />;
+  }
+  return <span className="text-xs font-medium text-charcoal">{resolved}</span>;
+};
 
 const FAQS = [
   {
@@ -106,12 +89,12 @@ const FAQS = [
   {
     question: 'Can I edit photos or messages after publishing?',
     answer:
-      'Yes, you can update your letter, swap photos, or change privacy settings anytime from your dashboard.',
+      'Yes. Depending on your plan, you get 3 (Basic), 10 (Premium), or 25 (Ultimate) edits after publishing directly from My Gifts.',
   },
   {
-    question: 'How do collaborative group keepsakes work?',
+    question: 'How long does my published gift link stay active?',
     answer:
-      'Share an invite link from your dashboard so friends and family can upload their own photos and wishes into one unified gift.',
+      'Basic links remain live for 60 days, Premium for 180 days, and Ultimate for 365 days (1 full year).',
   },
 ];
 
@@ -142,7 +125,6 @@ const HowItWorksPricingPage = () => {
         {/* Editorial Hero */}
         <section className="max-w-[1320px] mx-auto px-5 md:px-8 pt-6 md:pt-12 pb-6 md:pb-8 text-center flex flex-col items-center gap-3 md:gap-4">
           <span
-            role="status"
             className="inline-flex items-center rounded-full bg-stitchSecondary text-charcoal px-3.5 md:px-4 py-1 md:py-1.5 text-[12px] font-semibold uppercase tracking-[0.8px]"
           >
             HOW IT WORKS &amp; PRICING
@@ -280,7 +262,7 @@ const HowItWorksPricingPage = () => {
                 </div>
                 <p className="text-[14px] text-mutedInk">{plan.mobileSummary}</p>
                 <Link
-                  to={`/create?plan=${plan.id}`}
+                  to={`/explore?tier=${plan.id}`}
                   className={`w-full inline-flex items-center justify-center rounded-full py-2.5 text-[13px] font-medium transition ${plan.buttonStyle}`}
                 >
                   {plan.cta}
@@ -339,13 +321,51 @@ const HowItWorksPricingPage = () => {
                 </div>
 
                 <Link
-                  to={`/create?plan=${plan.id}`}
+                  to={`/explore?tier=${plan.id}`}
                   className={`w-full inline-flex items-center justify-center rounded-full py-3 text-[15px] font-medium transition ${plan.buttonStyle}`}
                 >
                   {plan.cta}
                 </Link>
               </div>
             ))}
+          </div>
+
+          {/* Detailed Feature Comparison Matrix (Desktop) */}
+          <div className="hidden md:block mt-12 rounded-3xl bg-white border border-borderWarm overflow-hidden shadow-sm">
+            <div className="px-8 py-5 border-b border-borderWarm bg-surfaceLow/60">
+              <h3 className="font-serif text-xl font-medium text-charcoal">
+                Compare Plans Side-by-Side
+              </h3>
+              <p className="text-xs text-mutedInk mt-0.5">
+                Signature interactive editions (such as ₹149 milestone templates) are priced separately and shown clearly before checkout.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-borderWarm text-xs uppercase tracking-wider text-mutedInk">
+                    <th className="px-8 py-4 font-semibold">Feature</th>
+                    {GLOBAL_PLANS.map((plan) => (
+                      <th key={plan.id} className="px-6 py-4 text-center font-semibold text-charcoal">
+                        {plan.name} · {formatInr(plan.price_paise)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borderWarm/70 text-sm">
+                  {PLAN_COMPARISON_ROWS.map((row) => (
+                    <tr key={row.label} className="hover:bg-canvas/60 transition-colors">
+                      <td className="px-8 py-3.5 text-charcoal font-medium">{row.label}</td>
+                      {GLOBAL_PLANS.map((plan) => (
+                        <td key={plan.id} className="px-6 py-3.5 text-center">
+                          {renderCellValue(row[plan.id], plan)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 

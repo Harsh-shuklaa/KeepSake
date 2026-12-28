@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart,
@@ -23,7 +23,7 @@ import UniversalTemplateRenderer from '../engine/UniversalTemplateRenderer';
 import { resolveTemplate, DEDICATED_COMPONENT_KEYS } from '../engine/templateRegistry';
 import { resolveMusicSelection } from '../lib/musicLibrary';
 import RecipientResponseSection from './recipient/RecipientResponseSection';
-import KeepsakeDownloadBar from './recipient/KeepsakeDownloadBar';
+const KeepsakeDownloadBar = lazy(() => import('./recipient/KeepsakeDownloadBar'));
 import RecipientGiftExperience from './recipient/RecipientGiftExperience';
 import CroppedPhoto from './studio/CroppedPhoto';
 
@@ -328,11 +328,13 @@ const SurpriseRenderer = ({
               theme={theme}
               unlockToken={unlockToken}
             />
-            <KeepsakeDownloadBar
-              surprise={surprise}
-              theme={theme}
-              unlockToken={unlockToken}
-            />
+            <Suspense fallback={null}>
+              <KeepsakeDownloadBar
+                surprise={surprise}
+                theme={theme}
+                unlockToken={unlockToken}
+              />
+            </Suspense>
           </div>
         )}
       </>
@@ -769,11 +771,13 @@ const SurpriseRenderer = ({
             theme={theme}
             unlockToken={unlockToken}
           />
-          <KeepsakeDownloadBar
-            surprise={surprise}
-            theme={theme}
-            unlockToken={unlockToken}
-          />
+          <Suspense fallback={null}>
+            <KeepsakeDownloadBar
+              surprise={surprise}
+              theme={theme}
+              unlockToken={unlockToken}
+            />
+          </Suspense>
         </>
       )}
 

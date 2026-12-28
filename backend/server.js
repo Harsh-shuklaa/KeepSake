@@ -1,6 +1,7 @@
 import http from 'http';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { env } from './src/config/env.js';
+import { env, validateProductionEnv } from './src/config/env.js';
 import { AppError, sendJson } from './src/lib/errors.js';
 import { rateLimit } from './src/middleware/rateLimit.js';
 import { handleAuthRoutes } from './src/routes/auth.js';
@@ -15,10 +16,15 @@ import { handleOgRoutes } from './src/routes/og.js';
 import { handleMusicRoutes } from './src/routes/music.js';
 import { handleResponseRoutes } from './src/routes/responses.js';
 
-const limiter = rateLimit({ windowMs: 60_000, max: 120 });
+const limiter = rateLimit({ windowMs: 60_000, max: 120, namespace: 'global' });
 
 const server = http.createServer(async (req, res) => {
   const start = Date.now();
+  const requestId = req.headers['x-request-id']
+    ? String(req.headers['x-request-id']).replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 64)
+    : crypto.randomUUID();
+  res.requestId = requestId;
+
   const parsedUrl = new URL(req.url, `http://localhost:${env.port}`);
   const pathname = parsedUrl.pathname;
   const query = parsedUrl.searchParams;
@@ -68,13 +74,38 @@ const server = http.createServer(async (req, res) => {
     const status = err instanceof AppError ? err.status : 500;
     const code = err instanceof AppError ? err.code : 'INTERNAL_ERROR';
     const message = status >= 500 && env.nodeEnv === 'production' ? 'Internal server error' : err.message;
-    console.error(`[ERROR] ${req.method} ${pathname} -> ${status} (${code}): ${err.message}`);
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        ts: new Date().toISOString(),
+        requestId,
+        method: req.method,
+        path: pathname,
+        status,
+        code,
+        error: err.message,
+      })
+    );
     if (!res.headersSent && !res.writableEnded) {
       return send(status, { error: message, code, ...(err.details ? { details: err.details } : {}) });
     }
   } finally {
     const ms = Date.now() - start;
-    console.log(`${req.method} ${pathname} - ${res.statusCode} (${ms}ms)`);
+    if (env.nodeEnv === 'production') {
+      console.log(
+        JSON.stringify({
+          level: 'info',
+          ts: new Date().toISOString(),
+          requestId,
+          method: req.method,
+          path: pathname,
+          status: res.statusCode,
+          durationMs: ms,
+        })
+      );
+    } else {
+      console.log(`${req.method} ${pathname} - ${res.statusCode} (${ms}ms)`);
+    }
   }
 });
 
@@ -82,6 +113,18 @@ export { server };
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
+  const envCheck = validateProductionEnv();
+  if (!envCheck.valid) {
+    console.error(
+      JSON.stringify({
+        level: 'fatal',
+        ts: new Date().toISOString(),
+        message: 'Invalid production environment configuration',
+        issues: envCheck.issues,
+      })
+    );
+    process.exit(1);
+  }
   server.listen(env.port, () => {
     console.log(`🚀 Surprise SaaS Backend running on http://localhost:${env.port}`);
   });

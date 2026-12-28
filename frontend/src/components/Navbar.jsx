@@ -70,6 +70,7 @@ const Navbar = () => {
             <Link
               key={item.label}
               to={item.to}
+              aria-current={isActive(item.to) ? 'page' : undefined}
               onClick={(e) => handleNavClick(e, item)}
               className={`text-[15px] font-medium transition-colors duration-150 ${
                 isActive(item.to)
@@ -143,6 +144,7 @@ const Navbar = () => {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-drawer"
             className="inline-flex items-center justify-center w-10 h-10 rounded-full border border-borderWarm bg-white text-charcoal"
           >
             {mobileOpen ? <X size={18} /> : <Menu size={18} />}
@@ -153,6 +155,7 @@ const Navbar = () => {
       {/* Mobile Drawer */}
       {mobileOpen && (
         <nav
+          id="mobile-nav-drawer"
           aria-label="Mobile navigation"
           className="lg:hidden px-5 py-4 bg-white border-t border-borderWarm flex flex-col gap-3.5"
         >

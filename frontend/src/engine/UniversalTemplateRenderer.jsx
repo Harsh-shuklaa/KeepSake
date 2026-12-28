@@ -422,7 +422,9 @@ const UniversalTemplateRenderer = ({
         onSelectElement={studioEdit?.onSelectElement}
         onClearSelection={studioEdit?.onClearSelection}
         updateField={studioEdit?.updateField || null}
+        updateTextStyle={studioEdit?.updateTextStyle || null}
         stylesMap={mergedContent?._styles || {}}
+        animationsMap={mergedContent?._animations || {}}
       >
         <TemplateSurfaceWrapper mergedContent={mergedContent}>
           <CoreTemplateComponent

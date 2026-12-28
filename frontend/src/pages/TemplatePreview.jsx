@@ -499,7 +499,7 @@ const TemplatePreview = () => {
 
       {/* Mobile Sticky Customize Bar */}
       {template && !loading && (
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-borderWarm px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(37,34,31,0.16)]">
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-borderWarm px-4 pt-3 pb-safe shadow-[0_-8px_24px_-12px_rgba(37,34,31,0.16)]">
           <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
             <div className="min-w-0">
               <p className="font-serif text-sm font-semibold text-charcoal truncate">

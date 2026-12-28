@@ -25,9 +25,26 @@ export const sendJson = (res, status, data, origin = '*') => {
       headers['Vary'] = 'Origin';
     }
   }
+  if (res.requestId) {
+    headers['X-Request-Id'] = res.requestId;
+  }
   res.writeHead(status, headers);
   res.end(JSON.stringify(data));
   return true;
+};
+
+export const fetchWithTimeout = async (url, options = {}, timeoutMs = 15_000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('Upstream request timed out')), timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: options.signal || controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 export const readRawBody = (req, maxBytes = 1024 * 1024) =>

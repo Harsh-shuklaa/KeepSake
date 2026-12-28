@@ -1,10 +1,15 @@
 import { env } from '../config/env.js';
-import { AppError } from './errors.js';
+import { AppError, fetchWithTimeout } from './errors.js';
 
-const getServiceKey = () => env.supabaseServiceKey || env.supabaseAnonKey;
+const getApiKey = (token = null) => {
+  if (env.supabaseServiceKey) return env.supabaseServiceKey;
+  if (token && env.supabaseAnonKey) return env.supabaseAnonKey;
+  if (env.nodeEnv !== 'production' && env.supabaseAnonKey) return env.supabaseAnonKey;
+  throw new AppError(500, 'SUPABASE_SERVICE_ROLE_KEY is not configured on backend', 'CONFIG_ERROR');
+};
 
 const headers = (extra = {}, token = null) => {
-  const key = getServiceKey();
+  const key = getApiKey(token);
   return {
     apikey: key,
     Authorization: `Bearer ${token || key}`,
@@ -13,10 +18,10 @@ const headers = (extra = {}, token = null) => {
 };
 
 export async function supaRest(pathWithQuery, options = {}) {
-  if (!env.supabaseUrl || !getServiceKey()) {
-    throw new AppError(500, 'Supabase is not configured on backend', 'CONFIG_ERROR');
+  const { method = 'GET', body = null, prefer = null, token = null, timeoutMs = env.requestTimeoutMs } = options;
+  if (!env.supabaseUrl) {
+    throw new AppError(500, 'Supabase URL is not configured on backend', 'CONFIG_ERROR');
   }
-  const { method = 'GET', body = null, prefer = null, token = null } = options;
   const reqHeaders = headers(
     {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -25,11 +30,20 @@ export async function supaRest(pathWithQuery, options = {}) {
     token
   );
 
-  const res = await fetch(`${env.supabaseUrl}/rest/v1/${pathWithQuery}`, {
-    method,
-    headers: reqHeaders,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetchWithTimeout(
+      `${env.supabaseUrl}/rest/v1/${pathWithQuery}`,
+      {
+        method,
+        headers: reqHeaders,
+        body: body ? JSON.stringify(body) : undefined,
+      },
+      timeoutMs
+    );
+  } catch (err) {
+    throw new AppError(502, err?.message || 'Database service unreachable', 'DB_UNAVAILABLE');
+  }
 
   const text = await res.text();
   let parsed = null;
@@ -49,19 +63,23 @@ export async function supaRest(pathWithQuery, options = {}) {
   return parsed;
 }
 
-export async function supaAuthRequest(endpoint, { method = 'GET', body = null, token = null } = {}) {
+export async function supaAuthRequest(endpoint, { method = 'GET', body = null, token = null, timeoutMs = env.requestTimeoutMs } = {}) {
   if (!env.supabaseUrl || !env.supabaseAnonKey) {
     throw new AppError(500, 'Supabase Auth is not configured', 'CONFIG_ERROR');
   }
-  const res = await fetch(`${env.supabaseUrl}/auth/v1/${endpoint}`, {
-    method,
-    headers: {
-      apikey: env.supabaseAnonKey,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
+  const res = await fetchWithTimeout(
+    `${env.supabaseUrl}/auth/v1/${endpoint}`,
+    {
+      method,
+      headers: {
+        apikey: env.supabaseAnonKey,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
     },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+    timeoutMs
+  );
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -71,7 +89,7 @@ export async function supaAuthRequest(endpoint, { method = 'GET', body = null, t
 }
 
 export async function supaStorageUpload(bucket, objectPath, buffer, contentType, token = null) {
-  if (!env.supabaseUrl || !getServiceKey()) {
+  if (!env.supabaseUrl) {
     throw new AppError(500, 'Supabase Storage not configured', 'CONFIG_ERROR');
   }
   const safePath = String(objectPath)
@@ -79,17 +97,21 @@ export async function supaStorageUpload(bucket, objectPath, buffer, contentType,
     .map((segment) => encodeURIComponent(segment))
     .join('/');
   const effectiveToken = env.supabaseServiceKey ? null : token;
-  const res = await fetch(`${env.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${safePath}`, {
-    method: 'POST',
-    headers: headers(
-      {
-        'Content-Type': contentType || 'application/octet-stream',
-        'x-upsert': 'false',
-      },
-      effectiveToken
-    ),
-    body: buffer,
-  });
+  const res = await fetchWithTimeout(
+    `${env.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${safePath}`,
+    {
+      method: 'POST',
+      headers: headers(
+        {
+          'Content-Type': contentType || 'application/octet-stream',
+          'x-upsert': 'false',
+        },
+        effectiveToken
+      ),
+      body: buffer,
+    },
+    Math.max(env.requestTimeoutMs, 30_000)
+  );
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     throw new AppError(res.status >= 400 && res.status < 500 ? res.status : 502, errText || 'Failed to upload storage asset', 'STORAGE_ERROR');
@@ -98,18 +120,22 @@ export async function supaStorageUpload(bucket, objectPath, buffer, contentType,
 }
 
 export async function supaStorageSignUrl(bucket, objectPath, expiresInSec = 3600) {
-  if (!env.supabaseUrl || !getServiceKey()) {
+  if (!env.supabaseUrl || !env.supabaseServiceKey) {
     return null;
   }
   const safePath = String(objectPath)
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/');
-  const res = await fetch(`${env.supabaseUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${safePath}`, {
-    method: 'POST',
-    headers: headers({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ expiresIn: expiresInSec }),
-  });
+  const res = await fetchWithTimeout(
+    `${env.supabaseUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${safePath}`,
+    {
+      method: 'POST',
+      headers: headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expiresIn: expiresInSec }),
+    },
+    env.requestTimeoutMs
+  );
   if (!res.ok) return null;
   const data = await res.json().catch(() => null);
   const signedPath = data?.signedURL || data?.signedUrl || '';
@@ -119,18 +145,69 @@ export async function supaStorageSignUrl(bucket, objectPath, expiresInSec = 3600
     : `${env.supabaseUrl}/storage/v1${signedPath.startsWith('/') ? '' : '/'}${signedPath}`;
 }
 
+export async function supaStorageSignUrlsBatch(bucket, objectPaths, expiresInSec = 3600) {
+  const uniquePaths = Array.from(new Set((objectPaths || []).filter(Boolean)));
+  if (uniquePaths.length === 0 || !env.supabaseUrl || !env.supabaseServiceKey) {
+    return new Map();
+  }
+  try {
+    const res = await fetchWithTimeout(
+      `${env.supabaseUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}`,
+      {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ expiresIn: expiresInSec, paths: uniquePaths }),
+      },
+      env.requestTimeoutMs
+    );
+    if (!res.ok) {
+      throw new Error('Batch sign failed');
+    }
+    const items = await res.json();
+    const map = new Map();
+    if (Array.isArray(items)) {
+      for (const item of items) {
+        const key = item?.path;
+        const signedPath = item?.signedURL || item?.signedUrl || '';
+        if (!key || !signedPath) continue;
+        map.set(
+          key,
+          signedPath.startsWith('http')
+            ? signedPath
+            : `${env.supabaseUrl}/storage/v1${signedPath.startsWith('/') ? '' : '/'}${signedPath}`
+        );
+      }
+      return map;
+    }
+  } catch {
+    // Fallback to individual sign calls
+  }
+  const map = new Map();
+  await Promise.all(
+    uniquePaths.map(async (p) => {
+      const signed = await supaStorageSignUrl(bucket, p, expiresInSec).catch(() => null);
+      if (signed) map.set(p, signed);
+    })
+  );
+  return map;
+}
+
 export async function supaStorageDelete(bucket, objectPath) {
-  if (!env.supabaseUrl || !getServiceKey()) {
+  if (!env.supabaseUrl) {
     throw new AppError(500, 'Supabase Storage not configured', 'CONFIG_ERROR');
   }
   const safePath = String(objectPath)
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/');
-  const res = await fetch(`${env.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${safePath}`, {
-    method: 'DELETE',
-    headers: headers(),
-  });
+  const res = await fetchWithTimeout(
+    `${env.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${safePath}`,
+    {
+      method: 'DELETE',
+      headers: headers(),
+    },
+    env.requestTimeoutMs
+  );
   if (!res.ok && res.status !== 404) {
     throw new AppError(res.status, 'Failed to delete storage asset', 'STORAGE_ERROR');
   }

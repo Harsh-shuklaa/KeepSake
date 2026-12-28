@@ -23,8 +23,27 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
-import { apiRequest } from '../lib/apiClient';
-import { uploadBucketFile } from '../lib/supabaseClient';
+import { API_BASE, apiRequest, getStoredToken } from '../lib/apiClient';
+
+const uploadAdminAsset = async (bucket, file) => {
+  const token = getStoredToken();
+  if (!token) throw new Error('Admin authentication required.');
+  const res = await fetch(`${API_BASE}/api/admin/storage/upload`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': file.type || 'image/jpeg',
+      'x-bucket': bucket,
+      'x-file-name': file.name || 'asset.jpg',
+    },
+    body: file,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.url) {
+    throw new Error(data.error || 'Admin asset upload failed.');
+  }
+  return data.url;
+};
 import { validateTemplateDefinition } from '../engine/templateRegistry';
 import {
   FONT_OPTIONS,
@@ -171,7 +190,7 @@ const AdminDashboard = () => {
         apiRequest('/api/admin/analytics', { auth: true }),
         apiRequest('/api/admin/occasions?limit=200', { auth: true }),
         apiRequest('/api/admin/templates', { auth: true }),
-        apiRequest('/api/plans'),
+        apiRequest('/api/admin/plans', { auth: true }),
         apiRequest('/api/admin/orders', { auth: true }),
         apiRequest('/api/admin/payments', { auth: true }).catch(() => ({ payments: [] })),
         apiRequest('/api/admin/users', { auth: true }).catch(() => ({ users: [] })),
@@ -246,7 +265,7 @@ const AdminDashboard = () => {
     setUploadingImg(true);
     setError('');
     try {
-      const url = await uploadBucketFile('occasion-assets', file);
+      const url = await uploadAdminAsset('occasion-assets', file);
       setOccForm((prev) => ({ ...prev, [field]: url }));
     } catch (err) {
       setError(err.message);
@@ -400,7 +419,7 @@ const AdminDashboard = () => {
     if (!file) return;
     setUploadingImg(true);
     try {
-      const url = await uploadBucketFile('template-previews', file);
+      const url = await uploadAdminAsset('template-previews', file);
       setTplForm((prev) => ({ ...prev, thumbnail_url: url, preview_image_url: url }));
     } catch (err) {
       setError(err.message);

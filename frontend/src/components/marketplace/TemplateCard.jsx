@@ -1,6 +1,6 @@
-import React from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Eye, Wand2, Sparkles, Clock, Check, Camera, Music } from 'lucide-react';
+import { Heart, Eye, Wand2, Sparkles, Clock, Check, Camera, Music, Crown } from 'lucide-react';
 import UniversalTemplateRenderer from '../../engine/UniversalTemplateRenderer';
 import { validateTemplateDefinition } from '../../engine/templateRegistry';
 import { GLOBAL_PLANS, getPlanById, getTemplatePlanAvailability } from '../../lib/pricing';
@@ -26,12 +26,14 @@ const TemplateCard = ({
   isFavorite = false,
   onToggleFavorite = null,
 }) => {
+  const [imgError, setImgError] = useState(false);
   const validation = validateTemplateDefinition(template);
   const isAvailable = template.isActive !== false && validation.valid;
   const availability = getTemplatePlanAvailability(template.raw || template);
   const tier = availability.minPlanId;
   const priceInr = availability.startingPriceInr;
-  const tierPricePill = TIER_DISPLAY_LABELS[tier] || `₹${priceInr}`;
+  const isSignature = priceInr > 99;
+  const tierPricePill = isSignature ? `Signature · ₹${priceInr}` : (TIER_DISPLAY_LABELS[tier] || `₹${priceInr}`);
   const occSlug = template.occasionSlug && template.occasionSlug !== 'general' ? template.occasionSlug : '';
   const rawTpl = template.raw || template;
   const custOpts = rawTpl.customization_options || {};
@@ -46,13 +48,19 @@ const TemplateCard = ({
     : [];
 
   return (
-    <div className="saas-card overflow-hidden flex flex-col hover:border-charcoal transition group bg-white">
+    <div className={`overflow-hidden flex flex-col transition-all duration-200 group bg-white rounded-2xl border shadow-[0_2px_12px_rgba(37,34,31,0.04)] hover:shadow-[0_12px_32px_rgba(37,34,31,0.08)] hover:-translate-y-0.5 ${
+      isSignature
+        ? 'border-[#C6A46D] ring-1 ring-[#C6A46D]/30 hover:border-[#9E7B42]'
+        : 'border-borderWarm hover:border-charcoal'
+    }`}>
       {/* Actual Template Visual Preview */}
       <div className="h-60 relative overflow-hidden bg-canvas">
-        {template.thumbnail ? (
+        {template.thumbnail && !imgError ? (
           <img
             src={template.thumbnail}
             alt={template.name}
+            loading="lazy"
+            onError={() => setImgError(true)}
             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-500"
           />
         ) : (
@@ -65,9 +73,14 @@ const TemplateCard = ({
           </div>
         )}
 
-        <div className="relative z-10 p-3.5 flex items-center justify-between">
-          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-sm ${TIER_BADGES[tier] || TIER_BADGES.classic}`}>
-            {template.category || tier}
+        <div className="relative z-10 p-3.5 flex items-center justify-between gap-2">
+          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-sm ${
+            isSignature
+              ? 'bg-charcoal/95 text-[#F2CA50] border border-[#C6A46D]/50'
+              : TIER_BADGES[tier] || TIER_BADGES.classic
+          }`}>
+            {isSignature && <Crown size={10} aria-hidden="true" />}
+            {isSignature ? 'Signature' : (template.category || tier)}
           </span>
 
           <div className="flex items-center gap-1.5">
@@ -75,14 +88,17 @@ const TemplateCard = ({
               <button
                 type="button"
                 onClick={onToggleFavorite}
+                aria-pressed={isFavorite}
                 className="p-1.5 rounded-full bg-white/95 border border-borderWarm hover:scale-105 transition shadow-sm"
-                aria-label="Save to favorites"
+                aria-label={isFavorite ? `Remove ${template.name} from favorites` : `Save ${template.name} to favorites`}
               >
                 <Heart size={13} className={isFavorite ? 'fill-roseAccent text-roseAccent' : 'text-charcoal'} />
               </button>
             )}
             <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shadow-sm ${
-              tier === 'ultimate'
+              isSignature
+                ? 'bg-gradient-to-r from-[#25221F] to-[#3A3027] text-[#F2CA50] border-[#C6A46D]'
+                : tier === 'ultimate'
                 ? 'bg-charcoal text-[#D4AF37] border-charcoal'
                 : tier === 'premium'
                 ? 'bg-lavenderSoft text-lavenderAccent border-lavenderAccent/30'

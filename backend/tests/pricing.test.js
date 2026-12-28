@@ -104,7 +104,7 @@ test('all template catalogs have no obsolete ₹99/₹199/₹299/₹399 template
     ...AESTHETIC_TEMPLATES,
   ];
   assert.ok(allTemplates.length > 0);
-  const allowedPrices = new Set([4900, 7900, 9900]);
+  const allowedPrices = new Set([4900, 7900, 9900, 14900]);
   for (const tpl of allTemplates) {
     assert.ok(
       allowedPrices.has(tpl.price_paise),

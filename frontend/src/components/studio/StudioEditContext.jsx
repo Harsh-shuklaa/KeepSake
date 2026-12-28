@@ -7,7 +7,9 @@ const StudioEditContext = createContext({
   selectElement: () => {},
   clearSelection: () => {},
   updateField: null,
+  updateTextStyle: null,
   stylesMap: {},
+  animationsMap: {},
 });
 
 export function StudioEditProvider({
@@ -16,7 +18,9 @@ export function StudioEditProvider({
   onSelectElement = () => {},
   onClearSelection = () => {},
   updateField = null,
+  updateTextStyle = null,
   stylesMap = {},
+  animationsMap = {},
   children,
 }) {
   return (
@@ -28,7 +32,9 @@ export function StudioEditProvider({
         selectElement: onSelectElement,
         clearSelection: onClearSelection,
         updateField,
+        updateTextStyle,
         stylesMap: stylesMap || {},
+        animationsMap: animationsMap || {},
       }}
     >
       {children}
@@ -92,7 +98,7 @@ export function EditableText({
   style = {},
   children,
 }) {
-  const { isEditable, selectedElement, selectElement, updateField, stylesMap } = useStudioEdit();
+  const { isEditable, selectedElement, selectElement, clearSelection, updateField, updateTextStyle, stylesMap } = useStudioEdit();
   const initialTextRef = useRef('');
   const savedStyle = stylesMap?.[fieldKey] || {};
 
@@ -129,6 +135,12 @@ export function EditableText({
       ? { lineHeight: LINE_HEIGHT_STYLE_MAP[savedStyle.lineHeight] }
       : {}),
     ...(savedStyle.color ? { color: savedStyle.color } : {}),
+    ...(savedStyle.highlight
+      ? { backgroundColor: savedStyle.highlight, borderRadius: '4px', padding: '0 4px' }
+      : {}),
+    ...(typeof savedStyle.opacity === 'number' && savedStyle.opacity < 1
+      ? { opacity: savedStyle.opacity }
+      : {}),
     ...(savedStyle.shadow && SHADOW_STYLE_MAP[savedStyle.shadow]
       ? { textShadow: SHADOW_STYLE_MAP[savedStyle.shadow] }
       : {}),
@@ -192,38 +204,153 @@ export function EditableText({
   };
 
   return (
-    <Tag
-      contentEditable={canInlineEdit}
-      suppressContentEditableWarning={canInlineEdit}
-      role={canInlineEdit ? 'textbox' : 'button'}
-      aria-label={label || fieldKey}
-      aria-multiline={canInlineEdit && multiline ? true : undefined}
-      tabIndex={0}
-      onClick={handleSelect}
-      onFocus={canInlineEdit ? handleFocus : undefined}
-      onBlur={canInlineEdit ? handleBlur : undefined}
-      onKeyDown={handleKeyDown}
-      title={canInlineEdit ? `Click to type inline or format ${label || fieldKey}` : `Click to edit ${label || fieldKey}`}
-      className={`${className} relative rounded-md transition-all duration-150 ${
-        canInlineEdit ? 'cursor-text outline-none' : 'cursor-pointer'
-      } ${
-        isSelected
-          ? 'ring-2 ring-[#D96C83] ring-offset-2 bg-[#D96C83]/5'
-          : 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-[#D96C83]/65 hover:outline-offset-2'
-      }`.trim()}
-      style={mergedStyle}
-    >
-      {children}
-    </Tag>
+    <span className="relative inline-block max-w-full">
+      {isSelected && typeof updateTextStyle === 'function' && (
+        <span
+          role="toolbar"
+          aria-label="Text formatting toolbar"
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.preventDefault()}
+          className="absolute -top-11 left-0 z-50 inline-flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-[#18151C] text-[#FBF4E9] border border-[#F2CA50]/45 shadow-2xl whitespace-nowrap max-w-[calc(100vw-2rem)] overflow-x-auto"
+          style={{ fontFamily: "'Manrope', system-ui, sans-serif", fontSize: '11px', fontStyle: 'normal', fontWeight: 500, letterSpacing: 0, textDecoration: 'none', lineHeight: 1 }}
+        >
+          <button
+            type="button"
+            aria-pressed={Boolean(savedStyle.bold)}
+            onClick={() => updateTextStyle(fieldKey, { bold: !savedStyle.bold })}
+            className={`px-2 py-1 rounded-md font-bold transition ${savedStyle.bold ? 'bg-[#F2CA50] text-[#18151C]' : 'hover:bg-white/10'}`}
+            title="Bold"
+          >
+            B
+          </button>
+          <button
+            type="button"
+            aria-pressed={Boolean(savedStyle.italic)}
+            onClick={() => updateTextStyle(fieldKey, { italic: !savedStyle.italic })}
+            className={`px-2 py-1 rounded-md italic transition ${savedStyle.italic ? 'bg-[#F2CA50] text-[#18151C]' : 'hover:bg-white/10'}`}
+            title="Italic"
+          >
+            I
+          </button>
+          <button
+            type="button"
+            aria-pressed={Boolean(savedStyle.underline)}
+            onClick={() => updateTextStyle(fieldKey, { underline: !savedStyle.underline })}
+            className={`px-2 py-1 rounded-md underline transition ${savedStyle.underline ? 'bg-[#F2CA50] text-[#18151C]' : 'hover:bg-white/10'}`}
+            title="Underline"
+          >
+            U
+          </button>
+          <span className="w-px h-4 bg-white/15 mx-0.5" />
+          <label className="px-1.5 py-0.5 rounded-md hover:bg-white/10 cursor-pointer flex items-center gap-1" title="Text color">
+            <span className="text-[10px]">A</span>
+            <input
+              type="color"
+              aria-label="Quick text color"
+              value={savedStyle.color || '#FBF4E9'}
+              onChange={(e) => updateTextStyle(fieldKey, { color: e.target.value })}
+              className="w-3.5 h-3.5 rounded-full border-0 p-0 bg-transparent cursor-pointer"
+            />
+          </label>
+          <select
+            aria-label="Quick font"
+            value={savedStyle.font || 'default'}
+            onChange={(e) => updateTextStyle(fieldKey, { font: e.target.value })}
+            className="bg-transparent text-[#FBF4E9] text-[11px] px-1 py-0.5 rounded-md border border-white/15 outline-none cursor-pointer"
+          >
+            <option value="default" className="text-black">Auto</option>
+            <option value="serif" className="text-black">Serif</option>
+            <option value="sans" className="text-black">Sans</option>
+            <option value="handwritten" className="text-black">Script</option>
+            <option value="mono" className="text-black">Mono</option>
+          </select>
+          <span className="w-px h-4 bg-white/15 mx-0.5" />
+          <button
+            type="button"
+            onClick={() => {
+              const order = ['sm', 'md', 'lg', 'xl'];
+              const idx = Math.max(0, order.indexOf(savedStyle.size || 'md'));
+              updateTextStyle(fieldKey, { size: order[Math.max(0, idx - 1)] });
+            }}
+            className="px-1.5 py-1 rounded-md text-[10px] hover:bg-white/10"
+            title="Decrease size"
+            aria-label="Decrease text size"
+          >
+            A-
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const order = ['sm', 'md', 'lg', 'xl'];
+              const idx = Math.max(0, order.indexOf(savedStyle.size || 'md'));
+              updateTextStyle(fieldKey, { size: order[Math.min(order.length - 1, idx + 1)] });
+            }}
+            className="px-1.5 py-1 rounded-md text-[11px] font-semibold hover:bg-white/10"
+            title="Increase size"
+            aria-label="Increase text size"
+          >
+            A+
+          </button>
+          <span className="w-px h-4 bg-white/15 mx-0.5" />
+          <button
+            type="button"
+            onClick={() => {
+              const order = ['left', 'center', 'right'];
+              const idx = order.indexOf(savedStyle.align || 'left');
+              updateTextStyle(fieldKey, { align: order[(idx + 1) % order.length] });
+            }}
+            className="px-1.5 py-1 rounded-md text-[10px] uppercase hover:bg-white/10"
+            title="Cycle text alignment"
+            aria-label={`Text alignment: ${savedStyle.align || 'left'}. Click to change.`}
+          >
+            {(savedStyle.align || 'left')[0].toUpperCase()}
+          </button>
+          <button
+            type="button"
+            onClick={() => clearSelection?.()}
+            className="ml-0.5 px-1.5 py-1 rounded-md text-[#F2CA50] hover:bg-white/10"
+            title="Done editing"
+            aria-label="Done editing text"
+          >
+            ✓
+          </button>
+        </span>
+      )}
+      <Tag
+        contentEditable={canInlineEdit}
+        suppressContentEditableWarning={canInlineEdit}
+        role={canInlineEdit ? 'textbox' : 'button'}
+        aria-label={label || fieldKey}
+        aria-multiline={canInlineEdit && multiline ? true : undefined}
+        tabIndex={0}
+        onClick={handleSelect}
+        onFocus={canInlineEdit ? handleFocus : undefined}
+        onBlur={canInlineEdit ? handleBlur : undefined}
+        onKeyDown={handleKeyDown}
+        title={canInlineEdit ? `Click to type inline or format ${label || fieldKey}` : `Click to edit ${label || fieldKey}`}
+        className={`${className} relative rounded-md transition-all duration-150 ${
+          canInlineEdit ? 'cursor-text outline-none' : 'cursor-pointer'
+        } ${
+          isSelected
+            ? 'ring-2 ring-[#D96C83] ring-offset-2 bg-[#D96C83]/5'
+            : 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-[#D96C83]/65 hover:outline-offset-2'
+        }`.trim()}
+        style={mergedStyle}
+      >
+        {children}
+      </Tag>
+    </span>
   );
 }
 
 /**
  * EditableImage
  * Wraps an image or empty photo slot so clicking it opens the contextual image panel.
+ * Supports both legacy array `index` and stable unique `slotId`.
  */
 export function EditableImage({
   index = 0,
+  slotId = null,
   label = 'Photo',
   className = '',
   children,
@@ -234,29 +361,29 @@ export function EditableImage({
     return <div className={className}>{children}</div>;
   }
 
-  const isSelected = selectedElement?.type === 'image' && selectedElement?.index === index;
+  const isSelected =
+    selectedElement?.type === 'image' &&
+    (slotId ? selectedElement?.slotId === slotId : selectedElement?.index === index);
+
+  const handleSelectImage = (e) => {
+    e.stopPropagation();
+    selectElement({
+      type: 'image',
+      index,
+      ...(slotId ? { slotId } : {}),
+      label: slotId ? label : `${label} #${index + 1}`,
+    });
+  };
 
   return (
     <div
       role="button"
       tabIndex={0}
-      onClick={(e) => {
-        e.stopPropagation();
-        selectElement({
-          type: 'image',
-          index,
-          label: `${label} #${index + 1}`,
-        });
-      }}
+      onClick={handleSelectImage}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          e.stopPropagation();
-          selectElement({
-            type: 'image',
-            index,
-            label: `${label} #${index + 1}`,
-          });
+          handleSelectImage(e);
         }
       }}
       title="Click to upload, replace, or crop photo"
@@ -273,7 +400,7 @@ export function EditableImage({
         }`}
       >
         <span className="px-3 py-1.5 rounded-full bg-white/95 text-[#25221F] text-[11px] font-semibold shadow-sm">
-          {isSelected ? 'Editing Photo' : 'Click to Edit Photo'}
+          {isSelected ? 'Editing Photo' : 'Edit Photo'}
         </span>
       </div>
     </div>

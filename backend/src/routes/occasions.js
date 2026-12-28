@@ -115,13 +115,20 @@ const validateOccasionBody = (body, { isCreate = true } = {}) => {
   return record;
 };
 
+const sanitizeSearchTerm = (raw) =>
+  String(raw || '')
+    .replace(/[,()*\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+
 export async function handleOccasionRoutes(req, res, url, query, send) {
   // --------------------------------------------------------------------------
   // PUBLIC OCCASION APIS
   // --------------------------------------------------------------------------
   if (req.method === 'GET' && url === '/api/occasions') {
     const category = query.get('category');
-    const search = query.get('search')?.trim();
+    const search = sanitizeSearchTerm(query.get('search'));
     const limit = Math.min(Number(query.get('limit') || 100), 200);
     const offset = Math.max(Number(query.get('offset') || 0), 0);
 

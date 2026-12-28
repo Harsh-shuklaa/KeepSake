@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Eye, Copy, Check, LockOpen, Gift, RefreshCw, Lock } from 'lucide-react';
+import { Plus, Eye, Copy, Check, LockOpen, Gift, RefreshCw, Lock, Trash2, CopyPlus } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
@@ -50,7 +50,53 @@ const MyGiftsPage = () => {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all'); // 'all' | 'published' | 'draft'
   const [copiedId, setCopiedId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [actionBusyId, setActionBusyId] = useState(null);
+  const [actionToast, setActionToast] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const notify = (msg) => {
+    setActionToast(msg);
+    setTimeout(() => setActionToast((prev) => (prev === msg ? '' : prev)), 2500);
+  };
+
+  const handleDuplicate = async (surpriseId) => {
+    setActionBusyId(surpriseId);
+    try {
+      const res = await apiRequest(`/api/surprises/${encodeURIComponent(surpriseId)}/duplicate`, {
+        method: 'POST',
+        auth: true,
+      });
+      const created = res?.surprise || res;
+      if (created?.id) {
+        setSurprises((prev) => [created, ...prev]);
+      } else {
+        await fetchGifts();
+      }
+      notify('Gift duplicated as a new draft.');
+    } catch (err) {
+      notify(err?.message || 'Could not duplicate gift.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleDeleteDraft = async (surpriseId) => {
+    setActionBusyId(surpriseId);
+    try {
+      await apiRequest(`/api/surprises/${encodeURIComponent(surpriseId)}`, {
+        method: 'DELETE',
+        auth: true,
+      });
+      setSurprises((prev) => prev.filter((item) => item.id !== surpriseId));
+      setConfirmDeleteId(null);
+      notify('Draft deleted.');
+    } catch (err) {
+      notify(err?.message || 'Could not delete draft.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60_000);
@@ -126,7 +172,17 @@ const MyGiftsPage = () => {
             ))}
           </div>
         </main>
-        <Footer />
+        {actionToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 rounded-full bg-charcoal text-white px-5 py-2.5 text-[13px] font-medium shadow-lg max-w-[calc(100vw-2rem)] text-center"
+        >
+          {actionToast}
+        </div>
+      )}
+
+      <Footer />
       </div>
     );
   }
@@ -141,7 +197,6 @@ const MyGiftsPage = () => {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 md:pb-8 border-b border-borderWarm">
             <div className="flex flex-col items-start gap-2.5 max-w-2xl">
               <span
-                role="status"
                 className="inline-flex items-center rounded-full bg-stitchSecondary text-charcoal px-3.5 md:px-4 py-1 md:py-1.5 text-[12px] font-semibold uppercase tracking-[0.8px]"
               >
                 MY GIFTS
@@ -423,41 +478,90 @@ const MyGiftsPage = () => {
                       </div>
                     </div>
 
-                    <footer className="px-4 pb-4 md:px-6 md:pb-6 pt-2 md:pt-3 md:border-t md:border-borderWarm grid grid-cols-2 md:flex items-center gap-2">
-                      <Link
-                        to={previewPath}
-                        className="flex-1 text-center rounded-full border border-charcoal py-2 md:py-2.5 px-4 text-[13px] font-medium text-charcoal transition-colors duration-150 hover:bg-stitchSecondary"
-                      >
-                        Preview
-                      </Link>
+                    <footer className="px-4 pb-4 md:px-6 md:pb-6 pt-2 md:pt-3 md:border-t md:border-borderWarm space-y-2.5">
+                      {confirmDeleteId === s.id ? (
+                        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium text-rose-900">Delete this draft?</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={actionBusyId === s.id}
+                              onClick={() => handleDeleteDraft(s.id)}
+                              className="rounded-full bg-rose-600 text-white px-3 py-1 font-semibold hover:bg-rose-700 disabled:opacity-60"
+                            >
+                              {actionBusyId === s.id ? 'Deleting…' : 'Delete'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-full bg-white border border-rose-200 text-charcoal px-2.5 py-1 font-medium hover:bg-rose-100"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <Link
+                            to={previewPath}
+                            className="flex-1 text-center rounded-full border border-charcoal py-2 md:py-2.5 px-4 text-[13px] font-medium text-charcoal transition-colors duration-150 hover:bg-stitchSecondary"
+                          >
+                            Preview
+                          </Link>
 
-                      {isPublished ? (
-                        editUsage.limitReached ? (
+                          {isPublished ? (
+                            editUsage.limitReached ? (
+                              <button
+                                type="button"
+                                disabled
+                                title={`Edit limit (${editUsage.maxEdits}/${editUsage.maxEdits}) reached`}
+                                className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-surfaceLow border border-borderWarm py-2 md:py-2.5 px-4 text-[13px] font-medium text-mutedInk cursor-not-allowed"
+                              >
+                                <Lock size={12} aria-hidden="true" />
+                                <span>Edit Limit</span>
+                              </button>
+                            ) : (
+                              <Link
+                                to={`/create?edit=${s.id}`}
+                                className="flex-1 text-center rounded-full bg-charcoal py-2 md:py-2.5 px-4 text-[13px] font-medium text-white transition-opacity duration-150 hover:opacity-90"
+                              >
+                                Edit Gift
+                              </Link>
+                            )
+                          ) : (
+                            <Link
+                              to={`/create?edit=${s.id}`}
+                              className="flex-1 text-center rounded-full bg-stitchAccent py-2 md:py-2.5 px-4 text-[13px] font-medium text-charcoal transition-transform duration-150 hover:-translate-y-0.5"
+                            >
+                              <span className="md:hidden">Continue</span>
+                              <span className="hidden md:inline">Continue Editing</span>
+                            </Link>
+                          )}
+
                           <button
                             type="button"
-                            disabled
-                            title={`Edit limit (${editUsage.maxEdits}/${editUsage.maxEdits}) reached`}
-                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-surfaceLow border border-borderWarm py-2 md:py-2.5 px-4 text-[13px] font-medium text-mutedInk cursor-not-allowed"
+                            disabled={actionBusyId === s.id}
+                            onClick={() => handleDuplicate(s.id)}
+                            title="Duplicate as new draft"
+                            aria-label={`Duplicate ${giftTitle}`}
+                            className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-borderWarm bg-white text-mutedInk hover:text-charcoal hover:border-charcoal transition shrink-0 disabled:opacity-50"
                           >
-                            <Lock size={12} aria-hidden="true" />
-                            <span>Edit Limit</span>
+                            <CopyPlus size={15} aria-hidden="true" />
                           </button>
-                        ) : (
-                          <Link
-                            to={`/create?edit=${s.id}`}
-                            className="flex-1 text-center rounded-full bg-charcoal py-2 md:py-2.5 px-4 text-[13px] font-medium text-white transition-opacity duration-150 hover:opacity-90"
-                          >
-                            Edit Gift
-                          </Link>
-                        )
-                      ) : (
-                        <Link
-                          to={`/create?edit=${s.id}`}
-                          className="flex-1 text-center rounded-full bg-stitchAccent py-2 md:py-2.5 px-4 text-[13px] font-medium text-charcoal transition-transform duration-150 hover:-translate-y-0.5"
-                        >
-                          <span className="md:hidden">Continue</span>
-                          <span className="hidden md:inline">Continue Editing</span>
-                        </Link>
+
+                          {!isPublished && (
+                            <button
+                              type="button"
+                              disabled={actionBusyId === s.id}
+                              onClick={() => setConfirmDeleteId(s.id)}
+                              title="Delete draft"
+                              aria-label={`Delete ${giftTitle}`}
+                              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-borderWarm bg-white text-mutedInk hover:text-rose-600 hover:border-rose-300 transition shrink-0 disabled:opacity-50"
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
                       )}
                     </footer>
                   </article>
@@ -513,6 +617,16 @@ const MyGiftsPage = () => {
           </div>
         </section>
       </main>
+
+      {actionToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 rounded-full bg-charcoal text-white px-5 py-2.5 text-[13px] font-medium shadow-lg max-w-[calc(100vw-2rem)] text-center"
+        >
+          {actionToast}
+        </div>
+      )}
 
       <Footer />
     </div>

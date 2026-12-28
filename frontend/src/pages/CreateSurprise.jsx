@@ -53,6 +53,9 @@ import MiniLivePreview from '../components/studio/MiniLivePreview';
 import PhotoCropModal from '../components/studio/PhotoCropModal';
 import PhotoUploadManager from '../components/studio/PhotoUploadManager';
 import ContextualEditPanel from '../components/studio/ContextualEditPanel';
+import MobilePreviewFrame from '../components/studio/MobilePreviewFrame';
+import EditorOnboardingTour from '../components/studio/EditorOnboardingTour';
+import GuidedCustomizationWizard from '../components/studio/GuidedCustomizationWizard';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/apiClient';
 import { uploadSurprisePhoto } from '../lib/supabaseClient';
@@ -117,9 +120,6 @@ const OCCASION_PROMPTS = {
   },
 };
 
-const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_RAW_PHOTO_BYTES = 10 * 1024 * 1024; // 10MB before compression
-
 const getFriendlyApiError = (err, fallback) => {
   const msg = String(err?.message || '').trim();
   const lower = msg.toLowerCase();
@@ -138,27 +138,6 @@ const getFriendlyApiError = (err, fallback) => {
   // Keep concise user-safe server validation messages, avoid huge raw dumps
   return msg.length > 180 ? fallback : msg;
 };
-
-const compressImage = (file) =>
-  new Promise((resolve) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const maxWidth = 1200;
-      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.8);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(file);
-    };
-    img.src = url;
-  });
 
 const loadRazorpay = () =>
   new Promise((resolve) => {
@@ -259,9 +238,56 @@ const CreateSurprise = () => {
   const [cropQueue, setCropQueue] = useState([]);
   const [framedPendingItems, setFramedPendingItems] = useState([]);
   const [editingPhotoIdx, setEditingPhotoIdx] = useState(null);
-  const [studioMode, setStudioMode] = useState('visual'); // 'visual' | 'form'
+  const [studioMode, setStudioMode] = useState('guided'); // 'guided' | 'visual' | 'form'
   const [selectedElement, setSelectedElement] = useState(null);
+  const [canvasZoom, setCanvasZoom] = useState(1);
+  const [tourForceOpen, setTourForceOpen] = useState(false);
+  const [canvasSections, setCanvasSections] = useState([]);
+  const visualCanvasRef = useRef(null);
   const [musicSelection, setMusicSelection] = useState({ ...EMPTY_MUSIC_SELECTION });
+
+  // Discover sections inside the live canvas dynamically (works for all templates)
+  useEffect(() => {
+    if (studioMode !== 'visual') return undefined;
+    const scan = () => {
+      const root = visualCanvasRef.current;
+      if (!root) return;
+      const found = Array.from(root.querySelectorAll('section[id]'))
+        .map((el) => {
+          const rawId = el.id || '';
+          if (!rawId) return null;
+          const heading = el.querySelector('h1, h2');
+          const cleanLabel = (heading?.innerText || rawId.replace(/^(ols-|ks-)/, '').replace(/[-_]+/g, ' '))
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 34);
+          return { id: rawId, label: cleanLabel || rawId };
+        })
+        .filter(Boolean);
+      setCanvasSections(found);
+    };
+    const t = setTimeout(scan, 350);
+    return () => clearTimeout(t);
+  }, [studioMode, activeTemplate?.slug, previewDevice]);
+
+  const handleJumpToSection = useCallback((sectionId) => {
+    const root = visualCanvasRef.current;
+    const el = root?.querySelector(`#${CSS.escape(sectionId)}`) || document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
+  const giftCompletionPercent = useMemo(() => {
+    let score = 0;
+    if (senderName?.trim() || receiverName?.trim()) score += 25;
+    const uploadedCount = photos.filter((p) => p && (typeof p === 'string' ? p : p.url || p.src)).length;
+    if (uploadedCount > 0) score += 25;
+    const customMsg = Object.keys(templateContent || {}).some((k) => !k.startsWith('_') && String(templateContent[k] || '').trim().length > 0);
+    if (customMsg || (personalMessage && personalMessage.length > 10)) score += 25;
+    if (musicSelection?.url || musicSelection?.trackId) score += 25;
+    return Math.min(100, score);
+  }, [senderName, receiverName, photos, templateContent, personalMessage, musicSelection]);
 
   const [undoStack, setUndoStack] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
@@ -419,6 +445,14 @@ const CreateSurprise = () => {
     }));
   };
 
+  const handleUpdateAnimations = (animPatch) => {
+    pushHistorySnapshot();
+    setTemplateContent((prev) => ({
+      ...prev,
+      _animations: animPatch,
+    }));
+  };
+
   const handleResetTemplate = () => {
     if (
       typeof window !== 'undefined' &&
@@ -472,6 +506,18 @@ const CreateSurprise = () => {
   const [autosaveStatus, setAutosaveStatus] = useState('');
   const [draftStatus, setDraftStatus] = useState('idle'); // idle | saving | saved | error
   const [draftError, setDraftError] = useState('');
+
+  // Warn before accidentally closing tab while a save is in progress
+  useEffect(() => {
+    const onBeforeUnload = (e) => {
+      if (draftStatus === 'saving') {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [draftStatus]);
   const [paying, setPaying] = useState(false);
   const [publishStage, setPublishStage] = useState(''); // '' | saving | initiating | verifying | publishing
   const [publishError, setPublishError] = useState('');
@@ -667,7 +713,8 @@ const CreateSurprise = () => {
         })
         .catch((err) => setErrorMsg(err.message || 'Could not load draft'));
     } else {
-      // Restore verified post-payment state if user refreshed or reopened browser
+      // Only resume post-payment state when explicitly returning to that draft/stage via URL.
+      // Never hijack a brand-new template customization flow (/create?template=...) with an old published gift.
       let storedPostPay = null;
       try {
         const raw = localStorage.getItem(POST_PAYMENT_STORAGE_KEY);
@@ -675,10 +722,18 @@ const CreateSurprise = () => {
       } catch {
         storedPostPay = null;
       }
-      const resumeId = draftParam || storedPostPay?.surpriseId;
-      const shouldResumePostPay = Boolean(
-        resumeId && (stageParam === 'payment_success' || stageParam === 'live' || storedPostPay?.surpriseId === resumeId)
+      const isExplicitResume = Boolean(
+        draftParam || stageParam === 'payment_success' || stageParam === 'live'
       );
+      if (!isExplicitResume && searchParams.get('template')) {
+        try {
+          localStorage.removeItem(POST_PAYMENT_STORAGE_KEY);
+        } catch {
+          // ignore storage errors
+        }
+      }
+      const resumeId = isExplicitResume ? (draftParam || storedPostPay?.surpriseId) : null;
+      const shouldResumePostPay = Boolean(resumeId && isExplicitResume);
       if (shouldResumePostPay) {
         Promise.all([
           apiRequest(`/api/surprises/${encodeURIComponent(resumeId)}/payment-status`, { auth: true }),
@@ -748,6 +803,15 @@ const CreateSurprise = () => {
 
   const templateAvailability = getTemplatePlanAvailability(activeTemplate?.raw || activeTemplate, plans);
   const currentPlan = getPlanById(plans, selectedPlan);
+  const specialPricePaise =
+    templateAvailability?.startingPricePaise > 9900
+      ? templateAvailability.startingPricePaise
+      : 0;
+  const effectiveGrossPaise = Math.max(
+    Number(currentPlan.price_paise || 0),
+    Number(specialPricePaise || 0)
+  );
+  const isSignaturePrice = specialPricePaise > Number(currentPlan.price_paise || 0);
   const planBreakdown = getPlanFeatureBreakdown(currentPlan, activeTemplate);
 
   useEffect(() => {
@@ -1103,6 +1167,8 @@ const CreateSurprise = () => {
   }, [fullPreviewOpen, closeQuickPreview]);
 
   const saveDraft = async (silent = false, bypassAuthCheck = false) => {
+    // NEVER allow silent/automatic server PATCH requests to consume a paid gift's edit limit
+    if (silent && isPaid) return null;
     if (saving && !silent) return null;
     const effectiveSender = senderName.trim() || String(templateContent?.senderName || '').trim();
     const effectiveReceiver =
@@ -1277,14 +1343,21 @@ const CreateSurprise = () => {
     templateContent,
   ]);
 
-  // Debounced server autosave when draft already exists and user is authenticated
+  // Debounced server autosave ONLY for unpaid drafts (never consumes paid edit slots)
   useEffect(() => {
-    if (!user || !surpriseId || !senderName.trim() || !receiverName.trim()) return;
+    if (!user || !surpriseId || isPaid || !senderName.trim() || !receiverName.trim()) {
+      if (isPaid && surpriseId) {
+        setAutosaveStatus((prev) =>
+          prev === 'Unsaved changes — click Save Changes' ? prev : 'Manual save enabled (preserves edit slots)'
+        );
+      }
+      return;
+    }
     const t = setTimeout(() => {
       saveDraft(true);
     }, 2500);
     return () => clearTimeout(t);
-  }, [user, surpriseId, senderName, receiverName, mainHeading, personalMessage, favoriteMemory, whySpecial, personalLetter, photos, themeId, musicSelection, enableGiftBox, giftText, templateContent]);
+  }, [user, surpriseId, isPaid, senderName, receiverName, mainHeading, personalMessage, favoriteMemory, whySpecial, personalLetter, photos, themeId, musicSelection, enableGiftBox, giftText, templateContent]);
 
   const currentTemplateSlug = activeTemplate?.slug || activeLayoutKey || '';
 
@@ -1713,7 +1786,7 @@ const CreateSurprise = () => {
               surpriseId: activeId,
               transactionId: verifyRes.transactionId || response.razorpay_payment_id,
               orderId: verifyRes.orderId || response.razorpay_order_id,
-              amountPaise: verifyRes.amountPaise ?? orderRes.amount ?? currentPlan.price_paise,
+              amountPaise: verifyRes.amountPaise ?? orderRes.amount ?? effectiveGrossPaise,
               currency: verifyRes.currency || 'INR',
               planId: verifyRes.planId || selectedPlan,
               planName: verifyRes.planName || currentPlan.name,
@@ -1808,7 +1881,7 @@ const CreateSurprise = () => {
     }
   };
 
-  const finalPaise = Math.max(0, (currentPlan.price_paise || 0) - couponDiscount);
+  const finalPaise = Math.max(0, effectiveGrossPaise - couponDiscount);
   const shareUrl = publishedSlug ? `${window.location.origin}/s/${publishedSlug}` : '';
   const shareMessage = shareUrl
     ? `Someone made a surprise for you ❤️ Open it here: ${shareUrl}`
@@ -2099,12 +2172,21 @@ const CreateSurprise = () => {
             <div className="inline-flex items-center rounded-full bg-canvas border border-borderWarm p-0.5">
               <button
                 type="button"
+                onClick={() => setStudioMode('guided')}
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+                  studioMode === 'guided' ? 'bg-charcoal text-white' : 'text-mutedInk hover:text-charcoal'
+                }`}
+              >
+                Guided
+              </button>
+              <button
+                type="button"
                 onClick={() => setStudioMode('visual')}
                 className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
                   studioMode === 'visual' ? 'bg-charcoal text-white' : 'text-mutedInk hover:text-charcoal'
                 }`}
               >
-                Click-to-Edit
+                Canvas
               </button>
               <button
                 type="button"
@@ -2113,7 +2195,7 @@ const CreateSurprise = () => {
                   studioMode === 'form' ? 'bg-charcoal text-white' : 'text-mutedInk hover:text-charcoal'
                 }`}
               >
-                Form View
+                Form
               </button>
             </div>
           )}
@@ -2166,15 +2248,105 @@ const CreateSurprise = () => {
         </div>
       </div>
 
-      {/* Main Workspace: Interactive Click-to-Edit Studio OR Split Form/Checkout */}
-      {hasTemplateFields && step !== 6 && studioMode === 'visual' ? (
-        <div className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-5 pb-28 lg:py-6 lg:pb-10 flex flex-col lg:flex-row gap-6 items-start">
+      {/* Main Workspace: Guided Multi-Step Wizard OR Click-to-Edit Canvas OR Split Form/Checkout */}
+      {hasTemplateFields && step !== 6 && studioMode === 'guided' ? (
+        <>
+          <GuidedCustomizationWizard
+            template={resolvedActiveTemplate || activeTemplate}
+            liveSurpriseObj={liveSurpriseObj}
+            senderName={senderName}
+            receiverName={receiverName}
+            templateContent={{ ...templateContent, senderName, recipientName: receiverName }}
+            photos={photos}
+            maxPhotos={maxTemplatePhotos}
+            uploadingPhoto={uploadingPhoto}
+            musicSelection={musicSelection}
+            onChangeMusicSelection={setMusicSelection}
+            surpriseId={surpriseId}
+            autosaveStatus={autosaveStatus}
+            draftStatus={draftStatus}
+            onChangeField={handleTemplateFieldChange}
+            onChangeTextStyle={handleChangeTextStyle}
+            onUploadToSlot={(file, slotIdx) => handleFilesSelected([file], slotIdx)}
+            onCropPhoto={(idx) => setEditingPhotoIdx(idx)}
+            onDeletePhoto={(idx) => {
+              pushHistorySnapshot();
+              setPhotos((prev) => {
+                const next = Array.isArray(prev) ? [...prev] : [];
+                if (idx >= 0 && idx < next.length) next[idx] = null;
+                return next;
+              });
+            }}
+            onUpdateBackground={handleUpdateBackground}
+            onUpdateAnimations={handleUpdateAnimations}
+            onOpenTutorial={() => setTourForceOpen(true)}
+            onSwitchToCanvas={() => setStudioMode('visual')}
+            onProceedToPublish={() => {
+              if (!validateTemplateFields()) {
+                setErrorMsg('Please fill in all required fields before proceeding.');
+                return;
+              }
+              setErrorMsg('');
+              setStep(6);
+            }}
+          />
+          <EditorOnboardingTour
+            forceOpen={tourForceOpen}
+            onClose={() => setTourForceOpen(false)}
+          />
+        </>
+      ) : hasTemplateFields && step !== 6 && studioMode === 'visual' ? (
+        <div className="flex-1 max-w-[1480px] w-full mx-auto px-3 sm:px-6 py-5 pb-28 lg:py-6 lg:pb-10 flex flex-col lg:flex-row gap-4 lg:gap-5 items-start">
+          {/* Desktop Canva-Style Left Tool Rail */}
+          <aside className="hidden lg:flex flex-col items-center gap-1.5 sticky top-24 w-[76px] shrink-0 rounded-2xl bg-white border border-borderWarm shadow-sm py-3 px-1.5">
+            {[
+              { id: 'photos-manager', label: 'Photos', icon: ImageIcon, select: { type: 'photos-manager', label: 'All Photos' } },
+              { id: 'text', label: 'Text', icon: MessageSquareHeart, select: { type: 'text', key: 'recipientName', label: 'Recipient Name' } },
+              { id: 'music', label: 'Music', icon: Music, select: { type: 'music', label: 'Background Music' } },
+              { id: 'background', label: 'BG', icon: Sparkles, select: { type: 'background', label: 'Background' } },
+              { id: 'sections', label: 'Sections', icon: CheckCircle2, select: { type: 'sections', label: 'Sections' } },
+              { id: 'animations', label: 'Motion', icon: Play, select: { type: 'animations', label: 'Animations' } },
+            ].map((tool) => {
+              const Icon = tool.icon;
+              const isActive = selectedElement?.type === tool.id;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => setSelectedElement(isActive ? null : tool.select)}
+                  className={`w-full py-2 px-1 rounded-xl flex flex-col items-center gap-1 text-[10px] font-semibold transition ${
+                    isActive
+                      ? 'bg-charcoal text-white shadow-sm'
+                      : 'text-mutedInk hover:bg-canvas hover:text-charcoal'
+                  }`}
+                >
+                  <Icon size={16} />
+                  <span>{tool.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setTourForceOpen(true)}
+              title="Open Quick Guide"
+              className="mt-1 w-full py-1.5 rounded-xl border border-dashed border-borderWarm text-[10px] font-semibold text-mutedInk hover:text-charcoal hover:border-charcoal transition"
+            >
+              ? Guide
+            </button>
+          </aside>
+
           {/* Interactive Live Preview */}
           <div className="flex-1 w-full min-w-0 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <p className="text-xs text-mutedInk">
-                Click any text or photo below to edit directly.
-              </p>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <p className="text-xs text-mutedInk">
+                  Click any text or photo below to edit directly.
+                </p>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-borderWarm text-[10px] font-semibold text-charcoal">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  YOUR GIFT: {giftCompletionPercent}% COMPLETE
+                </span>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex items-center rounded-lg border border-borderWarm bg-white overflow-hidden">
                   <button
@@ -2229,20 +2401,114 @@ const CreateSurprise = () => {
             )}
 
             <div
+              ref={visualCanvasRef}
               onClick={() => setSelectedElement(null)}
-              className="rounded-3xl border border-borderWarm bg-white shadow-sm overflow-hidden"
+              className="rounded-3xl border border-borderWarm bg-stone-100/70 shadow-sm overflow-x-auto p-2 sm:p-4 flex justify-center"
             >
-              <SurpriseRenderer
-                surprise={liveSurpriseObj}
-                isPreview={true}
-                studioEdit={{
-                  isEditable: true,
-                  selectedElement,
-                  onSelectElement: setSelectedElement,
-                  onClearSelection: () => setSelectedElement(null),
-                  updateField: handleTemplateFieldChange,
-                }}
-              />
+              {previewDevice === 'mobile' ? (
+                <div
+                  style={{
+                    transform: canvasZoom !== 1 ? `scale(${canvasZoom})` : undefined,
+                    transformOrigin: 'top center',
+                  }}
+                >
+                  <MobilePreviewFrame width={390} height={760}>
+                    <SurpriseRenderer
+                      surprise={liveSurpriseObj}
+                      isPreview={true}
+                      studioEdit={{
+                        isEditable: true,
+                        selectedElement,
+                        onSelectElement: setSelectedElement,
+                        onClearSelection: () => setSelectedElement(null),
+                        updateField: handleTemplateFieldChange,
+                        updateTextStyle: handleChangeTextStyle,
+                      }}
+                    />
+                  </MobilePreviewFrame>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    transform: canvasZoom !== 1 ? `scale(${canvasZoom})` : undefined,
+                    transformOrigin: 'top center',
+                    width: '100%',
+                  }}
+                  className="rounded-2xl overflow-hidden bg-white shadow-md transition-all duration-200"
+                >
+                  <SurpriseRenderer
+                    surprise={liveSurpriseObj}
+                    isPreview={true}
+                    studioEdit={{
+                      isEditable: true,
+                      selectedElement,
+                      onSelectElement: setSelectedElement,
+                      onClearSelection: () => setSelectedElement(null),
+                      updateField: handleTemplateFieldChange,
+                      updateTextStyle: handleChangeTextStyle,
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Bottom Canvas Bar: Zoom & Responsive Device Toggle */}
+            <div className="hidden lg:flex items-center justify-between px-4 py-2 rounded-2xl bg-white border border-borderWarm shadow-sm text-xs">
+              <div className="inline-flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-mutedInk mr-1">View:</span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice('desktop')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition ${
+                    previewDevice === 'desktop' ? 'bg-charcoal text-white' : 'text-mutedInk hover:bg-canvas'
+                  }`}
+                >
+                  <Monitor size={13} /> Desktop
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice('mobile')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition ${
+                    previewDevice === 'mobile' ? 'bg-charcoal text-white' : 'text-mutedInk hover:bg-canvas'
+                  }`}
+                >
+                  <Smartphone size={13} /> Mobile
+                </button>
+              </div>
+              <div className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCanvasZoom((z) => Math.max(0.75, Math.round((z - 0.1) * 100) / 100))}
+                  className="px-2 py-0.5 rounded-md border border-borderWarm hover:border-charcoal font-semibold"
+                  aria-label="Zoom out canvas"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCanvasZoom(1)}
+                  className="text-[11px] font-mono text-charcoal min-w-[44px] text-center hover:underline"
+                  title="Reset zoom to 100%"
+                >
+                  {Math.round(canvasZoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCanvasZoom((z) => Math.min(1.25, Math.round((z + 0.1) * 100) / 100))}
+                  className="px-2 py-0.5 rounded-md border border-borderWarm hover:border-charcoal font-semibold"
+                  aria-label="Zoom in canvas"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCanvasZoom(1)}
+                  className="px-2.5 py-0.5 rounded-md border border-borderWarm hover:border-charcoal text-[11px] font-semibold text-mutedInk hover:text-charcoal"
+                  title="Fit to screen"
+                >
+                  Fit
+                </button>
+              </div>
             </div>
           </div>
 
@@ -2260,6 +2526,12 @@ const CreateSurprise = () => {
             onUpdateBackground={handleUpdateBackground}
             onUploadBackgroundImage={handleUploadBackgroundImage}
             onUpdateDecorations={handleUpdateDecorations}
+            onUpdateAnimations={handleUpdateAnimations}
+            canvasSections={canvasSections}
+            onJumpToSection={handleJumpToSection}
+            musicSelection={musicSelection}
+            onChangeMusicSelection={setMusicSelection}
+            surpriseId={surpriseId}
             onResetTemplate={handleResetTemplate}
             photos={photos}
             maxPhotos={maxTemplatePhotos}
@@ -2325,6 +2597,12 @@ const CreateSurprise = () => {
             onUpdateBackground={handleUpdateBackground}
             onUploadBackgroundImage={handleUploadBackgroundImage}
             onUpdateDecorations={handleUpdateDecorations}
+            onUpdateAnimations={handleUpdateAnimations}
+            canvasSections={canvasSections}
+            onJumpToSection={handleJumpToSection}
+            musicSelection={musicSelection}
+            onChangeMusicSelection={setMusicSelection}
+            surpriseId={surpriseId}
             onResetTemplate={handleResetTemplate}
             photos={photos}
             maxPhotos={maxTemplatePhotos}
@@ -2375,16 +2653,35 @@ const CreateSurprise = () => {
             }}
           />
 
-          {/* Mobile Bottom Continue Bar when nothing is selected */}
+          {/* First-time Onboarding Quick Guide */}
+          <EditorOnboardingTour
+            forceOpen={tourForceOpen}
+            onClose={() => setTourForceOpen(false)}
+          />
+
+          {/* Mobile Bottom Toolbar (6 touch-friendly tools) when nothing is selected */}
           {!selectedElement && (
-            <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-borderWarm px-4 py-3 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setSelectedElement({ type: 'photos-manager', label: 'All Photos' })}
-                className="px-4 py-2.5 rounded-full border border-borderWarm text-xs font-semibold text-charcoal"
-              >
-                Photos ({photos.filter((p) => p && (typeof p === 'string' ? p : p.url || p.src)).length}/{maxTemplatePhotos})
-              </button>
+            <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-borderWarm px-2 py-2 grid grid-cols-6 gap-1 shadow-[0_-8px_24px_rgba(0,0,0,0.08)]">
+              {[
+                { id: 'photos-manager', label: 'Photos', icon: ImageIcon, action: () => setSelectedElement({ type: 'photos-manager', label: 'All Photos' }) },
+                { id: 'text', label: 'Text', icon: MessageSquareHeart, action: () => setSelectedElement({ type: 'text', key: 'recipientName', label: 'Recipient Name' }) },
+                { id: 'music', label: 'Music', icon: Music, action: () => setSelectedElement({ type: 'music', label: 'Background Music' }) },
+                { id: 'background', label: 'BG', icon: Sparkles, action: () => setSelectedElement({ type: 'background', label: 'Background' }) },
+                { id: 'sections', label: 'Jump', icon: CheckCircle2, action: () => setSelectedElement({ type: 'sections', label: 'Sections' }) },
+              ].map((tool) => {
+                const Icon = tool.icon;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={tool.action}
+                    className="py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-charcoal hover:bg-canvas active:scale-95 transition"
+                  >
+                    <Icon size={16} />
+                    <span>{tool.label}</span>
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 onClick={() => {
@@ -2395,9 +2692,10 @@ const CreateSurprise = () => {
                   setErrorMsg('');
                   setStep(6);
                 }}
-                className="flex-1 py-2.5 px-5 rounded-full bg-stitchAccent text-charcoal text-xs font-semibold shadow-sm"
+                className="py-1.5 rounded-xl bg-stitchAccent text-charcoal flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold shadow-sm active:scale-95 transition"
               >
-                Continue to Publish
+                <Check size={16} />
+                <span>Next</span>
               </button>
             </div>
           )}
@@ -2770,7 +3068,9 @@ const CreateSurprise = () => {
                         >
                           <div>{p.name}</div>
                           <div className="text-[10px] opacity-80">
-                            {isAllowed ? formatInr(p.price_paise) : 'Tier locked'}
+                            {isAllowed
+                              ? formatInr(Math.max(Number(p.price_paise || 0), Number(specialPricePaise || 0)))
+                              : 'Tier locked'}
                           </div>
                         </button>
                       );
@@ -3146,8 +3446,8 @@ const CreateSurprise = () => {
                   <div className="flex justify-between">
                     <span className="text-mutedInk">Selected Plan</span>
                     <span className="font-semibold text-charcoal">
-                      {currentPlan.name} – {formatInr(currentPlan.price_paise)}
-                      {currentPlan.is_recommended ? ' (Recommended)' : ''}
+                      {currentPlan.name} – {formatInr(effectiveGrossPaise)}
+                      {isSignaturePrice ? ' (Signature Edition)' : currentPlan.is_recommended ? ' (Recommended)' : ''}
                     </span>
                   </div>
                   <div className="pt-2 border-t border-borderWarm/60 space-y-1">
@@ -3173,7 +3473,7 @@ const CreateSurprise = () => {
                   </div>
                   <div className="flex justify-between pt-1.5 border-t border-borderWarm/60">
                     <span className="text-mutedInk">Base Price</span>
-                    <span>{formatInr(currentPlan.price_paise)}</span>
+                    <span>{formatInr(effectiveGrossPaise)}</span>
                   </div>
                   {couponDiscount > 0 && (
                     <div className="flex justify-between text-emerald-700">

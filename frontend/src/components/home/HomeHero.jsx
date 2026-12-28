@@ -15,7 +15,6 @@ export default function HomeHero() {
           className="lg:col-span-5 flex flex-col items-start gap-5 lg:gap-6"
         >
           <span
-            role="status"
             className="inline-flex items-center rounded-full bg-stitchSecondary text-charcoal px-4 py-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.08em]"
           >
             MAKE EVERY MOMENT SPECIAL
@@ -95,6 +94,8 @@ export default function HomeHero() {
                   <img
                     src="/images/stitch/hero-or-card-1.jpg"
                     alt="Birthday cake with sparkler candles"
+                    fetchPriority="high"
+                    decoding="async"
                     className="w-full h-44 object-cover rounded"
                   />
                   <p className="font-serif italic text-sm text-mutedInk text-center pt-2 pb-1">

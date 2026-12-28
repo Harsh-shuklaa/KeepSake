@@ -22,7 +22,7 @@ const withGlobalPricing = (tpl) => {
     min_plan: availability.minPlanId,
     availability_label: availability.availabilityLabel,
     badge_label: availability.badgeLabel,
-    is_premium: false,
+    is_premium: availability.startingPricePaise > 9900,
   };
 };
 
@@ -63,9 +63,13 @@ const validateTemplateBody = (body, { isCreate = true } = {}) => {
     const tier = normalizePlanId(String(body.tier).toLowerCase());
     record.tier = tier;
   }
-  // Global pricing rule: individual templates never carry arbitrary prices
-  record.price_paise = STARTING_PRICE_PAISE;
-  record.is_premium = false;
+  // Global pricing rule: standard templates start at ₹49; preserve signature edition prices (> ₹99)
+  const rawPricePaise = Number(body.price_paise ?? body.pricePaise ?? 0);
+  const isSignaturePrice = Number.isInteger(rawPricePaise) && rawPricePaise > 9900;
+  if (isCreate || body.price_paise !== undefined || body.pricePaise !== undefined) {
+    record.price_paise = isSignaturePrice ? rawPricePaise : STARTING_PRICE_PAISE;
+    record.is_premium = isSignaturePrice;
+  }
   if (body.theme !== undefined) record.theme = sanitizeText(body.theme) || 'minimal';
   if (body.layoutConfiguration !== undefined || body.layout_configuration !== undefined) {
     record.layout_configuration = body.layoutConfiguration ?? body.layout_configuration;
@@ -95,6 +99,13 @@ const validateTemplateBody = (body, { isCreate = true } = {}) => {
   return record;
 };
 
+const sanitizeSearchTerm = (raw) =>
+  String(raw || '')
+    .replace(/[,()*\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+
 export async function handleTemplateRoutes(req, res, url, query, send) {
   // --------------------------------------------------------------------------
   // PUBLIC MARKETPLACE APIS
@@ -105,7 +116,7 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
     const priceType = query.get('priceType'); // free | paid
     const occasionId = query.get('occasionId');
     const featured = query.get('featured');
-    const search = query.get('search')?.trim();
+    const search = sanitizeSearchTerm(query.get('search'));
     const sort = query.get('sort') || 'order'; // order | popular | newest | price-asc
     const limit = Math.min(Number(query.get('limit') || 100), 200);
     const offset = Math.max(Number(query.get('offset') || 0), 0);
@@ -188,20 +199,42 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
   if (req.method === 'GET' && /^\/api\/templates\/[^/]+$/.test(url)) {
     const slug = url.split('/').pop();
     let dbAvailable = true;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
+    const filter = isUuid
+      ? `or=(slug.eq.${encodeURIComponent(slug)},id.eq.${encodeURIComponent(slug)})`
+      : `slug=eq.${encodeURIComponent(slug)}`;
     const rows = await supaRest(
-      `templates?or=(slug.eq.${encodeURIComponent(slug)},id.eq.${encodeURIComponent(slug)})&is_published=eq.true&is_active=eq.true&select=*`
+      `templates?${filter}&is_published=eq.true&is_active=eq.true&select=*`
     ).catch((err) => {
       dbAvailable = false;
       console.warn(`[CATALOG_FALLBACK] GET /api/templates/${slug} fell back due to DB error: ${err?.message || 'unknown'}`);
       return [];
     });
     const isFromDb = Boolean(rows?.[0]);
-    const template =
-      (isFromDb ? { ...rows[0], _source: 'database' } : null) ||
-      (() => {
-        const fb = ALL_FALLBACK_TEMPLATES.find((t) => t.slug === slug || t.id === slug);
-        return fb ? { ...fb, _source: 'fallback' } : null;
-      })();
+    const fallbackMatch = ALL_FALLBACK_TEMPLATES.find(
+      (t) => t.slug === (rows?.[0]?.slug || slug) || t.id === slug
+    );
+    let template = null;
+    if (isFromDb) {
+      const dbRow = rows[0];
+      const mergedCustomOpts =
+        Array.isArray(dbRow.customization_options?.fields)
+          ? dbRow.customization_options
+          : {
+              ...(fallbackMatch?.customization_options || {}),
+              ...(dbRow.customization_options || {}),
+              ...(Array.isArray(fallbackMatch?.customization_options?.fields)
+                ? { fields: fallbackMatch.customization_options.fields }
+                : {}),
+            };
+      template = {
+        ...dbRow,
+        customization_options: mergedCustomOpts,
+        _source: 'database',
+      };
+    } else if (fallbackMatch) {
+      template = { ...fallbackMatch, _source: 'fallback' };
+    }
     if (!template) throw new AppError(404, 'Template not found', 'NOT_FOUND');
 
     let occasion = null;

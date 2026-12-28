@@ -1,7 +1,68 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useParams } from 'react-router-dom';
+import { Component, Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useParams, Link } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
+
+const ScrollToTop = () => {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const el = document.getElementById(hash.slice(1));
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname, hash]);
+  return null;
+};
+
+class AppErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('Unhandled UI error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-canvas text-charcoal flex items-center justify-center p-6">
+          <div className="editorial-card p-8 sm:p-10 max-w-md w-full text-center space-y-4">
+            <h1 className="font-serif text-3xl font-medium">Something went wrong</h1>
+            <p className="text-sm text-mutedInk leading-relaxed">
+              We encountered an unexpected error loading this page. Please refresh or return home.
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-full bg-charcoal text-white px-5 py-2.5 text-sm font-medium hover:opacity-90 transition"
+              >
+                Reload Page
+              </button>
+              <a
+                href="/"
+                className="rounded-full border border-borderWarm bg-white text-charcoal px-5 py-2.5 text-sm font-medium hover:bg-surfaceLow transition"
+              >
+                Go Home
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // SaaS Pages (route-level code splitting for faster initial load)
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -22,6 +83,7 @@ const HowItWorksPricingPage = lazy(() => import('./pages/HowItWorksPricingPage')
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const SharedSurprise = lazy(() => import('./pages/SharedSurprise'));
 const InfoPage = lazy(() => import('./pages/InfoPage'));
+const NocturnalBirthdayExperience = lazy(() => import('./components/templates/birthday/nocturnal/NocturnalBirthdayExperience'));
 
 const RouteLoader = () => (
   <div className="min-h-screen flex items-center justify-center bg-canvas text-charcoal">
@@ -34,13 +96,19 @@ const RouteLoader = () => (
 
 function App() {
   return (
-    <AuthProvider>
-      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <Suspense fallback={<RouteLoader />}>
-          <AnimatedRoutes />
-        </Suspense>
-      </Router>
-    </AuthProvider>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <a href="#top" className="skip-link">
+            Skip to main content
+          </a>
+          <ScrollToTop />
+          <Suspense fallback={<RouteLoader />}>
+            <AnimatedRoutes />
+          </Suspense>
+        </Router>
+      </AuthProvider>
+    </AppErrorBoundary>
   );
 }
 
@@ -90,6 +158,28 @@ const AnimatedRoutes = () => {
         <Route path="/surprise/:slug" element={<SharedSurprise />} />
         <Route path="/s/:id" element={<SharedSurprise />} />
         <Route path="/info/:page" element={<InfoPage />} />
+        <Route
+          path="/birthday-luxury"
+          element={
+            <div className="relative">
+              <NocturnalBirthdayExperience />
+              <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
+                <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-charcoal/90 backdrop-blur-md text-white px-4 py-2 border border-white/15 shadow-2xl text-xs">
+                  <Link to="/explore?occasion=birthday" className="text-white/80 hover:text-white transition">
+                    ← All Templates
+                  </Link>
+                  <span className="w-px h-3.5 bg-white/20" aria-hidden="true" />
+                  <Link
+                    to="/create?template=birthday-nocturnal-luxury&occasion=birthday"
+                    className="rounded-full bg-stitchGold text-charcoal font-semibold px-3.5 py-1 hover:opacity-90 transition"
+                  >
+                    Customize — ₹149
+                  </Link>
+                </div>
+              </div>
+            </div>
+          }
+        />
       </Routes>
     </AnimatePresence>
   );

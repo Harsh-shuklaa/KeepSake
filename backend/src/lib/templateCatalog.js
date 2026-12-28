@@ -112,14 +112,16 @@ const DB_TIER_MAP = {
 
 export function toTemplateDbRecord(tpl, occasionId = null) {
   const normalizedTier = DB_TIER_MAP[String(tpl.tier || '').toLowerCase()] || 'classic';
+  const rawPricePaise = Number(tpl.price_paise || 0);
+  const isSignaturePrice = Number.isInteger(rawPricePaise) && rawPricePaise > 9900;
   return {
     name: tpl.name,
     slug: tpl.slug,
     occasion_id: occasionId,
     description: tpl.description || '',
     tier: normalizedTier,
-    price_paise: STARTING_PRICE_PAISE,
-    is_premium: false,
+    price_paise: isSignaturePrice ? rawPricePaise : STARTING_PRICE_PAISE,
+    is_premium: isSignaturePrice || Boolean(tpl.is_premium),
     theme: tpl.theme || 'minimal',
     layout_configuration: tpl.layout_configuration || {},
     supported_sections: Array.isArray(tpl.supported_sections) ? tpl.supported_sections : [],

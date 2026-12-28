@@ -2,12 +2,19 @@ import { env } from '../config/env.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
 import { supaAuthRequest, supaRest } from '../lib/supabaseAdmin.js';
 import { requireAuth } from '../middleware/auth.js';
+import { rateLimit } from '../middleware/rateLimit.js';
 import { validateEmail } from '../validators/schemas.js';
 import { mergeCanonicalPlans, normalizePlanId } from '../config/pricing.js';
 import { isSurpriseExpired } from '../lib/surpriseTracking.js';
 
+const otpSendLimiter = rateLimit({ windowMs: 15 * 60_000, max: 5, namespace: 'auth-otp-send' });
+const otpVerifyLimiter = rateLimit({ windowMs: 15 * 60_000, max: 10, namespace: 'auth-otp-verify' });
+const loginLimiter = rateLimit({ windowMs: 60_000, max: 15, namespace: 'auth-login' });
+const registerLimiter = rateLimit({ windowMs: 15 * 60_000, max: 10, namespace: 'auth-register' });
+
 export async function handleAuthRoutes(req, res, url, send) {
   if (req.method === 'POST' && url === '/api/auth/otp/send') {
+    otpSendLimiter(req);
     const body = await readJsonBody(req);
     const email = validateEmail(body.email);
     const fullName = sanitizeText(body.fullName || body.full_name || '');
@@ -28,6 +35,7 @@ export async function handleAuthRoutes(req, res, url, send) {
   }
 
   if (req.method === 'POST' && url === '/api/auth/otp/verify') {
+    otpVerifyLimiter(req);
     const body = await readJsonBody(req);
     const email = validateEmail(body.email);
     const token = String(body.token || body.otp || '').replace(/\s+/g, '');
@@ -84,6 +92,7 @@ export async function handleAuthRoutes(req, res, url, send) {
   }
 
   if (req.method === 'POST' && url === '/api/auth/register') {
+    registerLimiter(req);
     const body = await readJsonBody(req);
     const email = validateEmail(body.email);
     const password = String(body.password || '');
@@ -115,6 +124,7 @@ export async function handleAuthRoutes(req, res, url, send) {
   }
 
   if (req.method === 'POST' && url === '/api/auth/login') {
+    loginLimiter(req);
     const body = await readJsonBody(req);
     const email = validateEmail(body.email);
     const password = String(body.password || '');
@@ -131,6 +141,15 @@ export async function handleAuthRoutes(req, res, url, send) {
       expiresIn: authData.expires_in,
       user: authData.user,
     });
+  }
+
+  if (req.method === 'POST' && url === '/api/auth/logout') {
+    const user = await requireAuth(req);
+    await supaAuthRequest('logout', {
+      method: 'POST',
+      token: user.accessToken,
+    }).catch(() => {});
+    return send(200, { ok: true, message: 'Signed out successfully.' });
   }
 
   if (req.method === 'POST' && url === '/api/auth/refresh') {

@@ -7,6 +7,7 @@ import BirthdayCelebrationTemplate from './BirthdayCelebrationTemplate';
 import TheBirthdayBoxTemplate from './TheBirthdayBoxTemplate';
 import TheDreamGalleryTemplate from './TheDreamGalleryTemplate';
 import TheEnchantedGardenTemplate from './TheEnchantedGardenTemplate';
+import NocturnalBirthdayExperience from './nocturnal/NocturnalBirthdayExperience';
 import { BIRTHDAY_TEMPLATE_MAP } from '../../../lib/birthdayTemplates';
 
 const COMPONENT_MAP = {
@@ -18,6 +19,7 @@ const COMPONENT_MAP = {
   'birthday-box': TheBirthdayBoxTemplate,
   'birthday-dream-gallery': TheDreamGalleryTemplate,
   'birthday-enchanted-garden': TheEnchantedGardenTemplate,
+  'birthday-nocturnal-luxury': NocturnalBirthdayExperience,
 };
 
 export const BirthdayTemplateRenderer = ({ templateSlug, content = {}, isPreview = false }) => {

@@ -29,7 +29,50 @@ export const setStoredRefreshToken = (token) => {
   else localStorage.removeItem(REFRESH_KEY);
 };
 
-export async function apiRequest(path, { method = 'GET', body = null, auth = false, headers: extraHeaders = {} } = {}) {
+let refreshPromise = null;
+
+async function refreshAccessToken() {
+  if (refreshPromise) return refreshPromise;
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken) return null;
+
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) {
+        setStoredToken(null);
+        setStoredRefreshToken(null);
+        return null;
+      }
+      const data = await res.json().catch(() => null);
+      if (data?.accessToken) {
+        setStoredToken(data.accessToken);
+        if (data.refreshToken) setStoredRefreshToken(data.refreshToken);
+        return data.accessToken;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+const isAuthRefreshExcludedPath = (path) =>
+  path.startsWith('/api/auth/login') ||
+  path.startsWith('/api/auth/register') ||
+  path.startsWith('/api/auth/refresh') ||
+  path.startsWith('/api/auth/otp/') ||
+  path.startsWith('/api/public/');
+
+export async function apiRequest(path, { method = 'GET', body = null, auth = false, headers: extraHeaders = {}, _retried = false } = {}) {
   const headers = { ...extraHeaders };
   if (body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const token = getStoredToken();
@@ -45,6 +88,7 @@ export async function apiRequest(path, { method = 'GET', body = null, auth = fal
       path.startsWith('/api/wishlists') ||
       path.startsWith('/api/reviews') ||
       path.startsWith('/api/coupons') ||
+      path.startsWith('/api/support') ||
       path.startsWith('/api/create-order') ||
       path.startsWith('/api/verify-payment'))
   ) {
@@ -67,6 +111,13 @@ export async function apiRequest(path, { method = 'GET', body = null, auth = fal
     headers,
     body: body ? JSON.stringify(body) : undefined,
   });
+
+  if (res.status === 401 && !_retried && !isAuthRefreshExcludedPath(path) && getStoredRefreshToken()) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return apiRequest(path, { method, body, auth, headers: extraHeaders, _retried: true });
+    }
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

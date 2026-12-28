@@ -11,6 +11,7 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-motion': ['framer-motion'],
           'vendor-icons': ['lucide-react', '@heroicons/react'],
+          'vendor-pdf': ['jspdf', 'html2canvas'],
         },
       },
     },

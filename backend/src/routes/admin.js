@@ -1,4 +1,4 @@
-import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
+import { AppError, fetchWithTimeout, readJsonBody, sanitizeText } from '../lib/errors.js';
 import { supaRest, supaStorageDelete } from '../lib/supabaseAdmin.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { env } from '../config/env.js';
@@ -10,6 +10,54 @@ import {
   mergeCanonicalPlans,
   validateAdminPlanUpdate,
 } from '../config/pricing.js';
+
+export const validateCouponInput = (body = {}) => {
+  const code = sanitizeText(body.code || '').toUpperCase();
+  if (!code || !/^[A-Z0-9_-]{3,40}$/.test(code)) {
+    throw new AppError(400, 'Coupon code must be 3-40 alphanumeric characters', 'VALIDATION_ERROR');
+  }
+  const discountType = String(body.discountType ?? body.discount_type ?? 'percentage').toLowerCase();
+  if (discountType !== 'percentage' && discountType !== 'flat') {
+    throw new AppError(400, 'discountType must be "percentage" or "flat"', 'VALIDATION_ERROR');
+  }
+  const discountValue = Number(body.discountValue ?? body.discount_value);
+  if (!Number.isInteger(discountValue) || discountValue <= 0) {
+    throw new AppError(400, 'discountValue must be a positive integer', 'VALIDATION_ERROR');
+  }
+  if (discountType === 'percentage' && discountValue > 100) {
+    throw new AppError(400, 'Percentage discount cannot exceed 100%', 'VALIDATION_ERROR');
+  }
+  const minOrderPaise = Number(body.minOrderPaise ?? body.min_order_paise ?? 0);
+  if (!Number.isInteger(minOrderPaise) || minOrderPaise < 0) {
+    throw new AppError(400, 'minOrderPaise must be a non-negative integer', 'VALIDATION_ERROR');
+  }
+  const rawMaxUses = body.maxUses ?? body.max_uses ?? null;
+  let maxUses = null;
+  if (rawMaxUses !== null && rawMaxUses !== '') {
+    maxUses = Number(rawMaxUses);
+    if (!Number.isInteger(maxUses) || maxUses < 1) {
+      throw new AppError(400, 'maxUses must be a positive integer or null', 'VALIDATION_ERROR');
+    }
+  }
+  const rawExpiresAt = body.expiresAt ?? body.expires_at ?? null;
+  let expiresAt = null;
+  if (rawExpiresAt) {
+    const dt = new Date(rawExpiresAt);
+    if (Number.isNaN(dt.getTime())) {
+      throw new AppError(400, 'Invalid expiresAt date', 'VALIDATION_ERROR');
+    }
+    expiresAt = dt.toISOString();
+  }
+  return {
+    code,
+    discount_type: discountType,
+    discount_value: discountValue,
+    min_order_paise: minOrderPaise,
+    max_uses: maxUses,
+    expires_at: expiresAt,
+    is_active: body.isActive !== undefined ? Boolean(body.isActive) : body.is_active !== undefined ? Boolean(body.is_active) : true,
+  };
+};
 
 export async function handleAdminRoutes(req, res, url, query, send) {
   if (!url.startsWith('/api/admin')) return false;
@@ -141,18 +189,11 @@ export async function handleAdminRoutes(req, res, url, query, send) {
 
   if (req.method === 'POST' && url === '/api/admin/coupons') {
     const body = await readJsonBody(req);
+    const record = validateCouponInput(body);
     const created = await supaRest('coupons', {
       method: 'POST',
       prefer: 'return=representation',
-      body: {
-        code: sanitizeText(body.code).toUpperCase(),
-        discount_type: body.discountType || 'percentage',
-        discount_value: Number(body.discountValue),
-        min_order_paise: Number(body.minOrderPaise || 0),
-        max_uses: body.maxUses ?? null,
-        expires_at: body.expiresAt || null,
-        is_active: body.isActive ?? true,
-      },
+      body: record,
     });
     return send(201, { coupon: created?.[0] || null });
   }
@@ -201,11 +242,15 @@ export async function handleAdminRoutes(req, res, url, query, send) {
     if (pay.status === 'refunded') throw new AppError(400, 'Payment already refunded', 'ALREADY_REFUNDED');
 
     const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
-    const rzpRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(pay.razorpay_payment_id)}/refund`, {
-      method: 'POST',
-      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: pay.amount_paise }),
-    });
+    const rzpRes = await fetchWithTimeout(
+      `https://api.razorpay.com/v1/payments/${encodeURIComponent(pay.razorpay_payment_id)}/refund`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: pay.amount_paise }),
+      },
+      env.requestTimeoutMs
+    );
     const rzpData = await rzpRes.json().catch(() => ({}));
     if (!rzpRes.ok) {
       throw new AppError(rzpRes.status, rzpData?.error?.description || 'Razorpay refund failed', 'RAZORPAY_ERROR');
@@ -218,7 +263,13 @@ export async function handleAdminRoutes(req, res, url, query, send) {
       await supaRest(`orders?id=eq.${encodeURIComponent(pay.order_id)}`, {
         method: 'PATCH',
         body: { status: 'refunded', updated_at: new Date().toISOString() },
-      }).catch(() => {});
+      });
+    }
+    if (pay.surprise_id) {
+      await supaRest(`surprises?id=eq.${encodeURIComponent(pay.surprise_id)}`, {
+        method: 'PATCH',
+        body: { is_paid: false, status: 'unpublished', updated_at: new Date().toISOString() },
+      });
     }
     return send(200, { refunded: true, refund: rzpData });
   }

@@ -40,12 +40,6 @@ const UserDashboard = () => {
   const [toast, setToast] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const [prefs, setPrefs] = useState({
-    midnightAutoSend: true,
-    secretLock: true,
-    liveOpenAlerts: true,
-  });
-
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => {
@@ -167,7 +161,6 @@ const UserDashboard = () => {
         <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-8 md:pb-6 md:border-b md:border-borderWarm">
           <div className="flex flex-col items-start gap-1.5 md:gap-2">
             <span
-              role="status"
               className="inline-flex items-center rounded-full bg-stitchSecondary text-charcoal px-3.5 md:px-4 py-1 md:py-1.5 text-[12px] font-semibold uppercase tracking-[0.8px]"
             >
               <span className="md:hidden">DASHBOARD</span>
@@ -461,7 +454,7 @@ const UserDashboard = () => {
               )}
             </div>
 
-            {/* Collaborative Group Keepsakes */}
+            {/* Collaborative Group Keepsakes (Honest Coming Soon Card) */}
             <div className="rounded-2xl bg-white border border-borderWarm p-4 lg:p-8 flex flex-col gap-3 lg:gap-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col gap-0.5">
@@ -472,46 +465,34 @@ const UserDashboard = () => {
                     Invite friends &amp; family to add their own photos and wishes
                   </span>
                 </div>
-                <span className="rounded-full bg-stitchSecondary text-charcoal px-2.5 lg:px-3 py-0.5 lg:py-1 text-[12px] font-semibold tabular-nums shrink-0">
-                  4 / 8 Joined
+                <span className="rounded-full bg-stitchSecondary text-charcoal px-3 py-1 text-[11px] font-semibold uppercase tracking-wider shrink-0">
+                  Coming Soon
                 </span>
               </div>
 
-              <div className="rounded-xl bg-surfaceLow border border-borderWarm p-4 lg:p-6 flex items-center justify-between gap-3">
+              <div className="rounded-xl bg-surfaceLow border border-borderWarm p-4 lg:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 lg:gap-4 min-w-0">
                   <img
                     src={getStitchOccasionImage('anniversary')}
-                    alt="Group Keepsake"
+                    alt="Group Keepsake preview"
                     className="w-12 h-12 lg:w-14 lg:h-14 rounded-lg object-cover border border-borderWarm shrink-0"
                   />
-                  <div className="flex flex-col gap-1 min-w-0">
-                    <span className="font-serif text-[16px] lg:text-[20px] font-medium text-charcoal truncate">
-                      Family Celebration Scrapbook
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="font-serif text-[16px] lg:text-[18px] font-medium text-charcoal">
+                      Collaborative Scrapbooks
                     </span>
-                    <div className="flex items-center gap-1">
-                      <span className="hidden lg:inline-flex items-center justify-center w-6 h-6 rounded-full bg-charcoal text-white text-[11px] font-semibold">
-                        AK
-                      </span>
-                      <span className="hidden lg:inline-flex items-center justify-center w-6 h-6 rounded-full bg-stitchAccent text-charcoal text-[11px] font-semibold">
-                        MR
-                      </span>
-                      <span className="hidden lg:inline-flex items-center justify-center w-6 h-6 rounded-full bg-stitchSecondary text-charcoal text-[11px] font-semibold">
-                        SK
-                      </span>
-                      <span className="text-[13px] lg:text-[14px] text-mutedInk lg:pl-1">
-                        Collaborative invites coming soon
-                      </span>
-                    </div>
+                    <span className="text-[13px] text-mutedInk">
+                      We&apos;re crafting multi-contributor gifts — stay tuned.
+                    </span>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => showToast('Group Keepsake invites are coming soon!')}
-                  className="rounded-full bg-charcoal text-white px-3.5 lg:px-4 py-1.5 lg:py-2 text-[12px] font-semibold shrink-0 hover:opacity-90"
+                  onClick={() => showToast('We will announce Group Keepsakes as soon as they launch!')}
+                  className="rounded-full border border-charcoal bg-white text-charcoal px-4 py-1.5 text-[12px] font-semibold shrink-0 hover:bg-stitchSecondary transition"
                 >
-                  <span className="lg:hidden">Invite</span>
-                  <span className="hidden lg:inline">Copy Invite Link</span>
+                  Notify Me
                 </button>
               </div>
             </div>
@@ -550,69 +531,45 @@ const UserDashboard = () => {
               </div>
             </div>
 
-            {/* Delivery & Privacy Controls */}
+            {/* Delivery & Privacy Overview (Managed per gift) */}
             <div className="rounded-2xl bg-white border border-borderWarm p-4 lg:p-8 flex flex-col gap-3 lg:gap-4">
               <h2 className="font-serif text-[20px] lg:text-[24px] font-medium text-charcoal">
                 Delivery &amp; Privacy
               </h2>
 
-              <div className="flex flex-col gap-2">
-                <label className="flex items-center justify-between py-2 border-b border-borderWarm cursor-pointer">
-                  <div className="flex flex-col pr-3">
-                    <span className="text-[13px] font-medium text-charcoal">
-                      Midnight Auto-Send
-                    </span>
-                    <span className="text-[13px] text-mutedInk">
-                      Schedule gift reveal at 12:00 AM
-                    </span>
+              <div className="flex flex-col divide-y divide-borderWarm text-[13px]">
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex flex-col">
+                    <span className="font-medium text-charcoal">Passcode Lock</span>
+                    <span className="text-mutedInk">Set privately inside each gift editor</span>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={prefs.midnightAutoSend}
-                    onChange={(e) =>
-                      setPrefs((p) => ({ ...p, midnightAutoSend: e.target.checked }))
-                    }
-                    className="w-5 h-5 rounded border-[#CCC5C0] text-charcoal focus:ring-0"
-                  />
-                </label>
+                  <Link
+                    to="/my-gifts"
+                    className="rounded-full bg-surfaceLow border border-borderWarm px-3 py-1 text-[11px] font-semibold text-charcoal hover:bg-stitchSecondary shrink-0"
+                  >
+                    Manage
+                  </Link>
+                </div>
 
-                <label className="flex items-center justify-between py-2 border-b border-borderWarm cursor-pointer">
-                  <div className="flex flex-col pr-3">
-                    <span className="text-[13px] font-medium text-charcoal">
-                      Secret Question Lock
-                    </span>
-                    <span className="text-[13px] text-mutedInk">
-                      Require passcode before opening
-                    </span>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex flex-col">
+                    <span className="font-medium text-charcoal">Scheduled Reveal</span>
+                    <span className="text-mutedInk">Configure reveal date per gift</span>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={prefs.secretLock}
-                    onChange={(e) =>
-                      setPrefs((p) => ({ ...p, secretLock: e.target.checked }))
-                    }
-                    className="w-5 h-5 rounded border-[#CCC5C0] text-charcoal focus:ring-0"
-                  />
-                </label>
+                  <span className="rounded-full bg-stitchSecondary px-2.5 py-0.5 text-[11px] font-semibold text-charcoal shrink-0">
+                    Per Gift
+                  </span>
+                </div>
 
-                <label className="flex items-center justify-between pt-1 cursor-pointer">
-                  <div className="flex flex-col pr-3">
-                    <span className="text-[13px] font-medium text-charcoal">
-                      Live Open Alerts
-                    </span>
-                    <span className="text-[13px] text-mutedInk">
-                      Instant ping when opened
-                    </span>
+                <div className="flex items-center justify-between gap-3 pt-2.5">
+                  <div className="flex flex-col">
+                    <span className="font-medium text-charcoal">Live Open Alerts</span>
+                    <span className="text-mutedInk">Instant email pings when opened</span>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={prefs.liveOpenAlerts}
-                    onChange={(e) =>
-                      setPrefs((p) => ({ ...p, liveOpenAlerts: e.target.checked }))
-                    }
-                    className="w-5 h-5 rounded border-[#CCC5C0] text-charcoal focus:ring-0"
-                  />
-                </label>
+                  <span className="rounded-full bg-canvas border border-borderWarm px-2.5 py-0.5 text-[11px] font-semibold text-mutedInk shrink-0">
+                    Soon
+                  </span>
+                </div>
               </div>
             </div>
 

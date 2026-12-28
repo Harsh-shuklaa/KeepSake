@@ -15,20 +15,15 @@ import { getOccasionFallbackImage } from '../lib/occasionCardArtwork';
 
 const OccasionsPage = () => {
   const [dbOccasions, setDbOccasions] = useState([]);
-  const [templates, setTemplates] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [availabilityFilter, setAvailabilityFilter] = useState('all'); // all | active | coming_soon
   const [search, setSearch] = useState('');
 
   useEffect(() => {
     document.title = 'Explore Occasions — Keepsake';
-    Promise.all([
-      apiRequest('/api/occasions').catch(() => ({ occasions: [] })),
-      apiRequest('/api/templates?limit=60').catch(() => ({ templates: [] })),
-    ]).then(([occRes, tplRes]) => {
-      setDbOccasions(occRes.occasions || []);
-      setTemplates(tplRes.templates || []);
-    });
+    apiRequest('/api/occasions')
+      .then((occRes) => setDbOccasions(occRes.occasions || []))
+      .catch(() => setDbOccasions([]));
   }, []);
 
   const occasions = useMemo(() => {
@@ -76,7 +71,6 @@ const OccasionsPage = () => {
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="flex flex-col items-start gap-4 max-w-3xl">
               <span
-                role="status"
                 className="inline-flex items-center rounded-full bg-stitchSecondary text-charcoal px-4 py-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.08em]"
               >
                 EXPLORE OCCASIONS
@@ -228,7 +222,7 @@ const OccasionsPage = () => {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {filtered.map((occ) => {
                 const isActive = occ.availabilityStatus === 'active';
                 const cardImage = getStitchOccasionImage(occ.slug);
@@ -238,7 +232,7 @@ const OccasionsPage = () => {
                   <Link
                     key={occ.slug}
                     to={`/occasions/${occ.slug}`}
-                    className="group relative block h-52 sm:h-80 overflow-hidden rounded-2xl bg-charcoal text-white shadow-sm hover:shadow-xl transition-all duration-300"
+                    className="group relative block h-56 sm:h-80 overflow-hidden rounded-2xl bg-charcoal text-white shadow-sm hover:shadow-xl transition-all duration-300 min-w-0"
                   >
                     <img
                       src={cardImage}

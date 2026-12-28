@@ -125,6 +125,42 @@ const readRawBinaryBody = (req, maxBytes, limitLabel = 'Photo exceeds the 5MB up
   });
 
 export async function handleStorageRoutes(req, res, url, send) {
+  // Admin-only server-mediated upload for occasion & template assets (validates magic bytes & bucket)
+  if (req.method === 'POST' && url === '/api/admin/storage/upload') {
+    await requireAdmin(req);
+    const bucket = sanitizeText(String(req.headers['x-bucket'] || ''));
+    const allowedAdminBuckets = new Set(['occasion-assets', 'template-previews']);
+    if (!allowedAdminBuckets.has(bucket)) {
+      throw new AppError(400, 'Invalid admin upload bucket', 'VALIDATION_ERROR');
+    }
+
+    const declaredMime = String(req.headers['content-type'] || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (!ALLOWED_PHOTO_MIMES.has(declaredMime)) {
+      throw new AppError(415, 'Unsupported image format. Upload JPG, PNG, WebP, or GIF.', 'INVALID_FILE_TYPE');
+    }
+
+    const buffer = await readRawBinaryBody(req, MAX_PHOTO_UPLOAD_BYTES);
+    if (!buffer.length) {
+      throw new AppError(400, 'Uploaded file is empty.', 'EMPTY_FILE');
+    }
+
+    const detectedMime = detectImageMimeFromBytes(buffer);
+    if (!detectedMime || !ALLOWED_PHOTO_MIMES.has(detectedMime)) {
+      throw new AppError(415, 'Invalid image file signature.', 'INVALID_FILE_SIGNATURE');
+    }
+
+    const rawName = sanitizeText(String(req.headers['x-file-name'] || 'asset.jpg'));
+    const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'asset.jpg';
+    const objectPath = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${safeName}`;
+
+    await supaStorageUpload(bucket, objectPath, buffer, detectedMime);
+    const publicUrl = `${env.supabaseUrl}/storage/v1/object/public/${bucket}/${objectPath}`;
+    return send(201, { url: publicUrl, publicUrl, bucket, objectPath, mimeType: detectedMime, sizeBytes: buffer.length });
+  }
+
   // Issue or refresh a signed guest upload session token (no service_role exposed)
   if (req.method === 'POST' && url === '/api/storage/guest-session') {
     const body = await readJsonBody(req).catch(() => ({}));

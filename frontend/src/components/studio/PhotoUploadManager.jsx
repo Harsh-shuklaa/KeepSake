@@ -91,7 +91,7 @@ const PhotoUploadManager = ({
             : 'Drag & drop a photo here, or click to browse'}
         </span>
         <span className="text-[11px] text-mutedInk mt-1">
-          JPG, PNG, or WebP · Max 15MB each · Interactive crop before upload
+          JPG, PNG, or WebP · Auto-compressed under 5MB · Interactive crop before upload
         </span>
         <input
           type="file"
@@ -273,18 +273,18 @@ const PhotoUploadManager = ({
                         disabled={idx === 0}
                         onClick={() => onMovePhoto(idx, -1)}
                         aria-label="Move photo up"
-                        className="p-0.5 rounded hover:bg-canvas text-mutedInk hover:text-charcoal disabled:opacity-30"
+                        className="p-1.5 rounded-md border border-borderWarm/70 hover:bg-canvas text-mutedInk hover:text-charcoal disabled:opacity-30"
                       >
-                        <ArrowUp size={11} />
+                        <ArrowUp size={12} />
                       </button>
                       <button
                         type="button"
                         disabled={idx === photos.length - 1}
                         onClick={() => onMovePhoto(idx, 1)}
                         aria-label="Move photo down"
-                        className="p-0.5 rounded hover:bg-canvas text-mutedInk hover:text-charcoal disabled:opacity-30"
+                        className="p-1.5 rounded-md border border-borderWarm/70 hover:bg-canvas text-mutedInk hover:text-charcoal disabled:opacity-30"
                       >
-                        <ArrowDown size={11} />
+                        <ArrowDown size={12} />
                       </button>
                     </div>
                   )}

@@ -21,7 +21,7 @@ const get = (port, path) =>
       .on('error', reject);
   });
 
-test('Anniversary templates catalog defines all 12 unique templates including 4 Stitch ₹49 designs', () => {
+test('Anniversary templates catalog defines all 13 unique templates including 4 Stitch ₹49 designs and ₹149 interactive edition', () => {
   const expectedSlugs = [
     'our-love-story',
     'memories-timeline',
@@ -32,8 +32,9 @@ test('Anniversary templates catalog defines all 12 unique templates including 4 
     'starlit-vows',
     'pressed-botanicals',
     'our-love-film',
+    'anniversary-our-love-story-149',
   ];
-  assert.equal(ANNIVERSARY_TEMPLATES.length, 12);
+  assert.equal(ANNIVERSARY_TEMPLATES.length, 13);
   for (const slug of expectedSlugs) {
     assert.ok(
       ANNIVERSARY_TEMPLATES.some((t) => t.slug === slug),
