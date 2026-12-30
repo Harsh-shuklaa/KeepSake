@@ -1,4 +1,3 @@
-import React from 'react';
 import { Check, Minus, Sparkles, Crown, Heart } from 'lucide-react';
 import { GLOBAL_PLANS, PLAN_COMPARISON_ROWS, formatInr, getPlanById } from '../../lib/pricing';
 

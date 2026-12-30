@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Film, CheckCircle2, Clapperboard, Sparkles } from 'lucide-react';
 import { EditableText, EditableImage, useStudioEdit } from '../../studio/StudioEditContext';
 import CroppedPhoto from '../../studio/CroppedPhoto';

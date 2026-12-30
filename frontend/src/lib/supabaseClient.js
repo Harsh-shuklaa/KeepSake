@@ -414,6 +414,63 @@ export async function uploadMusicAsset(file, options = {}) {
   };
 }
 
+/**
+ * Uploads large audio/video/photo files directly to Supabase Storage using a
+ * short-lived backend-signed upload URL (`POST /api/storage/signed-upload-url`).
+ * Avoids buffering up to 25MB payloads in Node.js server memory.
+ */
+export async function uploadMediaDirectSigned(file, { onProgress = null, surpriseId = null } = {}) {
+  if (!file) throw new Error('No file selected.');
+  const authToken = getStoredToken();
+  let guestSession = null;
+  if (!authToken) {
+    guestSession = await getBackendGuestSession(false);
+  }
+
+  const signRes = await fetch(`${API_BASE}/api/storage/signed-upload-url`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      ...(!authToken && guestSession?.guestToken ? { 'x-guest-token': guestSession.guestToken } : {}),
+    },
+    body: JSON.stringify({
+      fileName: file.name || 'media',
+      mimeType: file.type || 'application/octet-stream',
+      sizeBytes: file.size || 0,
+      surpriseId,
+    }),
+  });
+
+  const signData = await signRes.json().catch(() => ({}));
+  if (!signRes.ok || !signData?.signedUploadUrl) {
+    throw new Error(signData?.error || 'Could not initialize direct media upload.');
+  }
+
+  const uploadRes = await uploadWithXhr(
+    signData.signedUploadUrl,
+    {
+      'Content-Type': signData.mimeType || file.type || 'application/octet-stream',
+      'x-upsert': 'false',
+    },
+    file,
+    onProgress
+  );
+
+  if (uploadRes.status < 200 || uploadRes.status >= 300) {
+    throw new Error(formatStorageError(uploadRes.status, uploadRes.text, file.type?.startsWith('audio/') ? 'audio' : 'photo'));
+  }
+
+  return {
+    url: signData.publicUrl,
+    publicUrl: signData.publicUrl,
+    objectPath: signData.objectPath,
+    mimeType: signData.mimeType || file.type,
+    sizeBytes: file.size,
+    guestId: signData.guestId || null,
+  };
+}
+
 export async function createSurpriseRecord(record) {
   if (!isSupabaseConfigured) {
     throw new Error('Supabase keys missing in .env.local');

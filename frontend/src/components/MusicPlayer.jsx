@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Music, Pause, Volume2, VolumeX } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { resolveMusicSelection } from '../lib/musicLibrary';

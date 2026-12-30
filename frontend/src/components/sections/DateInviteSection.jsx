@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Coffee, Film, Car, MapPin, IceCream, Star, Calendar, Download } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import html2canvas from 'html2canvas';
 
 const dateOptions = [
   { id: 'cafe', title: 'Cute Cafe ☕', icon: Coffee, color: 'from-orange-400 to-amber-500' },
@@ -25,12 +24,14 @@ const DateInviteSection = () => {
   const downloadTicket = () => {
     const ticketElement = document.getElementById('date-ticket');
     if (ticketElement) {
-        html2canvas(ticketElement, { backgroundColor: null }).then((canvas) => {
+        import('html2canvas').then(({ default: html2canvas }) =>
+          html2canvas(ticketElement, { backgroundColor: null }).then((canvas) => {
             const link = document.createElement('a');
             link.download = `Date_Invite_${selectedDate.id}.png`;
             link.href = canvas.toDataURL();
             link.click();
-        });
+          })
+        );
     }
   };
 
@@ -88,11 +89,11 @@ const DateInviteSection = () => {
                 <div className="space-y-4 mb-8">
                     <div className="flex items-center gap-3 text-gray-600">
                          <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-pink-500"><Calendar size={14} /></div>
-                         <p className="font-medium">Date: <span className="font-bold text-gray-900">Whenever you're free 😌</span></p>
+                         <p className="font-medium">Date: <span className="font-bold text-gray-900">Whenever you&apos;re free 😌</span></p>
                     </div>
                     <div className="flex items-center gap-3 text-gray-600">
                          <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-blue-500"><MapPin size={14} /></div>
-                         <p className="font-medium">Location: <span className="font-bold text-gray-900">Harsh's Heart</span></p>
+                         <p className="font-medium">Location: <span className="font-bold text-gray-900">Harsh&apos;s Heart</span></p>
                     </div>
                 </div>
 

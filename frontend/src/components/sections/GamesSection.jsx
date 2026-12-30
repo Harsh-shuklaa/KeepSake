@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, ArrowLeft, Gamepad2, Stars, HelpCircle, Disc } from 'lucide-react';
 
@@ -106,7 +106,7 @@ const GamesSection = () => {
              transition={{ duration: 0.3 }}
              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
-            {gamesList.map((game, index) => (
+            {gamesList.map((game) => (
               <motion.button
                 key={game.id}
                 onClick={() => setActiveGame(game.id)}

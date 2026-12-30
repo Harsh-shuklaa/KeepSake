@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 import { ORIGINAL_ART_PHOTOS } from '../../../lib/aestheticTemplates';
@@ -56,6 +55,7 @@ export const resolveBirthdayMoodboardSlots = (
       const p = pool[idx % pool.length];
       return {
         ...p,
+        id: `${p.id || 'sample'}-slot-${idx}`,
         url: p.src,
         isSample: true,
         slotIndex: idx,
@@ -77,6 +77,7 @@ export const resolveBirthdayMoodboardSlots = (
       const fallback = pool[i % pool.length];
       resolved.push({
         ...fallback,
+        id: `${fallback.id || 'sample'}-slot-${i}`,
         url: fallback.src,
         caption: fallback.caption || `Add photo #${i + 1}`,
         isSample: true,

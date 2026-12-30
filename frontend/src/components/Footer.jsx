@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { KeepsakeLogoMark } from './Navbar';
 
@@ -21,8 +20,8 @@ const Footer = () => {
             <h4 className="text-xs font-semibold uppercase tracking-wider text-stitchGold">Explore</h4>
             <Link to="/occasions" className="text-sm text-white/80 hover:text-white transition">Occasions</Link>
             <Link to="/explore" className="text-sm text-white/80 hover:text-white transition">Templates</Link>
-            <Link to="/#pricing" className="text-sm text-white/80 hover:text-white transition">Pricing</Link>
-            <Link to="/#how-it-works" className="text-sm text-white/80 hover:text-white transition">How It Works</Link>
+            <Link to="/pricing" className="text-sm text-white/80 hover:text-white transition">Pricing</Link>
+            <Link to="/how-it-works" className="text-sm text-white/80 hover:text-white transition">How It Works</Link>
           </div>
 
           <div className="col-span-1 md:col-span-2 flex flex-col gap-2.5">
@@ -71,7 +70,7 @@ const Footer = () => {
           </div>
         </div>
 
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/60">
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/80">
           <p>© {new Date().getFullYear()} Keepsake. Crafted for moments that stay.</p>
           <p>Secured by Razorpay &amp; Supabase</p>
         </div>

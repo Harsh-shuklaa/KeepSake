@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { CONGRATULATIONS_TEMPLATE_MAP } from '../../../lib/congratulationsTemplates';
 import { resolveCongratulationsTier } from './congratulationsShared';
 import HeroSection from './HeroSection';

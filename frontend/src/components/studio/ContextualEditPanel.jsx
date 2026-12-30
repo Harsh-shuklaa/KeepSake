@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import {
   Type,
   Image as ImageIcon,
@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import TemplateFieldEditor from './TemplateFieldEditor';
 import PhotoUploadManager from './PhotoUploadManager';
+import MusicSelector from './MusicSelector';
 import CroppedPhoto from './CroppedPhoto';
 import { PHOTO_SHAPE_PRESETS } from '../../lib/templatePhotoSlots';
 import { formatInr } from '../../lib/pricing';
@@ -76,7 +77,13 @@ export default function ContextualEditPanel({
   onUpdateBackground,
   onUploadBackgroundImage,
   onUpdateDecorations,
+  onUpdateAnimations,
   onResetTemplate,
+  canvasSections = [],
+  onJumpToSection = null,
+  musicSelection = null,
+  onChangeMusicSelection = null,
+  surpriseId = null,
   photos = [],
   maxPhotos = 15,
   uploadingPhoto = false,
@@ -97,7 +104,6 @@ export default function ContextualEditPanel({
   selectedPlan = 'basic',
   availablePlans = ['basic', 'premium', 'ultimate'],
   onSelectPlan,
-  onOpenExtras,
   onContinue,
   isMobileSheet = false,
 }) {
@@ -420,6 +426,53 @@ export default function ContextualEditPanel({
             </div>
           </div>
 
+          {/* Highlight & Opacity */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">
+                Highlight
+              </label>
+              <div className="flex items-center gap-1.5">
+                {['', '#FDE68A', '#FBCFE8', '#DDD6FE', '#18151C'].map((bg) => (
+                  <button
+                    key={bg || 'none'}
+                    type="button"
+                    onClick={() => onChangeTextStyle?.(key, { highlight: bg })}
+                    title={bg ? `Highlight ${bg}` : 'No highlight'}
+                    className={`w-6 h-6 rounded-md border flex items-center justify-center text-[9px] font-bold ${
+                      (currentStyle.highlight || '') === bg
+                        ? 'ring-2 ring-roseAccent ring-offset-1 border-charcoal'
+                        : 'border-borderWarm'
+                    }`}
+                    style={{ backgroundColor: bg || '#FFFFFF' }}
+                  >
+                    {!bg && '×'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">
+                  Opacity
+                </label>
+                <span className="text-[11px] font-mono text-charcoal">
+                  {Math.round((currentStyle.opacity ?? 1) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0.2"
+                max="1"
+                step="0.05"
+                value={currentStyle.opacity ?? 1}
+                onChange={(e) => onChangeTextStyle?.(key, { opacity: Number(e.target.value) })}
+                aria-label="Text opacity"
+                className="w-full accent-roseAccent cursor-pointer"
+              />
+            </div>
+          </div>
+
           {onResetTextStyle && (
             <button
               type="button"
@@ -729,10 +782,6 @@ export default function ContextualEditPanel({
     // 3. SECTION SELECTED (Timeline, Open When, Promises, Music)
     if (selectedElement?.type === 'section') {
       const targetField = fields.find((f) => f.key === selectedElement.key);
-      const sectionTemplate = targetField
-        ? { ...template, editableFields: [targetField], customization_options: { ...(template?.customization_options || {}), fields: [targetField] } }
-        : template;
-
       return (
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-borderWarm pb-3">
@@ -1022,6 +1071,217 @@ export default function ContextualEditPanel({
       );
     }
 
+    // 3D. ANIMATIONS PANEL
+    if (selectedElement?.type === 'animations') {
+      const anim = templateContent?._animations || {};
+      const setAnim = (patch) => onUpdateAnimations?.({ ...anim, ...patch });
+      return (
+        <div className="space-y-5">
+          <div className="flex items-center justify-between border-b border-borderWarm pb-3">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-roseSoft text-roseAccent flex items-center justify-center">
+                <Sparkles size={14} />
+              </span>
+              <div>
+                <p className="text-xs font-semibold text-charcoal">Animations</p>
+                <p className="text-[11px] text-mutedInk">Respects reduced-motion automatically</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClearSelection}
+              className="p-1.5 rounded-full hover:bg-surfaceLow text-mutedInk"
+              aria-label="Close animations panel"
+            >
+              <X size={15} />
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">
+              Text Reveal
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { id: 'fade', label: 'Fade In' },
+                { id: 'slide-up', label: 'Slide Up' },
+                { id: 'zoom', label: 'Zoom In' },
+                { id: 'typewriter', label: 'Typewriter' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAnim({ textPreset: opt.id })}
+                  className={`py-2 rounded-lg border text-xs font-medium transition ${
+                    (anim.textPreset || 'fade') === opt.id
+                      ? 'bg-charcoal text-white border-charcoal'
+                      : 'bg-white text-charcoal border-borderWarm hover:border-charcoal'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">
+              Photo Reveal
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { id: 'fade', label: 'Fade' },
+                { id: 'flip', label: 'Flip' },
+                { id: 'zoom', label: 'Zoom' },
+                { id: 'stagger', label: 'Staggered' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAnim({ photoPreset: opt.id })}
+                  className={`py-2 rounded-lg border text-xs font-medium transition ${
+                    (anim.photoPreset || 'fade') === opt.id
+                      ? 'bg-charcoal text-white border-charcoal'
+                      : 'bg-white text-charcoal border-borderWarm hover:border-charcoal'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">
+              Duration ({Number(anim.duration ?? 0.7).toFixed(1)}s)
+            </label>
+            <input
+              type="range"
+              min="0.2"
+              max="2.0"
+              step="0.1"
+              value={Number(anim.duration ?? 0.7)}
+              onChange={(e) => setAnim({ duration: Number(e.target.value) })}
+              className="w-full accent-roseAccent cursor-pointer"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">
+              Delay ({Number(anim.delay ?? 0).toFixed(1)}s)
+            </label>
+            <input
+              type="range"
+              min="0"
+              max="1.0"
+              step="0.1"
+              value={Number(anim.delay ?? 0)}
+              onChange={(e) => setAnim({ delay: Number(e.target.value) })}
+              className="w-full accent-roseAccent cursor-pointer"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onUpdateAnimations?.({})}
+            className="w-full py-2 rounded-xl border border-borderWarm text-xs font-medium text-mutedInk hover:text-charcoal hover:border-charcoal transition inline-flex items-center justify-center gap-1.5"
+          >
+            <RotateCcw size={12} /> Reset to Original Animations
+          </button>
+        </div>
+      );
+    }
+
+    // 3E. SECTIONS NAVIGATOR PANEL
+    if (selectedElement?.type === 'sections') {
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-borderWarm pb-3">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-lavenderSoft text-lavenderAccent flex items-center justify-center">
+                <Layers size={14} />
+              </span>
+              <div>
+                <p className="text-xs font-semibold text-charcoal">Sections</p>
+                <p className="text-[11px] text-mutedInk">Jump straight to any chapter</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClearSelection}
+              className="p-1.5 rounded-full hover:bg-surfaceLow text-mutedInk"
+              aria-label="Close sections panel"
+            >
+              <X size={15} />
+            </button>
+          </div>
+
+          {canvasSections.length === 0 ? (
+            <p className="text-xs text-mutedInk leading-relaxed">
+              Scroll the live template canvas directly to edit any section.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {canvasSections.map((sec, idx) => (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => onJumpToSection?.(sec.id)}
+                  className="w-full text-left px-3.5 py-2.5 rounded-xl bg-white border border-borderWarm hover:border-roseAccent hover:bg-rose-50/40 transition flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-6 h-6 rounded-full bg-canvas border border-borderWarm text-[10px] font-bold text-charcoal flex items-center justify-center shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="text-xs font-medium text-charcoal truncate">{sec.label}</span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-roseAccent shrink-0">Go →</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // 3F. MUSIC PANEL
+    if (selectedElement?.type === 'music') {
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-borderWarm pb-3">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-roseSoft text-roseAccent flex items-center justify-center">
+                <Music size={14} />
+              </span>
+              <div>
+                <p className="text-xs font-semibold text-charcoal">Background Music</p>
+                <p className="text-[11px] text-mutedInk">Recipients press play to listen</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClearSelection}
+              className="p-1.5 rounded-full hover:bg-surfaceLow text-mutedInk"
+              aria-label="Close music panel"
+            >
+              <X size={15} />
+            </button>
+          </div>
+          {onChangeMusicSelection ? (
+            <MusicSelector
+              value={musicSelection}
+              onChange={onChangeMusicSelection}
+              surpriseId={surpriseId}
+            />
+          ) : (
+            <p className="text-xs text-mutedInk">
+              Music customization is not enabled for this template.
+            </p>
+          )}
+        </div>
+      );
+    }
+
     // 4. DEFAULT EMPTY STATE (Nothing Selected)
     const sectionFields = fields.filter((f) =>
       ['timeline', 'open-when-letters', 'reasons', 'list', 'music', 'photos'].includes(f.type)
@@ -1114,20 +1374,27 @@ export default function ContextualEditPanel({
             <ImageIcon size={14} className="text-lavenderAccent" />
             Manage All Photos ({photos.filter((p) => p && (typeof p === 'string' ? p : p.url || p.src)).length}/{maxPhotos}) · Upload Multiple
           </button>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => onSelectElement?.({ type: 'background', label: 'Background' })}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs font-medium text-charcoal hover:border-charcoal transition"
+              className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-white border border-borderWarm text-[11px] font-medium text-charcoal hover:border-charcoal transition"
             >
-              <Palette size={13} className="text-roseAccent" /> Background
+              <Palette size={12} className="text-roseAccent" /> BG
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectElement?.({ type: 'animations', label: 'Animations' })}
+              className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-white border border-borderWarm text-[11px] font-medium text-charcoal hover:border-charcoal transition"
+            >
+              <Sparkles size={12} className="text-roseAccent" /> Motion
             </button>
             <button
               type="button"
               onClick={() => onSelectElement?.({ type: 'decorations', label: 'Decorations' })}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-borderWarm text-xs font-medium text-charcoal hover:border-charcoal transition"
+              className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-white border border-borderWarm text-[11px] font-medium text-charcoal hover:border-charcoal transition"
             >
-              <Sparkles size={13} className="text-roseAccent" /> Decorations
+              <Sparkles size={12} className="text-roseAccent" /> Extras
             </button>
           </div>
         </div>

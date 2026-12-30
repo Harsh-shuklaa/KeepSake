@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { AppError } from '../lib/errors.js';
 
 const buckets = new Map();
@@ -19,20 +20,26 @@ const pruneExpiredBuckets = (now) => {
   }
 };
 
-export const rateLimit = ({ windowMs = 60_000, max = 100 } = {}) => {
+const getRateLimitIp = (req) => {
+  if (env.trustProxy) {
+    const forwarded = req.headers['x-forwarded-for']?.split(',')[0]?.trim();
+    if (forwarded) return forwarded;
+  }
+  return req.socket?.remoteAddress || 'unknown';
+};
+
+export const rateLimit = ({ windowMs = 60_000, max = 100, namespace = 'global' } = {}) => {
   let reqCount = 0;
-  return (req) => {
-    const ip =
-      req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
-      req.socket?.remoteAddress ||
-      'unknown';
+  return (req, keySuffix = '') => {
+    const ip = getRateLimitIp(req);
+    const key = keySuffix ? `${namespace}:${ip}:${keySuffix}` : `${namespace}:${ip}`;
     const now = Date.now();
     reqCount += 1;
     if (reqCount % 200 === 0 || buckets.size > MAX_BUCKETS) {
       pruneExpiredBuckets(now);
     }
 
-    const record = buckets.get(ip) || { count: 0, resetAt: now + windowMs };
+    const record = buckets.get(key) || { count: 0, resetAt: now + windowMs };
 
     if (now > record.resetAt) {
       record.count = 0;
@@ -40,10 +47,14 @@ export const rateLimit = ({ windowMs = 60_000, max = 100 } = {}) => {
     }
 
     record.count += 1;
-    buckets.set(ip, record);
+    buckets.set(key, record);
 
     if (record.count > max) {
       throw new AppError(429, 'Too many requests, please slow down.', 'RATE_LIMITED');
     }
   };
+};
+
+export const resetRateLimitsForTest = () => {
+  buckets.clear();
 };

@@ -1,4 +1,3 @@
-import React from 'react';
 import QuietNoteTemplate from './QuietNoteTemplate';
 import PeaceOfferingTemplate from './PeaceOfferingTemplate';
 import HeartfeltResetTemplate from './HeartfeltResetTemplate';

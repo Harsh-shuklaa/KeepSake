@@ -1,7 +1,6 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Download, Award } from 'lucide-react';
-import html2canvas from 'html2canvas';
 import { valentineData } from '../../data/valentineData';
 
 const CertificateSection = () => {
@@ -10,6 +9,7 @@ const CertificateSection = () => {
 
   const handleDownload = async () => {
     if (certificateRef.current) {
+      const { default: html2canvas } = await import('html2canvas');
       const canvas = await html2canvas(certificateRef.current, {
           backgroundColor: '#0f0518', // Match the dark theme or white paper
           scale: 2 // High res
@@ -69,7 +69,7 @@ const CertificateSection = () => {
                             {herName}
                         </h1>
                         <p className="text-gray-500 text-lg italic mt-4">
-                            Is officially the most special person<br/>in Harsh's universe.
+                            Is officially the most special person<br/>in Harsh&apos;s universe.
                         </p>
                     </div>
 

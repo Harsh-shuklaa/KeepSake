@@ -411,7 +411,7 @@ const AuthPage = () => {
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
                     placeholder="123456"
-                    className="w-full rounded-xl border border-[#CCC5C0] bg-canvas px-3.5 py-2.5 lg:px-4 lg:py-3 text-[20px] tracking-[0.35em] text-center font-medium text-charcoal placeholder:text-mutedInk/40 placeholder:tracking-normal focus:outline-none focus:border-charcoal focus:ring-0"
+                    className="w-full rounded-xl border border-[#CCC5C0] bg-canvas px-3 py-2.5 lg:px-4 lg:py-3 text-[18px] sm:text-[20px] tracking-[0.22em] sm:tracking-[0.35em] text-center font-medium text-charcoal placeholder:text-mutedInk/40 placeholder:tracking-normal focus:outline-none focus:border-charcoal focus:ring-0"
                   />
                   <button
                     type="button"

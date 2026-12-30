@@ -1,4 +1,3 @@
-import React from 'react';
 import { EditableText, EditableImage, useStudioEdit } from '../../studio/StudioEditContext';
 import CroppedPhoto from '../../studio/CroppedPhoto';
 import FloatingMusicPill from '../FloatingMusicPill';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { BadgeCheck } from 'lucide-react';
 import {
   CONGRATS_COLORS,
@@ -7,7 +6,7 @@ import {
   formatAchievementDate,
 } from './congratulationsShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
-import { EditableText, EditableImage } from '../../studio/StudioEditContext';
+import { EditableText } from '../../studio/StudioEditContext';
 
 const LetterSection = ({ content = {}, featuredPhoto = null }) => {
   const recipientName = content.recipientName || 'Friend';

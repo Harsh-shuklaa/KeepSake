@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { env } from '../config/env.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
-import { supaRest, supaStorageDelete, supaStorageUpload } from '../lib/supabaseAdmin.js';
+import { supaRest, supaStorageCreateSignedUploadUrl, supaStorageDelete, supaStorageUpload } from '../lib/supabaseAdmin.js';
 import { optionalAuth, requireAdmin, requireAuth } from '../middleware/auth.js';
 import { detectAudioFormatFromBytes, validateUploadMetadata } from '../validators/schemas.js';
 import { isValidCustomAudioPath } from '../data/musicLibrary.js';
@@ -125,6 +125,85 @@ const readRawBinaryBody = (req, maxBytes, limitLabel = 'Photo exceeds the 5MB up
   });
 
 export async function handleStorageRoutes(req, res, url, send) {
+  // Admin-only server-mediated upload for occasion & template assets (validates magic bytes & bucket)
+  if (req.method === 'POST' && url === '/api/admin/storage/upload') {
+    await requireAdmin(req);
+    const bucket = sanitizeText(String(req.headers['x-bucket'] || ''));
+    const allowedAdminBuckets = new Set(['occasion-assets', 'template-previews']);
+    if (!allowedAdminBuckets.has(bucket)) {
+      throw new AppError(400, 'Invalid admin upload bucket', 'VALIDATION_ERROR');
+    }
+
+    const declaredMime = String(req.headers['content-type'] || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (!ALLOWED_PHOTO_MIMES.has(declaredMime)) {
+      throw new AppError(415, 'Unsupported image format. Upload JPG, PNG, WebP, or GIF.', 'INVALID_FILE_TYPE');
+    }
+
+    const buffer = await readRawBinaryBody(req, MAX_PHOTO_UPLOAD_BYTES);
+    if (!buffer.length) {
+      throw new AppError(400, 'Uploaded file is empty.', 'EMPTY_FILE');
+    }
+
+    const detectedMime = detectImageMimeFromBytes(buffer);
+    if (!detectedMime || !ALLOWED_PHOTO_MIMES.has(detectedMime)) {
+      throw new AppError(415, 'Invalid image file signature.', 'INVALID_FILE_SIGNATURE');
+    }
+
+    const rawName = sanitizeText(String(req.headers['x-file-name'] || 'asset.jpg'));
+    const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'asset.jpg';
+    const objectPath = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${safeName}`;
+
+    await supaStorageUpload(bucket, objectPath, buffer, detectedMime);
+    const publicUrl = `${env.supabaseUrl}/storage/v1/object/public/${bucket}/${objectPath}`;
+    return send(201, { url: publicUrl, publicUrl, bucket, objectPath, mimeType: detectedMime, sizeBytes: buffer.length });
+  }
+
+  // Issue a short-lived direct Supabase Storage signed upload URL (avoids buffering large videos in Node RAM)
+  if (req.method === 'POST' && url === '/api/storage/signed-upload-url') {
+    const user = await optionalAuth(req);
+    const body = await readJsonBody(req);
+    const guestToken = req.headers['x-guest-token'] || body.guestToken;
+    const guestId = user ? null : verifyGuestToken(guestToken);
+
+    if (!user && !guestId) {
+      throw new AppError(401, 'Authentication or valid guest upload session required', 'UNAUTHORIZED');
+    }
+
+    const mimeType = String(body.mimeType || '').split(';')[0].trim().toLowerCase();
+    const sizeBytes = Number(body.sizeBytes || 0);
+    const isPhoto = ALLOWED_PHOTO_MIMES.has(mimeType);
+    const isAudio = ALLOWED_AUDIO_MIMES.has(mimeType);
+    const isVideo = ALLOWED_VIDEO_MIMES.has(mimeType);
+    if (!isPhoto && !isAudio && !isVideo) {
+      throw new AppError(415, `Unsupported upload MIME type: ${mimeType || 'unknown'}`, 'INVALID_FILE_TYPE');
+    }
+
+    const maxBytes = isVideo ? MAX_VIDEO_UPLOAD_BYTES : isAudio ? MAX_AUDIO_UPLOAD_BYTES : MAX_PHOTO_UPLOAD_BYTES;
+    if (!Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > maxBytes) {
+      throw new AppError(400, `File size must be between 1B and ${Math.round(maxBytes / (1024 * 1024))}MB`, 'INVALID_FILE_SIZE');
+    }
+
+    const rawName = sanitizeText(String(body.fileName || (isVideo ? 'video.mp4' : isAudio ? 'audio.mp3' : 'photo.jpg')));
+    const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'asset';
+    const uniquePrefix = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+    const ownerPrefix = user ? user.id : `guests/${guestId}`;
+    const folder = isVideo ? 'video' : isAudio ? 'voice' : 'photos';
+    const objectPath = `${ownerPrefix}/${folder}/${uniquePrefix}-${safeName}`;
+
+    const signed = await supaStorageCreateSignedUploadUrl('surprise-photos', objectPath);
+    const publicUrl = `${env.supabaseUrl}/storage/v1/object/public/surprise-photos/${objectPath}`;
+    return send(200, {
+      ...signed,
+      publicUrl,
+      mimeType,
+      maxBytes,
+      guestId: guestId || null,
+    });
+  }
+
   // Issue or refresh a signed guest upload session token (no service_role exposed)
   if (req.method === 'POST' && url === '/api/storage/guest-session') {
     const body = await readJsonBody(req).catch(() => ({}));

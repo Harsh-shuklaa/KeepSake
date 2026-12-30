@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 
-const Typewriter = ({ text, delay = 0, onComplete }) => {
+const Typewriter = ({ text, onComplete }) => {
   const [displayedText, setDisplayedText] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const hasCompleted = React.useRef(false);

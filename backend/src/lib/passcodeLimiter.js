@@ -31,10 +31,25 @@ const pruneAttemptStore = (now) => {
   }
 };
 
-export const getClientIp = (req) =>
-  req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
-  req.socket?.remoteAddress ||
-  'unknown';
+export const getClientIp = (req) => {
+  if (env.trustProxy) {
+    const forwarded = req.headers['x-forwarded-for']?.split(',')[0]?.trim();
+    if (forwarded) return forwarded;
+  }
+  return req.socket?.remoteAddress || 'unknown';
+};
+
+export const getUnlockTokenSecret = (secretOverride = null) => {
+  const secret = (secretOverride !== null ? String(secretOverride) : String(env.unlockTokenSecret || '')).trim();
+  if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
+    throw new AppError(
+      500,
+      'Unlock token signing secret is not properly configured',
+      'CONFIG_ERROR'
+    );
+  }
+  return secret;
+};
 
 const getAttemptKey = (req, slug) =>
   crypto
@@ -104,23 +119,25 @@ export function resetAllPasscodeAttemptsForTest() {
   attemptStore.clear();
 }
 
-export function createUnlockToken(surpriseId) {
+export function createUnlockToken(surpriseId, secretOverride = null) {
+  const secret = getUnlockTokenSecret(secretOverride);
   const expiresAt = Date.now() + UNLOCK_TOKEN_TTL_MS;
   const payload = Buffer.from(JSON.stringify({ sid: String(surpriseId), exp: expiresAt })).toString('base64url');
   const sig = crypto
-    .createHmac('sha256', env.unlockTokenSecret)
+    .createHmac('sha256', secret)
     .update(payload)
     .digest('base64url');
   return `${payload}.${sig}`;
 }
 
-export function verifyUnlockToken(token, expectedSurpriseId) {
+export function verifyUnlockToken(token, expectedSurpriseId, secretOverride = null) {
+  const secret = getUnlockTokenSecret(secretOverride);
   if (!token || typeof token !== 'string' || !token.includes('.')) return false;
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return false;
 
   const expectedSig = crypto
-    .createHmac('sha256', env.unlockTokenSecret)
+    .createHmac('sha256', secret)
     .update(payload)
     .digest('base64url');
 

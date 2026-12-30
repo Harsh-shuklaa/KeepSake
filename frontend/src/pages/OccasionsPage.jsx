@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ArrowRight, Mail, Music } from 'lucide-react';
+import { Search, ArrowRight, Mail, Music, Crown } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import UniversalTemplateRenderer from '../engine/UniversalTemplateRenderer';
 import { apiRequest } from '../lib/apiClient';
 import {
   OCCASIONS_CATALOG,
@@ -10,26 +11,161 @@ import {
   FEATURED_OCCASION_SLUGS,
   resolveOccasion,
 } from '../engine/occasionRegistry';
+import { ALL_REGISTERED_TEMPLATES, resolveTemplate } from '../engine/templateRegistry';
+import {
+  GLOBAL_PLANS,
+  getTemplatePlanAvailability,
+  isTemplateAvailable,
+  mergeGlobalPlans,
+  sortTemplatesByPriceAsc,
+} from '../lib/pricing';
 import { getStitchOccasionImage } from '../lib/stitchOccasionImages';
 import { getOccasionFallbackImage } from '../lib/occasionCardArtwork';
 
+const OccasionTemplatePreviewCard = ({ template, plans }) => {
+  const [imgError, setImgError] = useState(false);
+  const available = isTemplateAvailable(template);
+  const availability = getTemplatePlanAvailability(template.raw || template, plans);
+  const priceInr = availability.startingPriceInr;
+  const isSignature = available && priceInr > 99;
+  const CardWrapper = available ? Link : 'div';
+  const wrapperProps = available
+    ? { to: `/templates/${template.slug}/demo` }
+    : { 'aria-disabled': true };
+
+  return (
+    <CardWrapper
+      {...wrapperProps}
+      className={`group flex flex-col rounded-2xl bg-white border overflow-hidden transition-all duration-200 min-w-[235px] sm:min-w-0 snap-start shrink-0 sm:shrink ${
+        !available
+          ? 'border-borderWarm/80 opacity-85 cursor-not-allowed select-none'
+          : isSignature
+          ? 'border-[#C6A46D] ring-1 ring-[#C6A46D]/25 hover:border-[#9E7B42] hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(37,34,31,0.09)]'
+          : 'border-borderWarm hover:border-charcoal hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(37,34,31,0.09)]'
+      }`}
+    >
+      <div className="relative h-44 sm:h-48 bg-surfaceLow overflow-hidden">
+        {template.thumbnail && !imgError ? (
+          <img
+            src={template.thumbnail}
+            alt={template.name}
+            loading="lazy"
+            onError={() => setImgError(true)}
+            className={`w-full h-full object-cover ${
+              available ? 'transition-transform duration-500 group-hover:scale-105' : 'opacity-75'
+            }`}
+          />
+        ) : (
+          <div className="absolute inset-0">
+            <UniversalTemplateRenderer
+              templateId={template.slug}
+              templateConfig={template.raw || template}
+              mode="marketplace-preview"
+            />
+          </div>
+        )}
+
+        {available ? (
+          <span
+            className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm border ${
+              isSignature
+                ? 'bg-gradient-to-r from-[#25221F] to-[#3A3027] text-[#F2CA50] border-[#C6A46D]'
+                : availability.minPlanId === 'ultimate'
+                ? 'bg-charcoal text-[#D4AF37] border-charcoal'
+                : availability.minPlanId === 'premium'
+                ? 'bg-lavenderSoft text-lavenderAccent border-lavenderAccent/30'
+                : 'bg-white/95 text-charcoal border-borderWarm'
+            }`}
+          >
+            {isSignature && <Crown size={10} aria-hidden="true" />}
+            ₹{priceInr}
+          </span>
+        ) : (
+          <span className="absolute top-2.5 right-2.5 inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm bg-stone-900/90 text-white border border-stone-800">
+            Coming Soon
+          </span>
+        )}
+      </div>
+
+      <div className="p-3.5 sm:p-4 flex flex-col gap-1 flex-1 justify-between">
+        <div>
+          <h4 className={`font-serif text-base sm:text-lg font-medium text-charcoal leading-snug line-clamp-1 ${
+            available ? 'group-hover:text-roseAccent transition-colors' : ''
+          }`}>
+            {template.name}
+          </h4>
+          <p className="text-[11px] sm:text-xs text-mutedInk line-clamp-1 mt-0.5">
+            {available ? (template.category || availability.minPlanId) : 'Coming Soon'}
+          </p>
+        </div>
+        {available ? (
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-charcoal group-hover:text-roseAccent transition-colors">
+            Preview Template
+            <ArrowRight size={12} className="transition-transform duration-150 group-hover:translate-x-0.5" />
+          </span>
+        ) : (
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-mutedInk">
+            Coming Soon
+          </span>
+        )}
+      </div>
+    </CardWrapper>
+  );
+};
+
 const OccasionsPage = () => {
   const [dbOccasions, setDbOccasions] = useState([]);
-  const [templates, setTemplates] = useState([]);
+  const [dbTemplates, setDbTemplates] = useState([]);
+  const [plans, setPlans] = useState(GLOBAL_PLANS);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [availabilityFilter, setAvailabilityFilter] = useState('all'); // all | active | coming_soon
   const [search, setSearch] = useState('');
 
   useEffect(() => {
+    let active = true;
     document.title = 'Explore Occasions — Keepsake';
     Promise.all([
       apiRequest('/api/occasions').catch(() => ({ occasions: [] })),
-      apiRequest('/api/templates?limit=60').catch(() => ({ templates: [] })),
-    ]).then(([occRes, tplRes]) => {
+      apiRequest('/api/templates?sort=price-asc').catch(() => ({ templates: [] })),
+      apiRequest('/api/plans').catch(() => ({ plans: [] })),
+    ]).then(([occRes, tplRes, planRes]) => {
+      if (!active) return;
       setDbOccasions(occRes.occasions || []);
-      setTemplates(tplRes.templates || []);
+      setDbTemplates(tplRes.templates || []);
+      if (Array.isArray(planRes?.plans) && planRes.plans.length > 0) {
+        setPlans(mergeGlobalPlans(planRes.plans));
+      }
     });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  // Deduplicated template catalog merged with DB records, grouped strictly by occasionSlug and sorted by price asc
+  const templatesByOccasion = useMemo(() => {
+    const bySlug = new Map();
+    for (const reg of ALL_REGISTERED_TEMPLATES) {
+      bySlug.set(reg.slug, reg);
+    }
+    for (const dbTpl of dbTemplates) {
+      const merged = resolveTemplate(dbTpl.slug, dbTpl);
+      if (merged) bySlug.set(merged.slug, merged);
+    }
+
+    const grouped = new Map();
+    for (const tpl of bySlug.values()) {
+      if (tpl.isPublished === false) continue;
+      const occSlug = tpl.occasionSlug;
+      if (!occSlug || occSlug === 'general') continue;
+      if (!grouped.has(occSlug)) grouped.set(occSlug, []);
+      grouped.get(occSlug).push(tpl);
+    }
+
+    for (const [occSlug, list] of grouped.entries()) {
+      grouped.set(occSlug, sortTemplatesByPriceAsc(list, plans));
+    }
+    return grouped;
+  }, [dbTemplates, plans]);
 
   const occasions = useMemo(() => {
     const dbMap = new Map((dbOccasions || []).map((o) => [o.slug, o]));
@@ -76,7 +212,6 @@ const OccasionsPage = () => {
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="flex flex-col items-start gap-4 max-w-3xl">
               <span
-                role="status"
                 className="inline-flex items-center rounded-full bg-stitchSecondary text-charcoal px-4 py-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.08em]"
               >
                 EXPLORE OCCASIONS
@@ -207,8 +342,8 @@ const OccasionsPage = () => {
           </section>
         )}
 
-        {/* Occasion Directory Grid */}
-        <section id="directory" className="max-w-[1320px] mx-auto px-5 sm:px-8 pb-16 lg:pb-20">
+        {/* Occasion Directory — Active Categories Show Price-Sorted Templates Inline */}
+        <section id="directory" className="max-w-[1320px] mx-auto px-5 sm:px-8 pb-16 lg:pb-20 space-y-12">
           {filtered.length === 0 ? (
             <div className="rounded-3xl bg-white border border-borderWarm p-12 text-center space-y-3">
               <p className="font-serif text-2xl text-charcoal">No matching occasions</p>
@@ -228,69 +363,154 @@ const OccasionsPage = () => {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
-              {filtered.map((occ) => {
-                const isActive = occ.availabilityStatus === 'active';
-                const cardImage = getStitchOccasionImage(occ.slug);
-                const fallbackImage = getOccasionFallbackImage(occ);
+            (() => {
+              const activeWithTemplates = filtered.filter(
+                (occ) =>
+                  occ.availabilityStatus === 'active' &&
+                  (templatesByOccasion.get(occ.slug) || []).length > 0
+              );
+              const comingSoonOrCompact = filtered.filter(
+                (occ) =>
+                  occ.availabilityStatus !== 'active' ||
+                  (templatesByOccasion.get(occ.slug) || []).length === 0
+              );
 
-                return (
-                  <Link
-                    key={occ.slug}
-                    to={`/occasions/${occ.slug}`}
-                    className="group relative block h-52 sm:h-80 overflow-hidden rounded-2xl bg-charcoal text-white shadow-sm hover:shadow-xl transition-all duration-300"
-                  >
-                    <img
-                      src={cardImage}
-                      alt={`${occ.name} digital gift preview`}
-                      loading="lazy"
-                      onError={(e) => {
-                        if (e.currentTarget.src !== fallbackImage) {
-                          e.currentTarget.src = fallbackImage;
-                        }
-                      }}
-                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-charcoal/35 to-transparent" />
-                    <div className="relative h-full p-4 sm:p-6 flex flex-col justify-between">
-                      <div className="flex flex-wrap items-center gap-1.5 self-start">
-                        {FEATURED_OCCASION_SLUGS.includes(occ.slug) && (
-                          <span className="rounded-full px-2.5 py-1 text-[10px] sm:text-xs font-semibold bg-stitchGold text-charcoal">
-                            Top Pick
-                          </span>
-                        )}
-                        <span
-                          className={`rounded-full px-3 py-1 text-[10px] sm:text-xs font-semibold ${
-                            isActive
-                              ? 'bg-white/95 text-charcoal'
-                              : 'bg-charcoal/80 text-white/90 border border-white/20'
+              return (
+                <>
+                  {activeWithTemplates.map((occ) => {
+                    const allOccTemplates = templatesByOccasion.get(occ.slug) || [];
+                    const previewTemplates = allOccTemplates.slice(0, 4);
+                    const firstAvailable = allOccTemplates.find((t) => isTemplateAvailable(t));
+                    const minPrice = firstAvailable
+                      ? getTemplatePlanAvailability(
+                          firstAvailable.raw || firstAvailable,
+                          plans
+                        ).startingPriceInr
+                      : null;
+
+                    return (
+                      <div
+                        key={occ.slug}
+                        className="rounded-3xl bg-surfaceLow/60 border border-borderWarm/80 p-5 sm:p-7 space-y-5"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-roseAccent">
+                                {occ.name}
+                              </span>
+                              {FEATURED_OCCASION_SLUGS.includes(occ.slug) && (
+                                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold bg-stitchGold text-charcoal">
+                                  Top Pick
+                                </span>
+                              )}
+                              <span className="text-[11px] text-mutedInk">
+                                {allOccTemplates.length} templates
+                                {minPrice !== null ? ` • Starting at ₹${minPrice}` : ' • Coming Soon'}
+                              </span>
+                            </div>
+                            <h3 className="font-serif text-2xl sm:text-3xl font-medium text-charcoal">
+                              {occ.name} Templates
+                            </h3>
+                            <p className="text-xs sm:text-sm text-mutedInk line-clamp-1 max-w-2xl">
+                              {occ.shortDescription || occ.description}
+                            </p>
+                          </div>
+
+                          <Link
+                            to={`/explore?occasion=${encodeURIComponent(occ.slug)}&sort=price-asc`}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-white border border-borderWarm hover:border-charcoal px-4 py-2 text-xs font-semibold text-charcoal transition self-start sm:self-auto shrink-0"
+                          >
+                            <span>Browse All ({allOccTemplates.length})</span>
+                            <ArrowRight size={14} />
+                          </Link>
+                        </div>
+
+                        <div
+                          className={`flex overflow-x-auto gap-3 pb-2 -mx-5 px-5 snap-x snap-mandatory sm:overflow-visible sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 sm:gap-5 ${
+                            previewTemplates.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
                           }`}
                         >
-                          {isActive
-                            ? `${occ.templateCount || 3} templates • From ₹49`
-                            : 'Coming Soon'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-end justify-between gap-3">
-                        <div>
-                          <h3 className="font-serif text-lg sm:text-2xl font-medium text-white leading-snug">
-                            {occ.name}
-                          </h3>
-                          <p className="text-[11px] sm:text-sm text-white/85 mt-0.5 line-clamp-2">
-                            {occ.shortDescription || occ.description}
-                          </p>
+                          {previewTemplates.map((tpl) => (
+                            <OccasionTemplatePreviewCard
+                              key={tpl.slug}
+                              template={tpl}
+                              plans={plans}
+                            />
+                          ))}
                         </div>
-                        <ArrowRight
-                          size={18}
-                          className="hidden sm:block text-white shrink-0 transition-transform duration-150 group-hover:translate-x-1"
-                        />
+                      </div>
+                    );
+                  })}
+
+                  {comingSoonOrCompact.length > 0 && (
+                    <div className="space-y-4">
+                      {activeWithTemplates.length > 0 && (
+                        <h3 className="font-serif text-2xl font-medium text-charcoal">
+                          More Occasions &amp; Coming Soon
+                        </h3>
+                      )}
+                      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                        {comingSoonOrCompact.map((occ) => {
+                          const isActive = occ.availabilityStatus === 'active';
+                          const cardImage = getStitchOccasionImage(occ.slug);
+                          const fallbackImage = getOccasionFallbackImage(occ);
+
+                          return (
+                            <Link
+                              key={occ.slug}
+                              to={`/occasions/${occ.slug}`}
+                              className="group relative block h-56 sm:h-72 overflow-hidden rounded-2xl bg-charcoal text-white shadow-sm hover:shadow-xl transition-all duration-300 min-w-0"
+                            >
+                              <img
+                                src={cardImage}
+                                alt={`${occ.name} digital gift preview`}
+                                loading="lazy"
+                                onError={(e) => {
+                                  if (e.currentTarget.src !== fallbackImage) {
+                                    e.currentTarget.src = fallbackImage;
+                                  }
+                                }}
+                                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-charcoal/35 to-transparent" />
+                              <div className="relative h-full p-4 sm:p-6 flex flex-col justify-between">
+                                <span
+                                  className={`self-start rounded-full px-3 py-1 text-[10px] sm:text-xs font-semibold ${
+                                    isActive
+                                      ? 'bg-white/95 text-charcoal'
+                                      : 'bg-charcoal/80 text-white/90 border border-white/20'
+                                  }`}
+                                >
+                                  {isActive
+                                    ? `${occ.templateCount || 3} templates • From ₹49`
+                                    : 'Coming Soon'}
+                                </span>
+
+                                <div className="flex items-end justify-between gap-3">
+                                  <div>
+                                    <h3 className="font-serif text-lg sm:text-2xl font-medium text-white leading-snug">
+                                      {occ.name}
+                                    </h3>
+                                    <p className="text-[11px] sm:text-sm text-white/85 mt-0.5 line-clamp-2">
+                                      {occ.shortDescription || occ.description}
+                                    </p>
+                                  </div>
+                                  <ArrowRight
+                                    size={18}
+                                    className="hidden sm:block text-white shrink-0 transition-transform duration-150 group-hover:translate-x-1"
+                                  />
+                                </div>
+                              </div>
+                            </Link>
+                          );
+                        })}
                       </div>
                     </div>
-                  </Link>
-                );
-              })}
-            </div>
+                  )}
+                </>
+              );
+            })()
           )}
         </section>
 

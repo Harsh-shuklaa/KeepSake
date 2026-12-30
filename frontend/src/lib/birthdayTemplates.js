@@ -430,6 +430,58 @@ export const BIRTHDAY_TEMPLATES = [
     is_featured: true,
     display_order: 8,
   },
+  {
+    id: 'birthday-nocturnal-luxury',
+    name: 'Nocturnal Luxury',
+    slug: 'birthday-nocturnal-luxury',
+    occasionSlug: 'birthday',
+    category: 'Celebration',
+    description:
+      'Dark-mode-only nocturnal editorial celebration with 3D golden envelope intro, asymmetric gallery lightbox, interactive 3D two-tier cake (mic blow, slice & wish), story timeline, and fireworks finale.',
+    tier: 'luxury',
+    price_paise: 14900,
+    is_premium: true,
+    theme: 'elegant',
+    includedFeatures: [
+      '3D golden envelope & wax-seal reveal',
+      'Interactive 3D two-tier cake (mic blow + slice)',
+      'Asymmetric gallery & full-screen lightbox',
+      'Grand fireworks finale & replay button',
+    ],
+    layout_configuration: {
+      layout: 'birthday-nocturnal-luxury',
+      category: 'Celebration',
+      minPlan: 'ultimate',
+      styleTags: ['Celebration', 'Interactive'],
+      imageFirst: false,
+      palette: { bg: '#120F16', accent: '#F2CA50', text: '#FBF4E9', secondary: '#F9B4BF' },
+      demo: {
+        senderName: 'Rohan',
+        recipientName: 'Aanya',
+        ageMilestone: 25,
+        cakeTopperText: 'Happy 25th',
+        heroMessage:
+          'Twenty-five years of turning ordinary evenings into golden memories. Today isn’t just a date on the calendar—it’s a celebration of your warmth, your laughter, and every quiet miracle you bring into my world.',
+      },
+    },
+    supported_sections: ['hero', 'gallery', 'timeline', 'letter', 'final_message'],
+    customization_options: {
+      maxPhotos: 10,
+      allowMusic: false,
+      allowTimeline: true,
+      fields: [
+        { key: 'recipientName', label: 'Recipient Name', type: 'text', required: true, maxLength: 60 },
+        { key: 'senderName', label: 'Sender Name', type: 'text', required: true, maxLength: 60 },
+        { key: 'ageMilestone', label: 'Age Milestone', type: 'text', required: false, maxLength: 10 },
+        { key: 'cakeTopperText', label: 'Cake Topper Text', type: 'text', required: false, maxLength: 40 },
+        { key: 'heroMessage', label: 'Hero Birthday Message', type: 'textarea', required: true, maxLength: 500 },
+        { key: 'wishMessage', label: 'Birthday Wish Message', type: 'textarea', required: false, maxLength: 500 },
+        { key: 'photos', label: 'Gallery Photos (5+)', type: 'photos', required: false, allowCaptions: true, maxPhotos: 10 },
+      ],
+    },
+    is_featured: true,
+    display_order: 9,
+  },
 ];
 
 export const BIRTHDAY_TEMPLATE_MAP = Object.fromEntries(

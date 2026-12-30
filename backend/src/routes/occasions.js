@@ -1,6 +1,11 @@
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
 import { supaRest, supaStorageDelete } from '../lib/supabaseAdmin.js';
 import { requireAdmin } from '../middleware/auth.js';
+import {
+  getTemplatePlanAvailability,
+  isTemplateAvailable,
+  sortTemplatesByAvailabilityAndPrice,
+} from '../config/pricing.js';
 import { BIRTHDAY_TEMPLATES } from '../data/birthdayTemplates.js';
 import { ANNIVERSARY_TEMPLATES } from '../data/anniversaryTemplates.js';
 import { BEST_FRIEND_TEMPLATES } from '../data/bestFriendTemplates.js';
@@ -115,13 +120,20 @@ const validateOccasionBody = (body, { isCreate = true } = {}) => {
   return record;
 };
 
+const sanitizeSearchTerm = (raw) =>
+  String(raw || '')
+    .replace(/[,()*\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+
 export async function handleOccasionRoutes(req, res, url, query, send) {
   // --------------------------------------------------------------------------
   // PUBLIC OCCASION APIS
   // --------------------------------------------------------------------------
   if (req.method === 'GET' && url === '/api/occasions') {
     const category = query.get('category');
-    const search = query.get('search')?.trim();
+    const search = sanitizeSearchTerm(query.get('search'));
     const limit = Math.min(Number(query.get('limit') || 100), 200);
     const offset = Math.max(Number(query.get('offset') || 0), 0);
 
@@ -231,7 +243,7 @@ export async function handleOccasionRoutes(req, res, url, query, send) {
     // Fetch linked templates via junction table + direct occasion_id
     const [junctionRows, directTemplates, plans] = await Promise.all([
       supaRest(`occasion_templates?occasion_id=eq.${encodeURIComponent(occasion.id)}&order=display_order.asc&select=template_id`).catch(() => []),
-      supaRest(`templates?occasion_id=eq.${encodeURIComponent(occasion.id)}&is_published=eq.true&is_active=eq.true&select=*`).catch(() => []),
+      supaRest(`templates?occasion_id=eq.${encodeURIComponent(occasion.id)}&is_published=eq.true&select=*`).catch(() => []),
       supaRest('plans?is_active=eq.true&order=sort_order.asc&select=*').catch(() => []),
     ]);
 
@@ -239,7 +251,7 @@ export async function handleOccasionRoutes(req, res, url, query, send) {
     let junctionTemplates = [];
     if (linkedIds.length > 0) {
       junctionTemplates = await supaRest(
-        `templates?id=in.(${linkedIds.map((id) => encodeURIComponent(id)).join(',')})&is_published=eq.true&is_active=eq.true&select=*`
+        `templates?id=in.(${linkedIds.map((id) => encodeURIComponent(id)).join(',')})&is_published=eq.true&select=*`
       ).catch(() => []);
     }
 
@@ -270,9 +282,30 @@ export async function handleOccasionRoutes(req, res, url, query, send) {
       console.warn(`[CATALOG_FALLBACK] GET /api/occasions/${slug} supplemented ${fallbackAdded} template(s) from fallback catalog.`);
     }
 
+    const templates = sortTemplatesByAvailabilityAndPrice(
+      Array.from(mergedMap.values()).map((t) => {
+        const availability = getTemplatePlanAvailability(t, plans || []);
+        const available = isTemplateAvailable(t);
+        return {
+          ...t,
+          price_paise: availability.startingPricePaise,
+          starting_price_paise: availability.startingPricePaise,
+          starting_price_inr: availability.startingPriceInr,
+          available_plans: availability.availablePlans,
+          min_plan: availability.minPlanId,
+          availability_label: available ? availability.availabilityLabel : 'Coming Soon',
+          badge_label: available ? availability.badgeLabel : 'Coming Soon',
+          availability_status: available ? 'available' : 'coming_soon',
+          is_available: available,
+          is_premium: availability.startingPricePaise > 9900,
+        };
+      }),
+      plans || []
+    );
+
     return send(200, {
       occasion,
-      templates: Array.from(mergedMap.values()),
+      templates,
       plans: plans || [],
       dataSource: fallbackAdded > 0 ? (mergedMap.size === fallbackAdded ? 'fallback' : 'mixed') : 'database',
       fallbackCount: fallbackAdded,

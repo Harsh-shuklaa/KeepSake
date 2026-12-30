@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { EditableText, EditableImage, useStudioEdit } from '../../studio/StudioEditContext';
 import CroppedPhoto from '../../studio/CroppedPhoto';
 import FloatingMusicPill from '../FloatingMusicPill';

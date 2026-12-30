@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import CroppedPhoto from '../../studio/CroppedPhoto';
-import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 import {
   Heart,
   Sparkles,
   MailOpen,
   Calendar,
-  Music,
   Play,
   Pause,
   Star,

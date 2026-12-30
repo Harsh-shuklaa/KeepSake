@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Search, ArrowRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -9,13 +9,21 @@ import { useAuth } from '../context/AuthContext';
 import { ALL_REGISTERED_TEMPLATES, resolveTemplate } from '../engine/templateRegistry';
 import { OCCASIONS_CATALOG, OCCASION_MAP } from '../engine/occasionRegistry';
 import { VISUAL_STYLE_FILTERS } from '../lib/aestheticTemplates';
+import {
+  GLOBAL_PLANS,
+  formatInr,
+  getTemplatePlanAvailability,
+  normalizePlanId,
+  sortTemplatesByAvailability,
+  sortTemplatesByPriceAsc,
+} from '../lib/pricing';
 
 const TIER_TABS = [
-  { id: 'all', label: 'All Tiers' },
-  { id: 'mini', label: 'Mini · ₹49' },
-  { id: 'classic', label: 'Classic · ₹99' },
-  { id: 'premium', label: 'Premium · ₹199' },
-  { id: 'luxury', label: 'Luxury · ₹399' },
+  { id: 'all', label: 'All Plans' },
+  ...GLOBAL_PLANS.map((p) => ({
+    id: p.id,
+    label: `${p.name} · ${formatInr(p.price_paise)}`,
+  })),
 ];
 
 const OCCASION_FILTER_TABS = [
@@ -36,10 +44,13 @@ const ExploreTemplates = () => {
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [tierFilter, setTierFilter] = useState(searchParams.get('tier') || 'all');
+  const initialTierParam = searchParams.get('tier');
+  const [tierFilter, setTierFilter] = useState(
+    initialTierParam && initialTierParam !== 'all' ? normalizePlanId(initialTierParam) : 'all'
+  );
   const [styleFilter, setStyleFilter] = useState(searchParams.get('style') || searchParams.get('category') || 'all');
   const [occasionFilter, setOccasionFilter] = useState(searchParams.get('occasion') || 'all');
-  const [sortBy, setSortBy] = useState('popular');
+  const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'price-asc');
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -47,25 +58,40 @@ const ExploreTemplates = () => {
   useEffect(() => {
     const occParam = searchParams.get('occasion') || 'all';
     const styleParam = searchParams.get('style') || searchParams.get('category') || 'all';
+    const tierParam = searchParams.get('tier');
+    const sortParam = searchParams.get('sort');
     setOccasionFilter(occParam);
     setStyleFilter(styleParam);
+    setTierFilter(tierParam && tierParam !== 'all' ? normalizePlanId(tierParam) : 'all');
+    if (sortParam && ['price-asc', 'popular', 'name'].includes(sortParam)) {
+      setSortBy(sortParam);
+    }
   }, [searchParams]);
 
+  const userId = user?.id || null;
+
   useEffect(() => {
+    let active = true;
     document.title = 'Template Marketplace — Keepsake';
     setLoading(true);
     Promise.all([
       apiRequest('/api/occasions').catch(() => ({ occasions: [] })),
       apiRequest('/api/templates').catch(() => ({ templates: [] })),
-      user ? apiRequest('/api/wishlists', { auth: true }).catch(() => ({ wishlists: [] })) : Promise.resolve({ wishlists: [] }),
+      userId ? apiRequest('/api/wishlists', { auth: true }).catch(() => ({ wishlists: [] })) : Promise.resolve({ wishlists: [] }),
     ])
       .then(([occRes, tplRes, wishRes]) => {
+        if (!active) return;
         setDbOccasions(occRes.occasions || []);
         setDbTemplates(tplRes.templates || []);
         setWishlists(wishRes.wishlists || []);
       })
-      .finally(() => setLoading(false));
-  }, [user]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   const handleOccasionChange = (slug) => {
     setOccasionFilter(slug);
@@ -75,7 +101,8 @@ const ExploreTemplates = () => {
     setSearchParams(next, { replace: true });
   };
 
-  // Merge centralized registry with DB overrides/metadata (never duplicates)
+  // Merge centralized registry with DB overrides/metadata (never duplicates).
+  // Keep Coming Soon (inactive) templates visible so they sort after available templates.
   const unifiedTemplates = useMemo(() => {
     const bySlug = new Map();
     for (const reg of ALL_REGISTERED_TEMPLATES) {
@@ -85,7 +112,7 @@ const ExploreTemplates = () => {
       const merged = resolveTemplate(dbTpl.slug, dbTpl);
       if (merged) bySlug.set(merged.slug, merged);
     }
-    return Array.from(bySlug.values()).filter((t) => t.isActive !== false);
+    return Array.from(bySlug.values()).filter((t) => t.isPublished !== false);
   }, [dbTemplates]);
 
   const filteredTemplates = useMemo(() => {
@@ -98,7 +125,8 @@ const ExploreTemplates = () => {
         if (tpl.occasionSlug !== targetSlug) return false;
       }
       if (tierFilter !== 'all') {
-        if ((tpl.pricingCompatibility?.tier || 'classic') !== tierFilter) return false;
+        const availability = getTemplatePlanAvailability(tpl.raw || tpl, GLOBAL_PLANS);
+        if (!availability.availablePlans.includes(tierFilter)) return false;
       }
       if (styleFilter !== 'all') {
         const tags = tpl.styleTags || [];
@@ -112,13 +140,15 @@ const ExploreTemplates = () => {
     });
 
     if (sortBy === 'price-asc') {
-      list.sort((a, b) => (a.pricingCompatibility?.pricePaise || 0) - (b.pricingCompatibility?.pricePaise || 0));
-    } else if (sortBy === 'popular') {
-      list.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
-    } else if (sortBy === 'name') {
-      list.sort((a, b) => a.name.localeCompare(b.name));
+      return sortTemplatesByPriceAsc(list, GLOBAL_PLANS);
     }
-    return list;
+    if (sortBy === 'popular') {
+      return sortTemplatesByAvailability(list, (a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+    }
+    if (sortBy === 'name') {
+      return sortTemplatesByAvailability(list, (a, b) => a.name.localeCompare(b.name));
+    }
+    return sortTemplatesByPriceAsc(list, GLOBAL_PLANS);
   }, [unifiedTemplates, dbOccasions, occasionFilter, tierFilter, styleFilter, search, sortBy]);
 
   const toggleWishlist = async (templateId, occasionId) => {
@@ -165,20 +195,20 @@ const ExploreTemplates = () => {
             to="/occasions"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-charcoal hover:text-roseAccent shrink-0"
           >
-            Browse All 39 Occasions <ArrowRight size={14} />
+            Browse All {OCCASIONS_CATALOG.length} Occasions <ArrowRight size={14} />
           </Link>
         </div>
 
         {/* Occasion Collection Filter Tabs */}
         <div className="space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">Occasion Collection</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
             {OCCASION_FILTER_TABS.map((occ) => (
               <button
                 key={occ.slug}
                 type="button"
                 onClick={() => handleOccasionChange(occ.slug)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold transition ${
+                className={`px-4 py-2 rounded-full text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                   occasionFilter === occ.slug
                     ? 'bg-charcoal text-white shadow-sm'
                     : 'bg-white border border-borderWarm text-charcoal hover:border-charcoal'
@@ -193,13 +223,13 @@ const ExploreTemplates = () => {
         {/* Visual Style & Category Pills */}
         <div className="space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">Design Style</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
             {VISUAL_STYLE_FILTERS.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => setStyleFilter(s.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                   styleFilter === s.id
                     ? 'bg-roseAccent text-white shadow-sm'
                     : 'bg-white border border-borderWarm text-charcoal hover:border-charcoal'
@@ -216,7 +246,10 @@ const ExploreTemplates = () => {
           <div className="relative">
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mutedInk" />
             <input
+              id="template-search"
+              name="template-search"
               type="text"
+              aria-label="Search templates"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search templates by name or style..."
@@ -225,8 +258,18 @@ const ExploreTemplates = () => {
           </div>
 
           <select
+            id="template-tier-filter"
+            name="template-tier-filter"
+            aria-label="Filter by plan"
             value={tierFilter}
-            onChange={(e) => setTierFilter(e.target.value)}
+            onChange={(e) => {
+              const nextTier = e.target.value;
+              setTierFilter(nextTier);
+              const next = new URLSearchParams(searchParams);
+              if (nextTier === 'all') next.delete('tier');
+              else next.set('tier', nextTier);
+              setSearchParams(next, { replace: true });
+            }}
             className="px-3.5 py-2.5 rounded-xl border border-borderWarm text-sm bg-white focus:outline-none focus:border-charcoal"
           >
             {TIER_TABS.map((t) => (
@@ -235,12 +278,22 @@ const ExploreTemplates = () => {
           </select>
 
           <select
+            id="template-sort"
+            name="template-sort"
+            aria-label="Sort templates"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            onChange={(e) => {
+              const nextSort = e.target.value;
+              setSortBy(nextSort);
+              const next = new URLSearchParams(searchParams);
+              if (nextSort === 'price-asc') next.delete('sort');
+              else next.set('sort', nextSort);
+              setSearchParams(next, { replace: true });
+            }}
             className="px-3.5 py-2.5 rounded-xl border border-borderWarm text-sm bg-white focus:outline-none focus:border-charcoal"
           >
-            <option value="popular">Featured First</option>
             <option value="price-asc">Price: Low to High</option>
+            <option value="popular">Featured First</option>
             <option value="name">Alphabetical (A–Z)</option>
           </select>
         </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Flame, MailOpen, Heart, Star, Gem, Gift, RotateCcw, MapPin } from 'lucide-react';
 import confetti from 'canvas-confetti';
 

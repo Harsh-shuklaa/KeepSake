@@ -22,14 +22,11 @@ export const assertSurpriseOwnerOrGuest = (surprise, user, guestSessionId) => {
     return { mode: 'user', userId: user.id };
   }
 
-  // Guest-created draft (user_id is null) — require matching stored guestSessionId
-  const storedGuestId = surprise.config?.guestSessionId || null;
+  // Guest-created draft (user_id is null) — require matching stored guestSessionId.
+  // Never allow an arbitrary authenticated user to access/claim an unowned draft without proof.
+  const storedGuestId = surprise.guest_session_id || surprise.config?.guestSessionId || null;
   if (guestSessionId && storedGuestId && storedGuestId === guestSessionId) {
     return { mode: 'guest', guestSessionId };
-  }
-
-  if (user && !storedGuestId) {
-    return { mode: 'user', userId: user.id };
   }
 
   if (!user && !guestSessionId) {

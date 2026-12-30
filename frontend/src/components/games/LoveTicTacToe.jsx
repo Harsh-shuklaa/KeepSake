@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, X, RotateCcw, Swords,  } from 'lucide-react';
+import { Heart, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 const WINNING_COMBINATIONS = [

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -33,7 +33,6 @@ import { getOccasionFallbackImage } from '../lib/occasionCardArtwork';
 
 const LandingPage = () => {
   const [occasions, setOccasions] = useState([]);
-  const [templates, setTemplates] = useState([]);
   const [plans, setPlans] = useState(GLOBAL_PLANS);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [occasionsError, setOccasionsError] = useState('');
@@ -52,12 +51,10 @@ const LandingPage = () => {
           if (active) setOccasionsError(err.message || 'Failed to load occasions');
           return { occasions: [] };
         }),
-      apiRequest('/api/templates?limit=60').catch(() => ({ templates: [] })),
       apiRequest('/api/plans').catch(() => ({ plans: [] })),
-    ]).then(([occRes, tplRes, planRes]) => {
+    ]).then(([occRes, planRes]) => {
       if (!active) return;
       setOccasions(occRes.occasions || []);
-      setTemplates(tplRes.templates || []);
       setPlans(mergeGlobalPlans(planRes.plans || []));
       setLoadingCatalog(false);
     });
@@ -110,9 +107,9 @@ const LandingPage = () => {
           </div>
 
           {loadingCatalog ? (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {[...Array(6)].map((_, i) => (
-                <div key={i} className="h-44 sm:h-80 rounded-2xl bg-stitchSecondary/50 animate-pulse" />
+                <div key={i} className="h-52 sm:h-80 rounded-2xl bg-stitchSecondary/50 animate-pulse" />
               ))}
             </div>
           ) : occasionsError && activeOccasions.length === 0 ? (
@@ -120,7 +117,7 @@ const LandingPage = () => {
               Could not load occasions: {occasionsError}
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {activeOccasions.map((occ) => {
                 const cardImage = getStitchOccasionImage(occ.slug);
                 const fallbackImage = getOccasionFallbackImage(occ);
@@ -134,7 +131,7 @@ const LandingPage = () => {
                   <Link
                     key={occ.id || occ.slug}
                     to={`/occasions/${occ.slug}`}
-                    className="group relative block h-44 sm:h-80 overflow-hidden rounded-2xl bg-charcoal text-white shadow-sm hover:shadow-xl transition-all duration-300"
+                    className="group relative block h-52 sm:h-80 overflow-hidden rounded-2xl bg-charcoal text-white shadow-sm hover:shadow-xl transition-all duration-300 min-w-0"
                   >
                     <img
                       src={cardImage}
@@ -169,7 +166,7 @@ const LandingPage = () => {
               })}
 
               {/* Companion Editorial Card */}
-              <div className="col-span-2 lg:col-span-1 rounded-2xl bg-stitchSecondary p-6 sm:p-8 flex flex-col justify-between gap-5 border border-borderWarm">
+              <div className="col-span-1 min-[420px]:col-span-2 lg:col-span-1 rounded-2xl bg-stitchSecondary p-6 sm:p-8 flex flex-col justify-between gap-5 border border-borderWarm">
                 <div>
                   <span className="text-xs font-semibold uppercase tracking-wider text-mutedInk">
                     Every Story Matters
@@ -178,7 +175,7 @@ const LandingPage = () => {
                     Celebrating something uniquely yours?
                   </h3>
                   <p className="text-sm text-mutedInk mt-2 leading-relaxed">
-                    Browse all 39 occasions or start from any template and tailor the headlines, photos, and letters.
+                    Browse all {OCCASIONS_CATALOG.length} occasions or start from any template and tailor the headlines, photos, and letters.
                   </p>
                 </div>
                 <Link

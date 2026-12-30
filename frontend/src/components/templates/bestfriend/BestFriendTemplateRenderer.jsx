@@ -1,4 +1,3 @@
-import React from 'react';
 import OurCrazyMemoriesTemplate from './OurCrazyMemoriesTemplate';
 import BestieScrapbookTemplate from './BestieScrapbookTemplate';
 import FriendshipQuizTemplate from './FriendshipQuizTemplate';

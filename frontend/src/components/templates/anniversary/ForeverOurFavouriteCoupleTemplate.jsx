@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, Play, Pause, Volume2, Calendar, MailOpen, Sparkles } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';

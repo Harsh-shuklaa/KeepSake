@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { env } from '../config/env.js';
 import { AppError, readJsonBody } from '../lib/errors.js';
-import { supaRest, supaStorageSignUrl, supaStorageUpload } from '../lib/supabaseAdmin.js';
+import { supaRest, supaStorageSignUrlsBatch, supaStorageUpload } from '../lib/supabaseAdmin.js';
 import { requireAuth } from '../middleware/auth.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 import { verifyUnlockToken } from '../lib/passcodeLimiter.js';
@@ -180,55 +180,57 @@ export async function handleResponseRoutes(req, res, url, send) {
     });
   }
 
-  // Sender Dashboard: List Responses for Logged-In User's Surprises
+  // Sender Dashboard: List Responses for Logged-In User's Surprises (Paginated + Batched Signed URLs)
   if (req.method === 'GET' && url === '/api/responses') {
     const user = await requireAuth(req);
+    const sp = new URL(req.url || '/', 'http://localhost').searchParams;
+    const limit = Math.min(Math.max(Number(sp.get('limit') || 50), 1), 100);
+    const offset = Math.max(Number(sp.get('offset') || 0), 0);
+
     const surprises = await supaRest(
       `surprises?user_id=eq.${encodeURIComponent(user.id)}&select=id,slug,title,receiver_name,config,occasion_id`
     );
     const ownedList = Array.isArray(surprises) ? surprises : [];
     if (ownedList.length === 0) {
-      return send(200, { responses: [], unreadCount: 0 });
+      return send(200, { responses: [], unreadCount: 0, limit, offset });
     }
 
     const surpriseMap = new Map(ownedList.map((s) => [s.id, s]));
     const inFilter = ownedList.map((s) => encodeURIComponent(s.id)).join(',');
     const rows = await supaRest(
-      `recipient_responses?surprise_id=in.(${inFilter})&order=created_at.desc&select=id,surprise_id,response_type,reaction,message,voice_storage_path,voice_mime_type,voice_size_bytes,voice_duration_sec,is_read,created_at`,
-      { token: user.accessToken }
+      `recipient_responses?surprise_id=in.(${inFilter})&order=created_at.desc&limit=${limit}&offset=${offset}&select=id,surprise_id,response_type,reaction,message,voice_storage_path,voice_mime_type,voice_size_bytes,voice_duration_sec,is_read,created_at`
     );
 
     const responseRows = Array.isArray(rows) ? rows : [];
-    const enriched = await Promise.all(
-      responseRows.map(async (r) => {
-        const s = surpriseMap.get(r.surprise_id);
-        let voicePlaybackUrl = null;
-        if (r.voice_storage_path) {
-          voicePlaybackUrl = await supaStorageSignUrl('recipient-voice-notes', r.voice_storage_path, 3600).catch(() => null);
-        }
-        return {
-          id: r.id,
-          surpriseId: r.surprise_id,
-          surpriseSlug: s?.slug || s?.id || r.surprise_id,
-          surpriseTitle: s?.title || (s?.receiver_name ? `For ${s.receiver_name}` : 'Untitled Surprise'),
-          receiverName: s?.receiver_name || '',
-          occasion: s?.config?.occasion || 'surprise',
-          responseType: r.response_type,
-          reaction: r.reaction || null,
-          message: r.message || null,
-          hasVoiceNote: Boolean(r.voice_storage_path),
-          voiceMimeType: r.voice_mime_type || null,
-          voiceSizeBytes: r.voice_size_bytes || null,
-          voiceDurationSec: r.voice_duration_sec ?? null,
-          voicePlaybackUrl,
-          isRead: Boolean(r.is_read),
-          createdAt: r.created_at,
-        };
-      })
-    );
+    const voicePaths = responseRows.map((r) => r.voice_storage_path).filter(Boolean);
+    const signedUrlMap = voicePaths.length > 0
+      ? await supaStorageSignUrlsBatch('recipient-voice-notes', voicePaths, 3600)
+      : new Map();
+
+    const enriched = responseRows.map((r) => {
+      const s = surpriseMap.get(r.surprise_id);
+      return {
+        id: r.id,
+        surpriseId: r.surprise_id,
+        surpriseSlug: s?.slug || s?.id || r.surprise_id,
+        surpriseTitle: s?.title || (s?.receiver_name ? `For ${s.receiver_name}` : 'Untitled Surprise'),
+        receiverName: s?.receiver_name || '',
+        occasion: s?.config?.occasion || 'surprise',
+        responseType: r.response_type,
+        reaction: r.reaction || null,
+        message: r.message || null,
+        hasVoiceNote: Boolean(r.voice_storage_path),
+        voiceMimeType: r.voice_mime_type || null,
+        voiceSizeBytes: r.voice_size_bytes || null,
+        voiceDurationSec: r.voice_duration_sec ?? null,
+        voicePlaybackUrl: r.voice_storage_path ? signedUrlMap.get(r.voice_storage_path) || null : null,
+        isRead: Boolean(r.is_read),
+        createdAt: r.created_at,
+      };
+    });
 
     const unreadCount = enriched.filter((item) => !item.isRead).length;
-    return send(200, { responses: enriched, unreadCount });
+    return send(200, { responses: enriched, unreadCount, limit, offset });
   }
 
   // Sender Dashboard: Mark Response Read/Unread (Ownership verified)
@@ -239,15 +241,13 @@ export async function handleResponseRoutes(req, res, url, send) {
     const isRead = body?.isRead !== undefined ? Boolean(body.isRead) : true;
 
     const existingRows = await supaRest(
-      `recipient_responses?id=eq.${encodeURIComponent(responseId)}&select=id,surprise_id`,
-      { token: user.accessToken }
+      `recipient_responses?id=eq.${encodeURIComponent(responseId)}&select=id,surprise_id`
     );
     const existing = existingRows?.[0];
     if (!existing) throw new AppError(404, 'Response not found', 'NOT_FOUND');
 
     const surpriseRows = await supaRest(
-      `surprises?id=eq.${encodeURIComponent(existing.surprise_id)}&select=id,user_id`,
-      { token: user.accessToken }
+      `surprises?id=eq.${encodeURIComponent(existing.surprise_id)}&select=id,user_id`
     );
     const surprise = surpriseRows?.[0];
     if (!surprise || surprise.user_id !== user.id) {
@@ -256,7 +256,6 @@ export async function handleResponseRoutes(req, res, url, send) {
 
     const updated = await supaRest(`recipient_responses?id=eq.${encodeURIComponent(responseId)}`, {
       method: 'PATCH',
-      token: user.accessToken,
       prefer: 'return=representation',
       body: { is_read: isRead, updated_at: new Date().toISOString() },
     });
@@ -280,7 +279,6 @@ export async function handleResponseRoutes(req, res, url, send) {
     const inFilter = ids.map((id) => encodeURIComponent(id)).join(',');
     await supaRest(`recipient_responses?surprise_id=in.(${inFilter})&is_read=eq.false`, {
       method: 'PATCH',
-      token: user.accessToken,
       body: { is_read: true, updated_at: new Date().toISOString() },
     });
 

@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Dice5, User, Cpu } from 'lucide-react';
 import { valentineData } from '../../data/valentineData';

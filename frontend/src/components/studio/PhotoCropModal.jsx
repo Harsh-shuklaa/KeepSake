@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, ZoomIn, ZoomOut, RotateCcw, RotateCw, Check, Move, Crop } from 'lucide-react';
 import {
   ASPECT_RATIO_PRESETS,
@@ -172,6 +172,11 @@ const PhotoCropModal = ({
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
+                onWheel={(e) => {
+                  e.preventDefault();
+                  const delta = e.deltaY < 0 ? 0.1 : -0.1;
+                  handleZoomChange(crop.zoom + delta);
+                }}
                 style={{
                   aspectRatio: `${activeRatio}`,
                   width: activeRatio >= 1 ? '100%' : 'auto',
@@ -197,8 +202,8 @@ const PhotoCropModal = ({
                   ))}
                 </div>
               </div>
-              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-black/60 text-white text-[10px] font-medium flex items-center gap-1">
-                <Move size={11} /> Drag image to reposition
+              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-black/60 text-white text-[10px] font-medium flex items-center gap-1 whitespace-nowrap">
+                <Move size={11} /> Drag to pan · Scroll to zoom
               </div>
             </div>
 
@@ -362,9 +367,14 @@ const PhotoCropModal = ({
 
             {/* Optional Caption */}
             <div className="space-y-1">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">
-                Photo Caption (Optional)
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">
+                  Photo Caption (Optional)
+                </label>
+                <span className="text-[10px] text-mutedInk tabular-nums">
+                  {caption.length}/120
+                </span>
+              </div>
               <input
                 type="text"
                 value={caption}

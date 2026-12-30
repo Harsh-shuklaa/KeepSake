@@ -1,15 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Brain, RotateCcw, User, Cpu, Gift } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 const PHOTO_PAIRS = [
-  '/photos/1st date/WhatsApp Image 2026-12-18 at 14.01.40.jpeg',
-  '/photos/1st date/WhatsApp Image 2026-12-18 at 14.01.37 (1).jpeg',
-  '/photos/1st date/WhatsApp Image 2026-12-18 at 14.01.39 (1).jpeg',
-  '/photos/2nd date/WhatsApp Image 2026-12-18 at 14.02.21 (1).jpeg',
-  '/photos/2nd date/WhatsApp Image 2026-12-18 at 14.02.23 (2).jpeg',
-  '/photos/2nd date/WhatsApp Image 2026-12-18 at 14.02.23 (3).jpeg',
+  '/images/nocturnal/cake-hero.jpg',
+  '/images/nocturnal/gallery-1.jpg',
+  '/images/nocturnal/gallery-2.jpg',
+  '/images/nocturnal/gallery-3.jpg',
+  '/images/anniversary-149/chapter-1.jpg',
+  '/images/anniversary-149/chapter-2.jpg',
 ];
 
 const LoveMemoryGame = () => {

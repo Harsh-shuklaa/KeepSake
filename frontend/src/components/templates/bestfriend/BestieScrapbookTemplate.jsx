@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { BookOpen, Clock, Camera, Sparkles } from 'lucide-react';
 import { resolveBirthdayPhotos, PhotoLightbox, WashiTape, DoodleStar } from '../birthday/birthdayShared';

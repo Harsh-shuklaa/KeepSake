@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Heart, Film, Bookmark, ChevronRight, ChevronLeft, Eye } from 'lucide-react';
 import { ORIGINAL_ART_PHOTOS } from '../../lib/aestheticTemplates';

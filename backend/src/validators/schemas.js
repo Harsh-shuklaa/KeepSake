@@ -65,7 +65,7 @@ const sanitizeValue = (val, depth = 0) => {
   return null;
 };
 
-const sanitizeContentObject = (raw) => {
+export const sanitizeContentObject = (raw) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   return sanitizeValue(raw, 0);
 };

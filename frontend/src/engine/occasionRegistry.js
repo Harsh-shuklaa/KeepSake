@@ -1,4 +1,5 @@
 import { ALL_REGISTERED_TEMPLATES } from './templateRegistry';
+import { sortTemplatesByPriceAsc } from '../lib/pricing';
 
 export const DISCOVERY_CATEGORIES = [
   { id: 'all', label: 'All Categories' },
@@ -619,7 +620,8 @@ export function resolveOccasion(slugOrId, dbOccasion = null) {
 }
 
 export function getTemplatesForOccasion(occasionSlug) {
-  return ALL_REGISTERED_TEMPLATES.filter(
-    (t) => t.occasionSlug === occasionSlug && t.isActive
+  const list = ALL_REGISTERED_TEMPLATES.filter(
+    (t) => t.occasionSlug === occasionSlug && t.isPublished !== false
   );
+  return sortTemplatesByPriceAsc(list);
 }

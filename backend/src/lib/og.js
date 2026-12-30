@@ -521,13 +521,19 @@ function blendPixel(buf, offset, r, g, b, alpha) {
 }
 
 /**
- * Generates a valid 1200x630 PNG branded fallback image for social crawlers
- * (WhatsApp/Facebook/LinkedIn require PNG/JPEG rather than SVG).
+ * Generates (and caches per occasion) a valid 1200x630 PNG branded fallback image
+ * for social crawlers (WhatsApp/Facebook/LinkedIn require PNG/JPEG rather than SVG).
+ * Caching avoids running expensive synchronous zlib.deflateSync on every request.
  */
+const fallbackOgPngCache = new Map();
+
 export function renderFallbackOgPng({ occasion = 'default' } = {}) {
+  const occKey = normalizeOccasionKey(occasion);
+  if (fallbackOgPngCache.has(occKey)) {
+    return fallbackOgPngCache.get(occKey);
+  }
   const W = OG_IMAGE_WIDTH;
   const H = OG_IMAGE_HEIGHT;
-  const occKey = normalizeOccasionKey(occasion);
   const palette = OCCASION_PALETTES[occKey] || OCCASION_PALETTES.default;
   const [sr, sg, sb] = palette.start;
   const [er, eg, eb] = palette.end;
@@ -619,10 +625,12 @@ export function renderFallbackOgPng({ occasion = 'default' } = {}) {
 
   const idat = zlib.deflateSync(raw, { level: 6 });
 
-  return Buffer.concat([
+  const png = Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     pngChunk('IHDR', ihdr),
     pngChunk('IDAT', idat),
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
+  fallbackOgPngCache.set(occKey, png);
+  return png;
 }

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Music,
   Play,
@@ -440,6 +440,12 @@ const MusicSelector = ({
             <p className="text-xs font-semibold text-charcoal">Built-in Music Library</p>
             {loadingCatalog && <span className="text-[10px] text-mutedInk">Loading library...</span>}
           </div>
+
+          {!loadingCatalog && catalogTracks.every((t) => !t.isActive) && (
+            <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed">
+              <strong>Heads up:</strong> Our built-in licensed soundtrack library is being updated right now. Upload your own <strong>.mp3 file above</strong> to guarantee music plays in your published gift.
+            </div>
+          )}
 
           {/* Occasion Filter */}
           <div className="flex flex-wrap gap-1.5">

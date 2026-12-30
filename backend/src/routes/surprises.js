@@ -1,7 +1,8 @@
 import crypto from 'crypto';
 import { env } from '../config/env.js';
+import { normalizePlanId } from '../config/pricing.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
-import { supaRest } from '../lib/supabaseAdmin.js';
+import { supaRest, supaStorageDelete } from '../lib/supabaseAdmin.js';
 import { assertSurpriseOwnerOrGuest, extractGuestSessionId } from '../lib/surpriseAccess.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../lib/passcodeLimiter.js';
 import {
   hashPassword,
+  sanitizeContentObject,
   verifyPassword,
   validateSurprisePayload,
 } from '../validators/schemas.js';
@@ -95,7 +97,79 @@ export const generatePublicPublishSlug = async ({
   return `${base}-${Date.now().toString(36)}`;
 };
 
-const sanitizePublicSurprise = (row) => ({
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.trim()) ? val.trim() : null);
+
+const isPrivateOrLocalHost = (hostname) => {
+  const h = String(hostname || '').toLowerCase();
+  return (
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h === '::1' ||
+    h === '0.0.0.0' ||
+    h.startsWith('10.') ||
+    h.startsWith('192.168.') ||
+    h.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
+    h.endsWith('.local') ||
+    h.endsWith('.internal')
+  );
+};
+
+const isAllowedPhotoDownloadUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  if (isPrivateOrLocalHost(parsed.hostname)) return false;
+
+  if (env.supabaseUrl) {
+    try {
+      const supaOrigin = new URL(env.supabaseUrl).origin;
+      return parsed.origin === supaOrigin && parsed.pathname.startsWith('/storage/v1/object/');
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
+
+const validatePhotoUrls = (photos) => {
+  for (let i = 0; i < photos.length; i++) {
+    const p = photos[i];
+    const candidate = typeof p === 'string' ? p : p?.url || p?.src || '';
+    if (!candidate) continue;
+    let parsed;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      throw new AppError(400, `Invalid photo URL at index ${i}`, 'VALIDATION_ERROR');
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new AppError(400, `Unsupported photo URL protocol at index ${i}`, 'VALIDATION_ERROR');
+    }
+  }
+};
+
+export const sanitizePublicConfig = (config) => {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) return {};
+  const clean = { ...config };
+  delete clean.guestSessionId;
+  delete clean.guest_session_id;
+  delete clean.guestToken;
+  delete clean.unlockToken;
+  delete clean.password;
+  delete clean.passwordHash;
+  delete clean.password_hash;
+  delete clean.pin;
+  return clean;
+};
+
+export const sanitizePublicSurprise = (row) => ({
   id: row.id,
   slug: row.slug || row.id,
   senderName: row.sender_name,
@@ -103,7 +177,7 @@ const sanitizePublicSurprise = (row) => ({
   title: row.title,
   letter: row.letter || [],
   photos: row.photos || [],
-  config: row.config || {},
+  config: sanitizePublicConfig(row.config),
   occasionId: row.occasion_id,
   templateId: row.template_id,
   planId: row.plan_id,
@@ -120,11 +194,20 @@ export async function handleSurpriseRoutes(req, res, url, send) {
     const guestSessionId = extractGuestSessionId(req, body);
     const validated = validateSurprisePayload(body);
 
-    if (validated.customSlug) {
-      const plans = await supaRest(`plans?id=eq.${encodeURIComponent(validated.planId)}&select=allow_custom_slug`).catch(() => []);
-      if (plans?.[0] && !plans[0].allow_custom_slug) {
-        throw new AppError(403, 'Custom URL slugs require Classic/Silver plan or higher', 'PLAN_RESTRICTION');
-      }
+    const normalizedPlanId = normalizePlanId(validated.planId, { strict: true });
+    validated.planId = normalizedPlanId;
+    if (Array.isArray(validated.photos) && validated.photos.length > 0) {
+      validatePhotoUrls(validated.photos);
+    }
+
+    const plans = await supaRest(`plans?id=eq.${encodeURIComponent(validated.planId)}&select=allow_custom_slug,max_photos`).catch(() => []);
+    const plan = plans?.[0] || null;
+    if (plan && Array.isArray(validated.photos) && validated.photos.length > plan.max_photos) {
+      throw new AppError(400, `Your plan allows up to ${plan.max_photos} photos`, 'PHOTO_LIMIT_EXCEEDED');
+    }
+
+    if (validated.customSlug && plan && !plan.allow_custom_slug) {
+      throw new AppError(403, 'Custom URL slugs require Classic/Silver plan or higher', 'PLAN_RESTRICTION');
     }
 
     const slug = await generateUniqueSlug(validated.senderName, validated.receiverName, validated.customSlug);
@@ -189,14 +272,17 @@ export async function handleSurpriseRoutes(req, res, url, send) {
     return send(201, { surprise: sanitizePublicSurprise(created[0]) });
   }
 
-  // List Logged-In User's Surprises
+  // List Logged-In User's Surprises (Paginated)
   if (req.method === 'GET' && url === '/api/surprises/my') {
     const user = await requireAuth(req);
+    const sp = new URL(req.url || '/', 'http://localhost').searchParams;
+    const limit = Math.min(Math.max(Number(sp.get('limit') || 50), 1), 100);
+    const offset = Math.max(Number(sp.get('offset') || 0), 0);
     const rows = await supaRest(
-      `surprises?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&select=*`,
+      `surprises?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&limit=${limit}&offset=${offset}&select=*`,
       { token: user.accessToken }
     );
-    return send(200, { surprises: (rows || []).map(sanitizePublicSurprise) });
+    return send(200, { surprises: (rows || []).map(sanitizePublicSurprise), limit, offset });
   }
 
   // Get Single Owned Surprise for Editing (Owner or Guest Session)
@@ -291,11 +377,32 @@ export async function handleSurpriseRoutes(req, res, url, send) {
     if (!existing) throw new AppError(404, 'Surprise not found', 'NOT_FOUND');
     if (existing.user_id !== user.id) throw new AppError(403, 'Forbidden', 'FORBIDDEN');
 
+    // Best-effort cleanup of storage assets linked to this surprise before deleting DB row
+    const linkedAssets = await supaRest(
+      `surprise_assets?surprise_id=eq.${encodeURIComponent(id)}&select=id,bucket,object_path`
+    ).catch(() => []);
+
     await supaRest(`surprises?id=eq.${encodeURIComponent(id)}`, {
       method: 'DELETE',
       token: user.accessToken,
     });
-    return send(200, { deleted: true, id });
+
+    if (Array.isArray(linkedAssets) && linkedAssets.length > 0) {
+      await Promise.allSettled(
+        linkedAssets.map(async (asset) => {
+          if (asset?.bucket && asset?.object_path) {
+            await supaStorageDelete(asset.bucket, asset.object_path).catch(() => {});
+          }
+          if (asset?.id) {
+            await supaRest(`surprise_assets?id=eq.${encodeURIComponent(asset.id)}`, {
+              method: 'DELETE',
+            }).catch(() => {});
+          }
+        })
+      );
+    }
+
+    return send(200, { deleted: true, id, cleanedAssets: Array.isArray(linkedAssets) ? linkedAssets.length : 0 });
   }
 
   // Update Surprise (Plan, ownership or guest session, and atomic edit limit enforced)
@@ -329,87 +436,60 @@ export async function handleSurpriseRoutes(req, res, url, send) {
       throw new AppError(400, `Your plan allows up to ${plan.max_photos} photos`, 'PHOTO_LIMIT_EXCEEDED');
     }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const toUuidOrNull = (val) => (typeof val === 'string' && UUID_REGEX.test(val.trim()) ? val.trim() : null);
-
-const isPrivateOrLocalHost = (hostname) => {
-  const h = String(hostname || '').toLowerCase();
-  return (
-    h === 'localhost' ||
-    h === '127.0.0.1' ||
-    h === '::1' ||
-    h === '0.0.0.0' ||
-    h.startsWith('10.') ||
-    h.startsWith('192.168.') ||
-    h.startsWith('169.254.') ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
-    h.endsWith('.local') ||
-    h.endsWith('.internal')
-  );
-};
-
-const isAllowedPhotoDownloadUrl = (rawUrl) => {
-  if (!rawUrl || typeof rawUrl !== 'string') return false;
-  let parsed;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    return false;
-  }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-  if (isPrivateOrLocalHost(parsed.hostname)) return false;
-
-  // Strictly restrict server-side proxy downloads to configured Supabase Storage origin
-  if (env.supabaseUrl) {
-    try {
-      const supaOrigin = new URL(env.supabaseUrl).origin;
-      return parsed.origin === supaOrigin && parsed.pathname.startsWith('/storage/v1/object/');
-    } catch {
-      return false;
+    // Lock purchased template and plan after payment to prevent unpaid tier upgrades
+    if (existing.is_paid) {
+      const requestedTemplateId =
+        body.templateId !== undefined ? toUuidOrNull(body.templateId) : undefined;
+      if (
+        requestedTemplateId !== undefined &&
+        String(requestedTemplateId || '') !== String(existing.template_id || '')
+      ) {
+        throw new AppError(
+          403,
+          'Template cannot be changed after payment has been completed',
+          'TEMPLATE_LOCKED'
+        );
+      }
+      const existingSlug = String(existing.config?.templateSlug || existing.config?.templateLayout || '');
+      const incomingSlug =
+        body.config && typeof body.config === 'object'
+          ? body.config.templateSlug ?? body.config.templateLayout
+          : body.templateSlug;
+      if (incomingSlug !== undefined && String(incomingSlug || '') !== existingSlug && existingSlug) {
+        throw new AppError(
+          403,
+          'Template cannot be changed after payment has been completed',
+          'TEMPLATE_LOCKED'
+        );
+      }
     }
-  }
-  return false;
-};
-
-const validatePhotoUrls = (photos) => {
-  for (let i = 0; i < photos.length; i++) {
-    const p = photos[i];
-    const candidate = typeof p === 'string' ? p : p?.url || p?.src || '';
-    if (!candidate) continue;
-    let parsed;
-    try {
-      parsed = new URL(candidate);
-    } catch {
-      throw new AppError(400, `Invalid photo URL at index ${i}`, 'VALIDATION_ERROR');
-    }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      throw new AppError(400, `Unsupported photo URL protocol at index ${i}`, 'VALIDATION_ERROR');
-    }
-  }
-};
 
     const updates = {
       updated_at: new Date().toISOString(),
     };
-    if (body.senderName !== undefined) updates.sender_name = String(body.senderName).slice(0, 80);
-    if (body.receiverName !== undefined) updates.receiver_name = String(body.receiverName).slice(0, 80);
-    if (body.title !== undefined) updates.title = String(body.title).slice(0, 150);
+    if (body.senderName !== undefined) updates.sender_name = sanitizeText(String(body.senderName)).slice(0, 80);
+    if (body.receiverName !== undefined) updates.receiver_name = sanitizeText(String(body.receiverName)).slice(0, 80);
+    if (body.title !== undefined) updates.title = sanitizeText(String(body.title)).slice(0, 150);
     if (body.occasionId !== undefined) updates.occasion_id = toUuidOrNull(body.occasionId);
-    if (body.templateId !== undefined) updates.template_id = toUuidOrNull(body.templateId);
-    if (!existing.is_paid && body.planId !== undefined) updates.plan_id = body.planId;
+    if (!existing.is_paid && body.templateId !== undefined) updates.template_id = toUuidOrNull(body.templateId);
+    if (!existing.is_paid && body.planId !== undefined) updates.plan_id = normalizePlanId(body.planId, { strict: true });
     if (body.publishAt !== undefined) updates.publish_at = body.publishAt || null;
     // Never allow content edits on a paid surprise to reset/extend expires_at
     if (!existing.is_paid && body.expiresAt !== undefined) {
       updates.expires_at = body.expiresAt || null;
     }
-    if (Array.isArray(body.letter)) updates.letter = body.letter;
+    if (Array.isArray(body.letter)) updates.letter = body.letter.map((l) => sanitizeText(String(l))).filter(Boolean);
     if (Array.isArray(body.photos)) {
       validatePhotoUrls(body.photos);
       updates.photos = body.photos;
     }
     if (body.config && typeof body.config === 'object') {
+      const sanitizedCfg = sanitizeContentObject(body.config);
       updates.config = {
-        ...body.config,
+        ...sanitizedCfg,
+        ...(existing.is_paid && existing.config?.templateSlug
+          ? { templateSlug: existing.config.templateSlug }
+          : {}),
         ...(existing.config?.guestSessionId ? { guestSessionId: existing.config.guestSessionId } : {}),
       };
     } else if (Array.isArray(body.sections) || body.theme || body.musicPreference !== undefined || body.musicUrl !== undefined) {
@@ -417,10 +497,10 @@ const validatePhotoUrls = (photos) => {
         ...(existing.config || {}),
         ...(body.senderName !== undefined ? { senderName: updates.sender_name } : {}),
         ...(body.receiverName !== undefined ? { receiverName: updates.receiver_name } : {}),
-        ...(body.occasion !== undefined ? { occasion: body.occasion } : {}),
-        ...(body.theme !== undefined ? { theme: body.theme } : {}),
-        ...(body.musicPreference !== undefined ? { musicPreference: body.musicPreference } : {}),
-        ...(body.musicUrl !== undefined ? { musicUrl: body.musicUrl } : {}),
+        ...(body.occasion !== undefined ? { occasion: sanitizeText(String(body.occasion)) } : {}),
+        ...(body.theme !== undefined ? { theme: sanitizeText(String(body.theme)) } : {}),
+        ...(body.musicPreference !== undefined ? { musicPreference: sanitizeText(String(body.musicPreference)) } : {}),
+        ...(body.musicUrl !== undefined ? { musicUrl: sanitizeText(String(body.musicUrl)) } : {}),
         ...(body.relationshipStartDate !== undefined ? { relationshipStartDate: body.relationshipStartDate } : {}),
         ...(Array.isArray(body.sections) ? { sections: body.sections } : {}),
       };
@@ -571,7 +651,8 @@ const validatePhotoUrls = (photos) => {
       body.config && typeof body.config === 'object'
         ? {
             ...(surprise.config || {}),
-            ...body.config,
+            ...sanitizeContentObject(body.config),
+            ...(surprise.config?.templateSlug ? { templateSlug: surprise.config.templateSlug } : {}),
             ...(surprise.config?.guestSessionId ? { guestSessionId: surprise.config.guestSessionId } : {}),
           }
         : surprise.config || {};
@@ -597,8 +678,7 @@ const validatePhotoUrls = (photos) => {
       ...(body.receiverName !== undefined ? { receiver_name: finalReceiver } : {}),
       ...(body.title !== undefined ? { title: sanitizeText(body.title).slice(0, 150) } : {}),
       ...(body.occasionId !== undefined ? { occasion_id: toUuidOrNullPub(body.occasionId) } : {}),
-      ...(body.templateId !== undefined ? { template_id: toUuidOrNullPub(body.templateId) } : {}),
-      ...(Array.isArray(body.letter) ? { letter: body.letter } : {}),
+      ...(Array.isArray(body.letter) ? { letter: body.letter.map((l) => sanitizeText(String(l))).filter(Boolean) } : {}),
       ...(Array.isArray(body.photos) ? { photos: body.photos } : {}),
       ...(body.config && typeof body.config === 'object' ? { config: mergedConfig } : {}),
       ...(body.publishAt !== undefined ? { publish_at: body.publishAt || null } : {}),

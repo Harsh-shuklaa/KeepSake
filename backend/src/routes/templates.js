@@ -6,6 +6,8 @@ import {
   CANONICAL_PLAN_IDS,
   normalizePlanId,
   getTemplatePlanAvailability,
+  isTemplateAvailable,
+  sortTemplatesByAvailabilityAndPrice,
 } from '../config/pricing.js';
 import { getAllCatalogTemplates } from '../lib/templateCatalog.js';
 
@@ -13,6 +15,7 @@ const ALL_FALLBACK_TEMPLATES = getAllCatalogTemplates();
 
 const withGlobalPricing = (tpl) => {
   const availability = getTemplatePlanAvailability(tpl);
+  const available = isTemplateAvailable(tpl);
   return {
     ...tpl,
     price_paise: availability.startingPricePaise,
@@ -20,9 +23,11 @@ const withGlobalPricing = (tpl) => {
     starting_price_inr: availability.startingPriceInr,
     available_plans: availability.availablePlans,
     min_plan: availability.minPlanId,
-    availability_label: availability.availabilityLabel,
-    badge_label: availability.badgeLabel,
-    is_premium: false,
+    availability_label: available ? availability.availabilityLabel : 'Coming Soon',
+    badge_label: available ? availability.badgeLabel : 'Coming Soon',
+    availability_status: available ? 'available' : 'coming_soon',
+    is_available: available,
+    is_premium: availability.startingPricePaise > 9900,
   };
 };
 
@@ -63,9 +68,13 @@ const validateTemplateBody = (body, { isCreate = true } = {}) => {
     const tier = normalizePlanId(String(body.tier).toLowerCase());
     record.tier = tier;
   }
-  // Global pricing rule: individual templates never carry arbitrary prices
-  record.price_paise = STARTING_PRICE_PAISE;
-  record.is_premium = false;
+  // Global pricing rule: standard templates start at ₹49; preserve signature edition prices (> ₹99)
+  const rawPricePaise = Number(body.price_paise ?? body.pricePaise ?? 0);
+  const isSignaturePrice = Number.isInteger(rawPricePaise) && rawPricePaise > 9900;
+  if (isCreate || body.price_paise !== undefined || body.pricePaise !== undefined) {
+    record.price_paise = isSignaturePrice ? rawPricePaise : STARTING_PRICE_PAISE;
+    record.is_premium = isSignaturePrice;
+  }
   if (body.theme !== undefined) record.theme = sanitizeText(body.theme) || 'minimal';
   if (body.layoutConfiguration !== undefined || body.layout_configuration !== undefined) {
     record.layout_configuration = body.layoutConfiguration ?? body.layout_configuration;
@@ -95,6 +104,13 @@ const validateTemplateBody = (body, { isCreate = true } = {}) => {
   return record;
 };
 
+const sanitizeSearchTerm = (raw) =>
+  String(raw || '')
+    .replace(/[,()*\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+
 export async function handleTemplateRoutes(req, res, url, query, send) {
   // --------------------------------------------------------------------------
   // PUBLIC MARKETPLACE APIS
@@ -105,12 +121,12 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
     const priceType = query.get('priceType'); // free | paid
     const occasionId = query.get('occasionId');
     const featured = query.get('featured');
-    const search = query.get('search')?.trim();
+    const search = sanitizeSearchTerm(query.get('search'));
     const sort = query.get('sort') || 'order'; // order | popular | newest | price-asc
     const limit = Math.min(Number(query.get('limit') || 100), 200);
     const offset = Math.max(Number(query.get('offset') || 0), 0);
 
-    const filters = ['is_published=eq.true', 'is_active=eq.true'];
+    const filters = ['is_published=eq.true'];
     if (tier && tier !== 'all') filters.push(`tier=eq.${encodeURIComponent(tier)}`);
     if (priceType === 'free') filters.push('price_paise=eq.0');
     if (priceType === 'paid') filters.push('price_paise=gt.0');
@@ -142,7 +158,7 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
     const taggedDbRows = (dbRows || []).map((r) => ({ ...r, _source: 'database' }));
     const seenSlugs = new Set(taggedDbRows.map((r) => r.slug));
     const filteredExtension = ALL_FALLBACK_TEMPLATES.filter((t) => {
-      if (t.is_active === false || t.is_published === false) return false;
+      if (t.is_published === false) return false;
       if (seenSlugs.has(t.slug)) return false;
       if (tier && tier !== 'all' && t.tier !== tier) return false;
       if (priceType === 'free' && t.price_paise !== 0) return false;
@@ -161,7 +177,21 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
       merged = merged.filter((t) => (t.layout_configuration?.styleTags || []).includes(style));
     }
     if (sort === 'popular') {
-      merged.sort((a, b) => (b.popularity_score || 0) - (a.popularity_score || 0));
+      merged.sort((a, b) => {
+        const availA = isTemplateAvailable(a);
+        const availB = isTemplateAvailable(b);
+        if (availA !== availB) return availA ? -1 : 1;
+        return (b.popularity_score || 0) - (a.popularity_score || 0);
+      });
+    } else if (sort === 'newest') {
+      merged.sort((a, b) => {
+        const availA = isTemplateAvailable(a);
+        const availB = isTemplateAvailable(b);
+        if (availA !== availB) return availA ? -1 : 1;
+        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      });
+    } else {
+      merged = sortTemplatesByAvailabilityAndPrice(merged);
     }
 
     const dataSource = !dbAvailable
@@ -188,20 +218,42 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
   if (req.method === 'GET' && /^\/api\/templates\/[^/]+$/.test(url)) {
     const slug = url.split('/').pop();
     let dbAvailable = true;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
+    const filter = isUuid
+      ? `or=(slug.eq.${encodeURIComponent(slug)},id.eq.${encodeURIComponent(slug)})`
+      : `slug=eq.${encodeURIComponent(slug)}`;
     const rows = await supaRest(
-      `templates?or=(slug.eq.${encodeURIComponent(slug)},id.eq.${encodeURIComponent(slug)})&is_published=eq.true&is_active=eq.true&select=*`
+      `templates?${filter}&is_published=eq.true&is_active=eq.true&select=*`
     ).catch((err) => {
       dbAvailable = false;
       console.warn(`[CATALOG_FALLBACK] GET /api/templates/${slug} fell back due to DB error: ${err?.message || 'unknown'}`);
       return [];
     });
     const isFromDb = Boolean(rows?.[0]);
-    const template =
-      (isFromDb ? { ...rows[0], _source: 'database' } : null) ||
-      (() => {
-        const fb = ALL_FALLBACK_TEMPLATES.find((t) => t.slug === slug || t.id === slug);
-        return fb ? { ...fb, _source: 'fallback' } : null;
-      })();
+    const fallbackMatch = ALL_FALLBACK_TEMPLATES.find(
+      (t) => t.slug === (rows?.[0]?.slug || slug) || t.id === slug
+    );
+    let template = null;
+    if (isFromDb) {
+      const dbRow = rows[0];
+      const mergedCustomOpts =
+        Array.isArray(dbRow.customization_options?.fields)
+          ? dbRow.customization_options
+          : {
+              ...(fallbackMatch?.customization_options || {}),
+              ...(dbRow.customization_options || {}),
+              ...(Array.isArray(fallbackMatch?.customization_options?.fields)
+                ? { fields: fallbackMatch.customization_options.fields }
+                : {}),
+            };
+      template = {
+        ...dbRow,
+        customization_options: mergedCustomOpts,
+        _source: 'database',
+      };
+    } else if (fallbackMatch) {
+      template = { ...fallbackMatch, _source: 'fallback' };
+    }
     if (!template) throw new AppError(404, 'Template not found', 'NOT_FOUND');
 
     let occasion = null;
