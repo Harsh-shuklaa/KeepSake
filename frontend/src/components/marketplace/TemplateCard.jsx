@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom';
 import { Heart, Eye, Wand2, Sparkles, Clock, Check, Camera, Music, Crown } from 'lucide-react';
 import UniversalTemplateRenderer from '../../engine/UniversalTemplateRenderer';
 import { validateTemplateDefinition } from '../../engine/templateRegistry';
-import { GLOBAL_PLANS, getPlanById, getTemplatePlanAvailability } from '../../lib/pricing';
+import {
+  GLOBAL_PLANS,
+  getPlanById,
+  getTemplatePlanAvailability,
+  isTemplateAvailable,
+} from '../../lib/pricing';
 
 const TIER_BADGES = {
   basic: 'bg-stone-100 text-charcoal',
@@ -28,7 +33,7 @@ const TemplateCard = ({
 }) => {
   const [imgError, setImgError] = useState(false);
   const validation = validateTemplateDefinition(template);
-  const isAvailable = template.isActive !== false && validation.valid;
+  const isAvailable = isTemplateAvailable(template) && validation.valid;
   const availability = getTemplatePlanAvailability(template.raw || template);
   const tier = availability.minPlanId;
   const priceInr = availability.startingPriceInr;
@@ -48,10 +53,12 @@ const TemplateCard = ({
     : [];
 
   return (
-    <div className={`overflow-hidden flex flex-col transition-all duration-200 group bg-white rounded-2xl border shadow-[0_2px_12px_rgba(37,34,31,0.04)] hover:shadow-[0_12px_32px_rgba(37,34,31,0.08)] hover:-translate-y-0.5 ${
-      isSignature
-        ? 'border-[#C6A46D] ring-1 ring-[#C6A46D]/30 hover:border-[#9E7B42]'
-        : 'border-borderWarm hover:border-charcoal'
+    <div className={`overflow-hidden flex flex-col transition-all duration-200 group bg-white rounded-2xl border shadow-[0_2px_12px_rgba(37,34,31,0.04)] ${
+      !isAvailable
+        ? 'border-borderWarm/80 opacity-90'
+        : isSignature
+        ? 'border-[#C6A46D] ring-1 ring-[#C6A46D]/30 hover:border-[#9E7B42] hover:shadow-[0_12px_32px_rgba(37,34,31,0.08)] hover:-translate-y-0.5'
+        : 'border-borderWarm hover:border-charcoal hover:shadow-[0_12px_32px_rgba(37,34,31,0.08)] hover:-translate-y-0.5'
     }`}>
       {/* Actual Template Visual Preview */}
       <div className="h-60 relative overflow-hidden bg-canvas">
@@ -84,7 +91,7 @@ const TemplateCard = ({
           </span>
 
           <div className="flex items-center gap-1.5">
-            {onToggleFavorite && (
+            {isAvailable && onToggleFavorite && (
               <button
                 type="button"
                 onClick={onToggleFavorite}
@@ -95,17 +102,23 @@ const TemplateCard = ({
                 <Heart size={13} className={isFavorite ? 'fill-roseAccent text-roseAccent' : 'text-charcoal'} />
               </button>
             )}
-            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shadow-sm ${
-              isSignature
-                ? 'bg-gradient-to-r from-[#25221F] to-[#3A3027] text-[#F2CA50] border-[#C6A46D]'
-                : tier === 'ultimate'
-                ? 'bg-charcoal text-[#D4AF37] border-charcoal'
-                : tier === 'premium'
-                ? 'bg-lavenderSoft text-lavenderAccent border-lavenderAccent/30'
-                : 'bg-white/95 border-borderWarm text-charcoal'
-            }`}>
-              {tierPricePill}
-            </span>
+            {isAvailable ? (
+              <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shadow-sm ${
+                isSignature
+                  ? 'bg-gradient-to-r from-[#25221F] to-[#3A3027] text-[#F2CA50] border-[#C6A46D]'
+                  : tier === 'ultimate'
+                  ? 'bg-charcoal text-[#D4AF37] border-charcoal'
+                  : tier === 'premium'
+                  ? 'bg-lavenderSoft text-lavenderAccent border-lavenderAccent/30'
+                  : 'bg-white/95 border-borderWarm text-charcoal'
+              }`}>
+                {tierPricePill}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-stone-900/90 text-white border border-stone-800 shadow-sm">
+                <Clock size={11} aria-hidden="true" /> Coming Soon
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -125,7 +138,9 @@ const TemplateCard = ({
           </div>
 
           <h3 className="font-serif text-xl font-semibold text-charcoal mt-1">{template.name}</h3>
-          <p className="text-[11px] font-medium text-mutedInk mt-0.5">{availability.availabilityLabel}</p>
+          <p className="text-[11px] font-medium text-mutedInk mt-0.5">
+            {isAvailable ? availability.availabilityLabel : 'Coming Soon'}
+          </p>
           <p className="text-xs text-mutedInk mt-1.5 line-clamp-2 leading-relaxed">{template.description}</p>
 
           {/* Key Tier Capabilities */}
@@ -175,7 +190,10 @@ const TemplateCard = ({
             </Link>
           </div>
         ) : (
-          <div className="py-2.5 px-3 rounded-xl bg-stone-100 text-mutedInk text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5">
+          <div
+            aria-disabled="true"
+            className="py-2.5 px-3 rounded-xl bg-stone-100 text-mutedInk text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5 cursor-not-allowed select-none"
+          >
             <Clock size={13} /> Coming Soon
           </div>
         )}

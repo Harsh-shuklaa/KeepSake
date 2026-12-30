@@ -7,13 +7,12 @@ export default function CouponStep({
   giftTitle,
   receiverName,
   occasionLabel,
+  templateName = '',
   coverImage,
-  plan,
   grossAmountPaise,
   discountPaise,
   finalAmountPaise,
   appliedCoupon,
-  isSignaturePrice,
   validating,
   couponError,
   onApplyCoupon,
@@ -35,7 +34,7 @@ export default function CouponStep({
       <div className="text-center max-w-2xl mx-auto">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-stitchSecondary px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-charcoal">
           <Tag size={12} aria-hidden="true" />
-          Step 03 · Coupon &amp; Review
+          Step 02 · Coupon &amp; Review
         </span>
         <h1 className="font-serif text-3xl sm:text-4xl font-medium text-charcoal mt-2.5">
           Review Your Order
@@ -66,7 +65,7 @@ export default function CouponStep({
                     {appliedCoupon.code} applied!
                   </p>
                   <p className="text-xs text-emerald-800">
-                    You saved {formatInr(discountPaise)} on your {plan?.name} Keepsake.
+                    You saved {formatInr(discountPaise)} on {templateName || 'your Keepsake'}.
                   </p>
                 </div>
               </div>
@@ -116,8 +115,8 @@ export default function CouponStep({
           )}
 
           <p className="text-xs text-mutedInk leading-relaxed pt-2 border-t border-borderWarm">
-            No coupon? No problem — you can continue straight to secure checkout with your{' '}
-            <strong className="text-charcoal">{plan?.name}</strong> plan.
+            No coupon? No problem — continue straight to secure checkout for{' '}
+            <strong className="text-charcoal">{formatInr(finalAmountPaise)}</strong>.
           </p>
         </div>
 
@@ -127,13 +126,12 @@ export default function CouponStep({
             giftTitle={giftTitle}
             receiverName={receiverName}
             occasionLabel={occasionLabel}
+            templateName={templateName}
             coverImage={coverImage}
-            plan={plan}
             grossAmountPaise={grossAmountPaise}
             discountPaise={discountPaise}
             finalAmountPaise={finalAmountPaise}
             appliedCoupon={appliedCoupon}
-            isSignaturePrice={isSignaturePrice}
           />
         </div>
       </div>
@@ -146,7 +144,7 @@ export default function CouponStep({
           className="inline-flex items-center justify-center gap-2 rounded-full border border-charcoal bg-white text-charcoal px-6 py-3 text-sm font-medium hover:bg-stitchSecondary transition"
         >
           <ArrowLeft size={15} aria-hidden="true" />
-          <span>Change Plan</span>
+          <span>Back to Preview</span>
         </button>
 
         <button

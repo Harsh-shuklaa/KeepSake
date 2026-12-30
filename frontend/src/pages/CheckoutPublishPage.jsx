@@ -5,16 +5,15 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { KeepsakeLogoMark } from '../components/Navbar';
 import CheckoutStepper from '../components/checkout/CheckoutStepper';
 import PreviewStep from '../components/checkout/PreviewStep';
-import PlanStep from '../components/checkout/PlanStep';
 import CouponStep from '../components/checkout/CouponStep';
 import PaymentStep from '../components/checkout/PaymentStep';
 import SuccessStep from '../components/checkout/SuccessStep';
 import { apiRequest } from '../lib/apiClient';
+import { useFeedback } from '../context/FeedbackContext';
+import { usePlans } from '../context/PlansContext';
+import { PageLoader } from '../components/ui/KeepsakeLoader';
 import {
-  GLOBAL_PLANS,
-  getPlanById,
-  getTemplatePlanAvailability,
-  mergeGlobalPlans,
+  getTemplateActualPricePaise,
   normalizePlanId,
 } from '../lib/pricing';
 import { resolveTemplate } from '../engine/templateRegistry';
@@ -60,16 +59,15 @@ const CheckoutPublishPage = () => {
   const surpriseId = id || searchParams.get('id') || '';
 
   const [surprise, setSurprise] = useState(null);
-  const [plans, setPlans] = useState(GLOBAL_PLANS);
+  const [dbTemplate, setDbTemplate] = useState(null);
   const [loading, setLoading] = useState(Boolean(surpriseId));
   const [loadError, setLoadError] = useState('');
+  const { toast, showLoader, hideLoader } = useFeedback();
+  const { plans } = usePlans();
 
-  // Multi-step state
-  const [step, setStep] = useState(1); // 1 Preview | 2 Plan | 3 Coupon | 4 Payment | 5 Success
+  // Streamlined 4-step state: 1 Preview | 2 Coupon & Review | 3 Payment | 4 Success
+  const [step, setStep] = useState(1);
   const [maxUnlockedStep, setMaxUnlockedStep] = useState(1);
-  const [selectedPlanId, setSelectedPlanId] = useState(
-    normalizePlanId(searchParams.get('plan') || 'premium')
-  );
 
   // Coupon state
   const [appliedCoupon, setAppliedCoupon] = useState(null);
@@ -92,19 +90,10 @@ const CheckoutPublishPage = () => {
 
   const paramPlan = searchParams.get('plan') || '';
 
-  // Load plans (backend-authoritative) + surprise + payment status
+  // Load surprise + authoritative template DB price + payment status (plans come from cached PlansContext)
   useEffect(() => {
     let active = true;
     document.title = 'Checkout & Publish — Keepsake';
-
-    apiRequest('/api/plans')
-      .then((res) => {
-        if (!active) return;
-        setPlans(mergeGlobalPlans(res?.plans || []));
-      })
-      .catch(() => {
-        // Keep safe canonical fallback
-      });
 
     if (!surpriseId) {
       setLoading(false);
@@ -122,10 +111,18 @@ const CheckoutPublishPage = () => {
         auth: true,
       }).catch(() => null),
     ])
-      .then(([surpRes, payRes]) => {
+      .then(async ([surpRes, payRes]) => {
         if (!active) return;
         const data = surpRes?.surprise || surpRes;
         setSurprise(data);
+
+        const tplSlug = data?.config?.templateSlug;
+        if (tplSlug) {
+          const tplRes = await apiRequest(`/api/templates/${encodeURIComponent(tplSlug)}`).catch(() => null);
+          if (active && tplRes?.template) {
+            setDbTemplate(tplRes.template);
+          }
+        }
 
         const isPublished =
           data?.status === 'published' || payRes?.status === 'published';
@@ -142,30 +139,26 @@ const CheckoutPublishPage = () => {
         if (isPublished && existingSlug) {
           setAlreadyPaid(true);
           setPublishPending(false);
-          setStep(5);
-          setMaxUnlockedStep(5);
+          setStep(4);
+          setMaxUnlockedStep(4);
           clearSavedState(surpriseId);
           hydratedRef.current = true;
           return;
         }
 
         const saved = readSavedState(surpriseId);
-        const initialPlan = normalizePlanId(
-          saved?.selectedPlanId || paramPlan || payRes?.planId || data?.plan_id || 'premium'
-        );
-        setSelectedPlanId(initialPlan);
 
         if (isPaid) {
           setAlreadyPaid(true);
-          setStep(4);
-          setMaxUnlockedStep(4);
+          setStep(3);
+          setMaxUnlockedStep(3);
         } else {
           if (saved?.appliedCoupon?.code) {
             setAppliedCoupon(saved.appliedCoupon);
           }
-          const restoredStep = Math.min(4, Math.max(1, Number(saved?.step) || 1));
+          const restoredStep = Math.min(3, Math.max(1, Number(saved?.step) || 1));
           const restoredMax = Math.min(
-            4,
+            3,
             Math.max(restoredStep, Number(saved?.maxUnlockedStep) || restoredStep)
           );
           setStep(restoredStep);
@@ -185,67 +178,48 @@ const CheckoutPublishPage = () => {
     return () => {
       active = false;
     };
-  }, [surpriseId, paramPlan]);
+  }, [surpriseId]);
 
-  // Persist step, plan & coupon across refreshes safely (never stores payment secrets)
+  // Persist step & coupon across refreshes safely (never stores payment secrets)
   useEffect(() => {
-    if (!hydratedRef.current || !surpriseId || step === 5) return;
+    if (!hydratedRef.current || !surpriseId || step === 4) return;
     try {
       window.sessionStorage.setItem(
         getCheckoutStorageKey(surpriseId),
         JSON.stringify({
           step,
           maxUnlockedStep,
-          selectedPlanId,
           appliedCoupon,
         })
       );
     } catch {
       // ignore storage errors
     }
-  }, [surpriseId, step, maxUnlockedStep, selectedPlanId, appliedCoupon]);
+  }, [surpriseId, step, maxUnlockedStep, appliedCoupon]);
 
   const resolvedTpl = useMemo(() => {
     const slug = surprise?.config?.templateSlug;
-    return slug ? resolveTemplate(slug) : null;
-  }, [surprise?.config?.templateSlug]);
+    return slug ? resolveTemplate(slug, dbTemplate) : null;
+  }, [surprise?.config?.templateSlug, dbTemplate]);
 
-  const tplAvailability = useMemo(
-    () =>
-      resolvedTpl
-        ? getTemplatePlanAvailability(resolvedTpl.raw || resolvedTpl, plans)
-        : null,
-    [resolvedTpl, plans]
-  );
-
-  const availablePlanIds = useMemo(
-    () => tplAvailability?.availablePlans || ['basic', 'premium', 'ultimate'],
-    [tplAvailability]
-  );
-  const specialPricePaise =
-    tplAvailability && tplAvailability.startingPricePaise > 9900
-      ? tplAvailability.startingPricePaise
-      : 0;
-
-  // Keep selectedPlanId valid for the template's allowed plans
-  useEffect(() => {
-    if (!availablePlanIds.includes(selectedPlanId) && availablePlanIds.length > 0) {
-      setSelectedPlanId(availablePlanIds[0]);
-      setAppliedCoupon(null);
+  const grossAmountPaise = useMemo(() => {
+    if (dbTemplate && Number(dbTemplate.price_paise) > 0) {
+      return Number(dbTemplate.price_paise);
     }
-  }, [availablePlanIds, selectedPlanId]);
+    if (resolvedTpl) {
+      return getTemplateActualPricePaise(resolvedTpl.raw || resolvedTpl, plans);
+    }
+    return 4900;
+  }, [dbTemplate, resolvedTpl, plans]);
 
-  const activePlan = useMemo(
-    () => getPlanById(plans, selectedPlanId) || GLOBAL_PLANS[1],
-    [plans, selectedPlanId]
-  );
+  const derivedPlanId = useMemo(() => {
+    if (grossAmountPaise >= 9900) return 'ultimate';
+    if (grossAmountPaise >= 7900) return 'premium';
+    return normalizePlanId(dbTemplate?.tier || resolvedTpl?.raw?.tier || surprise?.plan_id || 'basic');
+  }, [grossAmountPaise, dbTemplate, resolvedTpl, surprise?.plan_id]);
 
-  const grossAmountPaise = Math.max(
-    Number(activePlan?.price_paise || 0),
-    Number(specialPricePaise || 0)
-  );
   const discountPaise =
-    appliedCoupon && appliedCoupon.planId === activePlan?.id
+    appliedCoupon
       ? Math.min(Number(appliedCoupon.discountPaise || 0), grossAmountPaise)
       : 0;
   const finalAmountPaise = Math.max(0, grossAmountPaise - discountPaise);
@@ -274,35 +248,11 @@ const CheckoutPublishPage = () => {
   const goToStep = useCallback((nextStep) => {
     setPayError('');
     setStep(nextStep);
-    setMaxUnlockedStep((prev) => Math.max(prev, Math.min(4, nextStep)));
+    setMaxUnlockedStep((prev) => Math.max(prev, Math.min(3, nextStep)));
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, []);
-
-  const handleSelectPlan = async (planId) => {
-    if (planId === selectedPlanId) return;
-    setSelectedPlanId(planId);
-    setCouponError('');
-    if (appliedCoupon?.code) {
-      // Re-validate coupon against the newly selected plan on the server
-      try {
-        const res = await apiRequest('/api/coupons/validate', {
-          method: 'POST',
-          auth: true,
-          body: { code: appliedCoupon.code, planId },
-        });
-        if (res?.valid) {
-          setAppliedCoupon(res);
-        } else {
-          setAppliedCoupon(null);
-        }
-      } catch {
-        setAppliedCoupon(null);
-        setCouponError('Your previous coupon does not apply to this plan and was removed.');
-      }
-    }
-  };
 
   const handleApplyCoupon = async (code) => {
     setCouponError('');
@@ -311,16 +261,31 @@ const CheckoutPublishPage = () => {
       const res = await apiRequest('/api/coupons/validate', {
         method: 'POST',
         auth: true,
-        body: { code, planId: activePlan.id },
+        body: {
+          code,
+          planId: derivedPlanId,
+          templateId: dbTemplate?.id || surprise?.template_id || null,
+          templateSlug: surprise?.config?.templateSlug || null,
+        },
       });
       if (!res?.valid) {
-        setCouponError('This coupon code is not valid.');
+        const msg = 'This coupon code is not valid.';
+        setCouponError(msg);
+        toast.error(msg, { title: 'Coupon not applied' });
         return;
       }
       setAppliedCoupon(res);
+      toast.success(
+        res.lifetimeFree
+          ? 'Founder coupon applied — your keepsake is unlocked free!'
+          : `Coupon ${res.code} applied!`,
+        { title: 'Discount applied' }
+      );
     } catch (err) {
       setAppliedCoupon(null);
-      setCouponError(err?.message || 'Invalid or expired coupon code.');
+      const msg = err?.message || 'Invalid or expired coupon code.';
+      setCouponError(msg);
+      toast.error(msg, { title: 'Coupon error' });
     } finally {
       setValidatingCoupon(false);
     }
@@ -344,8 +309,8 @@ const CheckoutPublishPage = () => {
     setPublishedSlug(slug);
     setPublishPending(false);
     setPublishError('');
-    setStep(5);
-    setMaxUnlockedStep(5);
+    setStep(4);
+    setMaxUnlockedStep(4);
     clearSavedState(surpriseId);
   };
 
@@ -359,8 +324,8 @@ const CheckoutPublishPage = () => {
     } catch (err) {
       setPublishPending(true);
       setPublishError(err?.message || 'Could not publish right now. Please retry.');
-      setStep(5);
-      setMaxUnlockedStep(5);
+      setStep(4);
+      setMaxUnlockedStep(4);
     } finally {
       setProcessing(false);
       inFlightPaymentRef.current = false;
@@ -389,13 +354,14 @@ const CheckoutPublishPage = () => {
 
     inFlightPaymentRef.current = true;
     setProcessing(true);
+    showLoader('Preparing checkout…', 'Securing your order with Keepsake.');
     try {
       const orderRes = await apiRequest('/api/create-order', {
         method: 'POST',
         auth: true,
         body: {
           surpriseId,
-          planId: activePlan.id,
+          planId: derivedPlanId,
           ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
         },
       });
@@ -405,17 +371,23 @@ const CheckoutPublishPage = () => {
         if (orderRes?.transactionId || orderRes?.orderId) {
           setTransactionId(orderRes.transactionId || orderRes.orderId);
         }
+        showLoader('Publishing your keepsake…', 'Almost ready to share.');
         try {
           await publishVerifiedGift();
+          toast.success('Your keepsake is live and ready to share!');
         } catch (pubErr) {
           setPublishPending(true);
           setPublishError(pubErr?.message || 'Could not complete publishing right now.');
-          setStep(5);
-          setMaxUnlockedStep(5);
+          toast.error(pubErr?.message || 'Could not complete publishing right now.');
+          setStep(4);
+          setMaxUnlockedStep(4);
+        } finally {
+          hideLoader();
         }
         return;
       }
 
+      hideLoader();
       const loaded = await loadRazorpay();
       if (!loaded || !window.Razorpay) {
         throw new Error('Could not load Razorpay checkout. Please check your connection and try again.');
@@ -427,17 +399,18 @@ const CheckoutPublishPage = () => {
           amount: orderRes.amount,
           currency: orderRes.currency || 'INR',
           name: 'Keepsake',
-          description: `${activePlan.name} Keepsake — ${giftTitle}`,
+          description: `${resolvedTpl?.name || 'Keepsake'} — ${giftTitle}`,
           order_id: orderRes.orderId,
           theme: { color: '#25221F' },
           handler: async (response) => {
             try {
+              showLoader('Verifying payment…', 'Confirming securely with Razorpay.');
               const verifyRes = await apiRequest('/api/verify-payment', {
                 method: 'POST',
                 auth: true,
                 body: {
                   surpriseId,
-                  planId: activePlan.id,
+                  planId: derivedPlanId,
                   razorpay_order_id: response.razorpay_order_id,
                   razorpay_payment_id: response.razorpay_payment_id,
                   razorpay_signature: response.razorpay_signature,
@@ -451,27 +424,33 @@ const CheckoutPublishPage = () => {
               if (verifyRes?.status === 'published' && verifyRes?.slug) {
                 setPublishedSlug(verifyRes.slug);
                 setPublishPending(false);
-                setStep(5);
-                setMaxUnlockedStep(5);
+                setStep(4);
+                setMaxUnlockedStep(4);
                 clearSavedState(surpriseId);
+                toast.success('Payment verified! Your keepsake is live.');
               } else {
+                showLoader('Publishing your keepsake…', 'Almost ready to share.');
                 try {
                   await publishVerifiedGift();
+                  toast.success('Payment verified! Your keepsake is live.');
                 } catch (pubErr) {
                   setPublishPending(true);
                   setPublishError(
                     pubErr?.message || 'Payment verified, but publishing is delayed. Please retry.'
                   );
-                  setStep(5);
-                  setMaxUnlockedStep(5);
+                  toast.warning('Payment verified, publishing is delayed. Please retry.');
+                  setStep(4);
+                  setMaxUnlockedStep(4);
                 }
               }
             } catch (verifyErr) {
-              setPayError(
+              const msg =
                 verifyErr?.message ||
-                  'Payment verification could not complete. If money was deducted, please refresh — we will verify automatically.'
-              );
+                'Payment verification could not complete. If money was deducted, please refresh — we will verify automatically.';
+              setPayError(msg);
+              toast.error(msg, { title: 'Verification issue' });
             } finally {
+              hideLoader();
               resolve();
             }
           },
@@ -495,8 +474,11 @@ const CheckoutPublishPage = () => {
         rzp.open();
       });
     } catch (err) {
-      setPayError(err?.message || 'Payment could not be started. Please try again.');
+      const msg = err?.message || 'Payment could not be started. Please try again.';
+      setPayError(msg);
+      toast.error(msg, { title: 'Checkout error' });
     } finally {
+      hideLoader();
       setProcessing(false);
       inFlightPaymentRef.current = false;
     }
@@ -509,6 +491,7 @@ const CheckoutPublishPage = () => {
       // ignore clipboard errors
     }
     setCopied(true);
+    toast.success('Share link copied!');
     setTimeout(() => setCopied(false), 1800);
   };
 
@@ -522,12 +505,7 @@ const CheckoutPublishPage = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6 gap-3">
-        <Loader2 size={28} className="animate-spin text-charcoal" />
-        <p className="font-serif text-xl text-charcoal">Preparing your Keepsake checkout...</p>
-      </div>
-    );
+    return <PageLoader message="Preparing your checkout…" />;
   }
 
   return (
@@ -573,7 +551,7 @@ const CheckoutPublishPage = () => {
         <CheckoutStepper
           currentStep={step}
           maxUnlockedStep={maxUnlockedStep}
-          isPublished={step === 5 && !publishPending}
+          isPublished={step === 4 && !publishPending}
           onStepSelect={(target) => {
             if (!processing) goToStep(target);
           }}
@@ -630,66 +608,53 @@ const CheckoutPublishPage = () => {
                   senderName={senderName}
                   occasionLabel={occasionLabel}
                   templateName={resolvedTpl?.name || ''}
+                  templatePricePaise={grossAmountPaise}
                   editUrl={editUrl}
                   onContinue={() => goToStep(2)}
                 />
               )}
 
               {step === 2 && (
-                <PlanStep
-                  plans={plans}
-                  availablePlanIds={availablePlanIds}
-                  selectedPlanId={activePlan.id}
-                  specialPricePaise={specialPricePaise}
-                  onSelectPlan={handleSelectPlan}
+                <CouponStep
+                  giftTitle={giftTitle}
+                  receiverName={receiverName}
+                  occasionLabel={occasionLabel}
+                  templateName={resolvedTpl?.name || ''}
+                  coverImage={coverImage}
+                  grossAmountPaise={grossAmountPaise}
+                  discountPaise={discountPaise}
+                  finalAmountPaise={finalAmountPaise}
+                  appliedCoupon={appliedCoupon}
+                  validating={validatingCoupon}
+                  couponError={couponError}
+                  onApplyCoupon={handleApplyCoupon}
+                  onRemoveCoupon={handleRemoveCoupon}
                   onBack={() => goToStep(1)}
                   onContinue={() => goToStep(3)}
                 />
               )}
 
               {step === 3 && (
-                <CouponStep
-                  giftTitle={giftTitle}
-                  receiverName={receiverName}
-                  occasionLabel={occasionLabel}
-                  coverImage={coverImage}
-                  plan={activePlan}
-                  grossAmountPaise={grossAmountPaise}
-                  discountPaise={discountPaise}
-                  finalAmountPaise={finalAmountPaise}
-                  appliedCoupon={appliedCoupon}
-                  isSignaturePrice={specialPricePaise > 0}
-                  validating={validatingCoupon}
-                  couponError={couponError}
-                  onApplyCoupon={handleApplyCoupon}
-                  onRemoveCoupon={handleRemoveCoupon}
-                  onBack={() => goToStep(2)}
-                  onContinue={() => goToStep(4)}
-                />
-              )}
-
-              {step === 4 && (
                 <PaymentStep
                   giftTitle={giftTitle}
                   receiverName={receiverName}
                   occasionLabel={occasionLabel}
+                  templateName={resolvedTpl?.name || ''}
                   coverImage={coverImage}
-                  plan={activePlan}
                   grossAmountPaise={grossAmountPaise}
                   discountPaise={discountPaise}
                   finalAmountPaise={finalAmountPaise}
                   appliedCoupon={appliedCoupon}
-                  isSignaturePrice={specialPricePaise > 0}
                   processing={processing}
                   alreadyPaid={alreadyPaid}
                   payError={payError}
                   onPay={handlePayAndPublish}
                   onPublishOnly={handlePublishOnly}
-                  onBack={() => goToStep(3)}
+                  onBack={() => goToStep(2)}
                 />
               )}
 
-              {step === 5 && (
+              {step === 4 && (
                 <SuccessStep
                   giftTitle={giftTitle}
                   receiverName={receiverName}

@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import {
   extractKeepsakeData,
   getImageDimensions,
@@ -28,6 +27,7 @@ const fitContain = (srcW, srcH, boxW, boxH) => {
  * Returns { fileName, missingImagesCount }.
  */
 export async function generateKeepsakePdf(surprise, { activeTheme = null, unlockToken = '' } = {}) {
+  const { jsPDF } = await import('jspdf');
   const data = extractKeepsakeData(surprise, activeTheme);
   const { palette, styleKey } = data;
 

@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Camera, Music, Clock, Eye, Sparkles } from 'lucide-react';
-import { GLOBAL_PLANS, formatInr, getTemplatePlanAvailability } from '../../lib/pricing';
+import { formatInr, getTemplatePlanAvailability, isTemplateAvailable } from '../../lib/pricing';
 import { isTemplateReadyForCustomize } from '../../engine/templateRegistry';
 
-const getCardClasses = (cardStyle, isFeaturedLayout) => {
+const getCardClasses = (cardStyle) => {
   const base = 'overflow-hidden flex flex-col transition-all duration-300';
   switch (cardStyle) {
     case 'playful-polaroid':
@@ -42,7 +42,7 @@ const OccasionTemplateCard = ({ template, occasionSlug, design, featured = false
   const maxPhotos = opts.maxPhotos ?? 40;
   const allowMusic = opts.allowMusic ?? true;
   const allowTimeline = opts.allowTimeline ?? true;
-  const isReady = isTemplateReadyForCustomize(template);
+  const isReady = isTemplateAvailable(template) && isTemplateReadyForCustomize(template);
 
   return (
     <article
@@ -109,11 +109,15 @@ const OccasionTemplateCard = ({ template, occasionSlug, design, featured = false
         <div
           className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-xs font-bold shadow-sm"
           style={{
-            backgroundColor: design.isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.92)',
-            color: design.textColor,
+            backgroundColor: !isReady
+              ? 'rgba(28,25,23,0.9)'
+              : design.isDark
+              ? 'rgba(15,23,42,0.88)'
+              : 'rgba(255,255,255,0.92)',
+            color: !isReady ? '#FFFFFF' : design.textColor,
           }}
         >
-          {availability.badgeLabel}
+          {isReady ? availability.badgeLabel : 'Coming Soon'}
         </div>
       </div>
 
@@ -190,28 +194,30 @@ const OccasionTemplateCard = ({ template, occasionSlug, design, featured = false
 
         {/* CTAs */}
         <div className="flex gap-2 pt-1">
-          <Link
-            to={`/templates/${template.slug}/demo`}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-semibold transition"
-            style={{
-              borderColor: design.borderColor,
-              color: design.textColor,
-              backgroundColor: design.isDark ? 'rgba(255,255,255,0.04)' : 'transparent',
-            }}
-          >
-            <Eye size={13} /> Preview
-          </Link>
           {isReady ? (
-            <Link
-              to={`/create?occasion=${occasionSlug}&template=${template.slug || template.id}`}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold transition"
-              style={{
-                backgroundColor: design.primaryColor,
-                color: design.isDark ? '#0F172A' : '#FFFFFF',
-              }}
-            >
-              <Sparkles size={13} /> Customize
-            </Link>
+            <>
+              <Link
+                to={`/templates/${template.slug}/demo`}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-semibold transition"
+                style={{
+                  borderColor: design.borderColor,
+                  color: design.textColor,
+                  backgroundColor: design.isDark ? 'rgba(255,255,255,0.04)' : 'transparent',
+                }}
+              >
+                <Eye size={13} /> Preview
+              </Link>
+              <Link
+                to={`/create?occasion=${occasionSlug}&template=${template.slug || template.id}`}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold transition"
+                style={{
+                  backgroundColor: design.primaryColor,
+                  color: design.isDark ? '#0F172A' : '#FFFFFF',
+                }}
+              >
+                <Sparkles size={13} /> Customize
+              </Link>
+            </>
           ) : (
             <span
               aria-disabled="true"

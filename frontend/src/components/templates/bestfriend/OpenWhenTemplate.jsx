@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, MailOpen, X, Sparkles } from 'lucide-react';
 import { resolveBirthdayPhotos, PhotoLightbox } from '../birthday/birthdayShared';
 import CroppedPhoto from '../../studio/CroppedPhoto';
-import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 
 const DEFAULT_LETTERS = [
   {

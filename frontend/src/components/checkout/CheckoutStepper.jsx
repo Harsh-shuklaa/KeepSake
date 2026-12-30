@@ -2,10 +2,9 @@ import { Check } from 'lucide-react';
 
 const CHECKOUT_STEPS = [
   { id: 1, key: 'preview', num: '01', label: 'Preview' },
-  { id: 2, key: 'plan', num: '02', label: 'Plan' },
-  { id: 3, key: 'coupon', num: '03', label: 'Coupon' },
-  { id: 4, key: 'payment', num: '04', label: 'Payment' },
-  { id: 5, key: 'success', num: '05', label: 'Success' },
+  { id: 2, key: 'coupon', num: '02', label: 'Review' },
+  { id: 3, key: 'payment', num: '03', label: 'Payment' },
+  { id: 4, key: 'success', num: '04', label: 'Success' },
 ];
 
 export default function CheckoutStepper({
@@ -19,10 +18,10 @@ export default function CheckoutStepper({
       <ol className="flex items-center justify-between gap-1 sm:gap-2 max-w-2xl mx-auto">
         {CHECKOUT_STEPS.map((step, idx) => {
           const isCurrent = currentStep === step.id;
-          const isCompleted = isPublished ? step.id < 5 : step.id < currentStep;
+          const isCompleted = isPublished ? step.id < 4 : step.id < currentStep;
           const canNavigate =
             !isPublished &&
-            step.id < 5 &&
+            step.id < 4 &&
             step.id <= maxUnlockedStep &&
             typeof onStepSelect === 'function' &&
             step.id !== currentStep;
@@ -81,7 +80,7 @@ export default function CheckoutStepper({
 
       {/* Compact mobile label for active step */}
       <p className="sm:hidden text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-mutedInk mt-2.5">
-        Step {String(currentStep).padStart(2, '0')} of 05 ·{' '}
+        Step {String(currentStep).padStart(2, '0')} of 04 ·{' '}
         <span className="text-charcoal">
           {CHECKOUT_STEPS.find((s) => s.id === currentStep)?.label}
         </span>

@@ -6,6 +6,8 @@ import {
   CANONICAL_PLAN_IDS,
   normalizePlanId,
   getTemplatePlanAvailability,
+  isTemplateAvailable,
+  sortTemplatesByAvailabilityAndPrice,
 } from '../config/pricing.js';
 import { getAllCatalogTemplates } from '../lib/templateCatalog.js';
 
@@ -13,6 +15,7 @@ const ALL_FALLBACK_TEMPLATES = getAllCatalogTemplates();
 
 const withGlobalPricing = (tpl) => {
   const availability = getTemplatePlanAvailability(tpl);
+  const available = isTemplateAvailable(tpl);
   return {
     ...tpl,
     price_paise: availability.startingPricePaise,
@@ -20,8 +23,10 @@ const withGlobalPricing = (tpl) => {
     starting_price_inr: availability.startingPriceInr,
     available_plans: availability.availablePlans,
     min_plan: availability.minPlanId,
-    availability_label: availability.availabilityLabel,
-    badge_label: availability.badgeLabel,
+    availability_label: available ? availability.availabilityLabel : 'Coming Soon',
+    badge_label: available ? availability.badgeLabel : 'Coming Soon',
+    availability_status: available ? 'available' : 'coming_soon',
+    is_available: available,
     is_premium: availability.startingPricePaise > 9900,
   };
 };
@@ -121,7 +126,7 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
     const limit = Math.min(Number(query.get('limit') || 100), 200);
     const offset = Math.max(Number(query.get('offset') || 0), 0);
 
-    const filters = ['is_published=eq.true', 'is_active=eq.true'];
+    const filters = ['is_published=eq.true'];
     if (tier && tier !== 'all') filters.push(`tier=eq.${encodeURIComponent(tier)}`);
     if (priceType === 'free') filters.push('price_paise=eq.0');
     if (priceType === 'paid') filters.push('price_paise=gt.0');
@@ -153,7 +158,7 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
     const taggedDbRows = (dbRows || []).map((r) => ({ ...r, _source: 'database' }));
     const seenSlugs = new Set(taggedDbRows.map((r) => r.slug));
     const filteredExtension = ALL_FALLBACK_TEMPLATES.filter((t) => {
-      if (t.is_active === false || t.is_published === false) return false;
+      if (t.is_published === false) return false;
       if (seenSlugs.has(t.slug)) return false;
       if (tier && tier !== 'all' && t.tier !== tier) return false;
       if (priceType === 'free' && t.price_paise !== 0) return false;
@@ -172,7 +177,21 @@ export async function handleTemplateRoutes(req, res, url, query, send) {
       merged = merged.filter((t) => (t.layout_configuration?.styleTags || []).includes(style));
     }
     if (sort === 'popular') {
-      merged.sort((a, b) => (b.popularity_score || 0) - (a.popularity_score || 0));
+      merged.sort((a, b) => {
+        const availA = isTemplateAvailable(a);
+        const availB = isTemplateAvailable(b);
+        if (availA !== availB) return availA ? -1 : 1;
+        return (b.popularity_score || 0) - (a.popularity_score || 0);
+      });
+    } else if (sort === 'newest') {
+      merged.sort((a, b) => {
+        const availA = isTemplateAvailable(a);
+        const availB = isTemplateAvailable(b);
+        if (availA !== availB) return availA ? -1 : 1;
+        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      });
+    } else {
+      merged = sortTemplatesByAvailabilityAndPrice(merged);
     }
 
     const dataSource = !dbAvailable

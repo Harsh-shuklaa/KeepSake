@@ -343,6 +343,9 @@ export function hydrateKeepsakeConfig(overrides = {}, searchString = '') {
       `Happy ${ageMilestone}th`,
     cakeCelebrationHeadline:
       overrides.cakeCelebrationHeadline || `Happy Birthday, ${recipientName}!`,
+    closingMessage:
+      overrides.closingMessage ||
+      `May twenty-five bring you fearless adventures, gentle mornings, and love that always feels like home. Happy Birthday, ${recipientName}.`,
     heroPortraitUrl:
       mergedPhotoSlots['hero-portrait']?.uploadedImage ||
       overrides.heroPortraitUrl ||

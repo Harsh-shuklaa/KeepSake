@@ -5,7 +5,84 @@ import { requireAuth } from '../middleware/auth.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 import { validateEmail } from '../validators/schemas.js';
 import { mergeCanonicalPlans, normalizePlanId } from '../config/pricing.js';
+import { getAllCatalogTemplates } from '../lib/templateCatalog.js';
 import { isSurpriseExpired } from '../lib/surpriseTracking.js';
+
+export function enrichDashboardSurprises({
+  rawSurprises = [],
+  orders = [],
+  payments = [],
+  dbPlans = [],
+  catalogTemplates = getAllCatalogTemplates(),
+  nowMs = Date.now(),
+} = {}) {
+  const plans = mergeCanonicalPlans(dbPlans, { includeInactive: true });
+  const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
+  const tplBySlug = new Map();
+  for (const t of catalogTemplates || []) {
+    if (t?.slug) tplBySlug.set(t.slug, t);
+    if (t?.id) tplBySlug.set(t.id, t);
+  }
+
+  // Index most recent captured payment and paid order per surprise_id
+  const paidPaymentBySurprise = new Map();
+  for (const p of payments || []) {
+    if (!p?.surprise_id || p.status !== 'captured') continue;
+    if (!paidPaymentBySurprise.has(p.surprise_id)) {
+      paidPaymentBySurprise.set(p.surprise_id, p);
+    }
+  }
+  const paidOrderBySurprise = new Map();
+  for (const o of orders || []) {
+    if (!o?.surprise_id || o.status !== 'paid') continue;
+    if (!paidOrderBySurprise.has(o.surprise_id)) {
+      paidOrderBySurprise.set(o.surprise_id, o);
+    }
+  }
+
+  return (rawSurprises || []).map((s) => {
+    const normalizedPlanId = normalizePlanId(s.plan_id || 'basic');
+    const plan = planMap[normalizedPlanId] || planMap.basic;
+    const editCount = Math.max(0, Number(s.edit_count || 0));
+    const maxEdits = Number.isFinite(Number(plan?.max_edits)) ? Number(plan.max_edits) : 3;
+    const remainingEdits = Math.max(0, maxEdits - editCount);
+    const viewCount = Math.max(0, Number(s.view_count || 0));
+    const cfg = s.config && typeof s.config === 'object' ? s.config : {};
+    const templateSlug = cfg.templateSlug || cfg.templateLayout || cfg.layout || null;
+    const catalogTpl = templateSlug ? tplBySlug.get(templateSlug) : null;
+
+    const payment = paidPaymentBySurprise.get(s.id) || null;
+    const order = paidOrderBySurprise.get(s.id) || null;
+    const hasHistoricalAmount =
+      payment && Number.isFinite(Number(payment.amount_paise))
+        ? true
+        : order && Number.isFinite(Number(order.final_amount_paise));
+    const paidAmountPaise = payment && Number.isFinite(Number(payment.amount_paise))
+      ? Number(payment.amount_paise)
+      : order && Number.isFinite(Number(order.final_amount_paise))
+      ? Number(order.final_amount_paise)
+      : null;
+
+    return {
+      ...s,
+      edit_count: editCount,
+      max_edits: maxEdits,
+      remaining_edits: remainingEdits,
+      validity_days: plan?.validity_days ?? null,
+      view_count: viewCount,
+      first_opened_at: s.first_opened_at || null,
+      last_opened_at: s.last_opened_at || null,
+      is_opened: viewCount > 0 || Boolean(s.first_opened_at),
+      is_expired: isSurpriseExpired(s.expires_at, nowMs),
+      occasion: cfg.occasion || null,
+      template_slug: templateSlug,
+      template_name: cfg.templateName || catalogTpl?.name || null,
+      paid_amount_paise: hasHistoricalAmount ? paidAmountPaise : null,
+      paid_currency: payment?.currency || order?.currency || 'INR',
+      purchased_at: payment?.created_at || order?.created_at || (s.is_paid ? s.created_at : null),
+    };
+  });
+}
 
 const otpSendLimiter = rateLimit({ windowMs: 15 * 60_000, max: 5, namespace: 'auth-otp-send' });
 const otpVerifyLimiter = rateLimit({ windowMs: 15 * 60_000, max: 10, namespace: 'auth-otp-verify' });
@@ -195,9 +272,8 @@ export async function handleAuthRoutes(req, res, url, send) {
     const profiles = await supaRest(`profiles?id=eq.${encodeURIComponent(user.id)}&select=*`, {
       token: user.accessToken,
     }).catch(() => []);
-    const admins = await supaRest(`admin_users?user_id=eq.${encodeURIComponent(user.id)}&select=role`, {
-      token: user.accessToken,
-    }).catch(() => []);
+    // Query admin_users with service_role (matching requireAdmin middleware), since RLS hides admin_users from user JWTs
+    const admins = await supaRest(`admin_users?user_id=eq.${encodeURIComponent(user.id)}&select=role`).catch(() => []);
 
     let profile = profiles?.[0] || null;
     const metaName = sanitizeText(user.user_metadata?.full_name || user.user_metadata?.name || '');
@@ -294,33 +370,12 @@ export async function handleAuthRoutes(req, res, url, send) {
       supaRest('plans?select=id,name,max_edits,validity_days,is_active').catch(() => []),
     ]);
 
-    const plans = mergeCanonicalPlans(dbPlans, { includeInactive: true });
-    const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
-    const nowMs = Date.now();
-
-    const surprises = (rawSurprises || []).map((s) => {
-      const normalizedPlanId = normalizePlanId(s.plan_id || 'basic');
-      const plan = planMap[normalizedPlanId] || planMap.basic;
-      const editCount = Math.max(0, Number(s.edit_count || 0));
-      const maxEdits = Number.isFinite(Number(plan?.max_edits)) ? Number(plan.max_edits) : 3;
-      const remainingEdits = Math.max(0, maxEdits - editCount);
-      const viewCount = Math.max(0, Number(s.view_count || 0));
-      const cfg = s.config && typeof s.config === 'object' ? s.config : {};
-
-      return {
-        ...s,
-        edit_count: editCount,
-        max_edits: maxEdits,
-        remaining_edits: remainingEdits,
-        validity_days: plan?.validity_days ?? null,
-        view_count: viewCount,
-        first_opened_at: s.first_opened_at || null,
-        last_opened_at: s.last_opened_at || null,
-        is_opened: viewCount > 0 || Boolean(s.first_opened_at),
-        is_expired: isSurpriseExpired(s.expires_at, nowMs),
-        occasion: cfg.occasion || null,
-        template_slug: cfg.templateSlug || cfg.templateLayout || cfg.layout || null,
-      };
+    const surprises = enrichDashboardSurprises({
+      rawSurprises,
+      orders,
+      payments,
+      dbPlans,
+      nowMs: Date.now(),
     });
 
     const ownedIds = surprises.map((s) => s.id);
@@ -328,8 +383,7 @@ export async function handleAuthRoutes(req, res, url, send) {
     if (ownedIds.length > 0) {
       const inFilter = ownedIds.map((id) => encodeURIComponent(id)).join(',');
       const unreadRows = await supaRest(
-        `recipient_responses?surprise_id=in.(${inFilter})&is_read=eq.false&select=id`,
-        { token: user.accessToken }
+        `recipient_responses?surprise_id=in.(${inFilter})&is_read=eq.false&select=id`
       ).catch(() => []);
       unreadResponsesCount = Array.isArray(unreadRows) ? unreadRows.length : 0;
     }

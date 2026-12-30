@@ -4,6 +4,7 @@ import { Plus, Eye, Copy, Check, LockOpen, Gift, RefreshCw, Lock, Trash2, CopyPl
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
+import { useFeedback } from '../context/FeedbackContext';
 import { apiRequest } from '../lib/apiClient';
 import {
   getEditUsageInfo,
@@ -11,29 +12,9 @@ import {
   getExpiryInfo,
   getSurpriseTemplateMeta,
 } from '../lib/dashboardMetrics';
-import { getPlanById, GLOBAL_PLANS, normalizePlanId } from '../lib/pricing';
+import { getPlanById, getTemplateActualPricePaise, GLOBAL_PLANS, normalizePlanId } from '../lib/pricing';
+import { resolveTemplate } from '../engine/templateRegistry';
 import { getStitchOccasionImage } from '../lib/stitchOccasionImages';
-
-const QUICK_START_OCCASIONS = [
-  {
-    slug: 'birthday',
-    title: 'Birthday Gift',
-    subtitle: 'From ₹49 • 8 templates',
-    image: getStitchOccasionImage('birthday'),
-  },
-  {
-    slug: 'thank-you',
-    title: 'Thank You Note',
-    subtitle: 'From ₹49 • 4 templates',
-    image: getStitchOccasionImage('thank-you'),
-  },
-  {
-    slug: 'best-friend',
-    title: 'Friendship Reel',
-    subtitle: 'From ₹49 • 5 templates',
-    image: getStitchOccasionImage('best-friend'),
-  },
-];
 
 const PLAN_BADGE_STYLES = {
   premium: 'bg-stitchGold text-charcoal',
@@ -43,9 +24,11 @@ const PLAN_BADGE_STYLES = {
 
 const MyGiftsPage = () => {
   const { user, loading: authLoading } = useAuth();
+  const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
 
   const [surprises, setSurprises] = useState([]);
+  const [quickStartOccasions, setQuickStartOccasions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all'); // 'all' | 'published' | 'draft'
@@ -57,6 +40,7 @@ const MyGiftsPage = () => {
 
   const notify = (msg) => {
     setActionToast(msg);
+    toast.success(msg);
     setTimeout(() => setActionToast((prev) => (prev === msg ? '' : prev)), 2500);
   };
 
@@ -81,7 +65,19 @@ const MyGiftsPage = () => {
     }
   };
 
-  const handleDeleteDraft = async (surpriseId) => {
+  const handleDeleteGift = async (surpriseObj) => {
+    const isLive = surpriseObj?.status === 'published' || Boolean(surpriseObj?.is_paid);
+    const ok = await confirm({
+      title: isLive ? 'Delete this purchased gift?' : 'Delete this draft?',
+      message: isLive
+        ? 'This live keepsake and its shared link will stop working permanently. This action cannot be undone.'
+        : 'This draft and its saved customizations will be permanently deleted.',
+      confirmText: isLive ? 'Yes, delete gift' : 'Delete draft',
+      cancelText: 'Keep it',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    const surpriseId = surpriseObj.id;
     setActionBusyId(surpriseId);
     try {
       await apiRequest(`/api/surprises/${encodeURIComponent(surpriseId)}`, {
@@ -90,9 +86,9 @@ const MyGiftsPage = () => {
       });
       setSurprises((prev) => prev.filter((item) => item.id !== surpriseId));
       setConfirmDeleteId(null);
-      notify('Draft deleted.');
+      notify(isLive ? 'Gift deleted.' : 'Draft deleted.');
     } catch (err) {
-      notify(err?.message || 'Could not delete draft.');
+      toast.error(err?.message || 'Could not delete gift.');
     } finally {
       setActionBusyId(null);
     }
@@ -101,6 +97,29 @@ const MyGiftsPage = () => {
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60_000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/occasions/featured')
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.occasions) ? res.occasions : [];
+        setQuickStartOccasions(
+          rows.slice(0, 3).map((o) => ({
+            slug: o.slug,
+            title: o.name,
+            subtitle: o.short_description || 'From ₹49 • Explore templates',
+            image: o.thumbnail_url || getStitchOccasionImage(o.slug),
+          }))
+        );
+      })
+      .catch(() => {
+        if (active) setQuickStartOccasions([]);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -135,6 +154,7 @@ const MyGiftsPage = () => {
     try {
       await navigator.clipboard.writeText(fullUrl);
       setCopiedId(surpriseId);
+      toast.success('Share link copied!');
       setTimeout(() => {
         setCopiedId((prev) => (prev === surpriseId ? null : prev));
       }, 1500);
@@ -367,8 +387,16 @@ const MyGiftsPage = () => {
                 const tplMeta = getSurpriseTemplateMeta(s);
                 const planId = normalizePlanId(s.plan_id || 'basic');
                 const plan = getPlanById(GLOBAL_PLANS, planId);
-                const planName = plan?.name || 'Basic';
-                const planPriceInr = plan?.price_inr ?? 49;
+                const tplSlug = s.config?.templateSlug;
+                const resolvedGiftTpl = tplSlug ? resolveTemplate(tplSlug) : null;
+                const actualPricePaise =
+                  Number(s.amount_paise) > 0
+                    ? Number(s.amount_paise)
+                    : resolvedGiftTpl
+                    ? getTemplateActualPricePaise(resolvedGiftTpl.raw || resolvedGiftTpl, GLOBAL_PLANS)
+                    : Number(plan?.price_paise || 4900);
+                const planName = `₹${Math.round(actualPricePaise / 100)}`;
+                const planPriceInr = Math.round(actualPricePaise / 100);
                 const planBadgeClass = PLAN_BADGE_STYLES[planId] || PLAN_BADGE_STYLES.basic;
                 const coverImage =
                   tplMeta.thumbnail || getStitchOccasionImage(tplMeta.occasionSlug);
@@ -424,12 +452,18 @@ const MyGiftsPage = () => {
 
                       <div className="p-4 md:p-6 flex flex-col gap-2">
                         <span className="text-[12px] font-semibold uppercase tracking-[0.8px] text-mutedInk">
-                          {tplMeta.occasionLabel} • ₹{planPriceInr} Plan
+                          {s.template_name ? `${s.template_name} • ` : ''}
+                          {tplMeta.occasionLabel} •{' '}
+                          {typeof s.paid_amount_paise === 'number'
+                            ? s.paid_amount_paise === 0
+                              ? 'Paid (Coupon)'
+                              : `Paid ₹${Math.round(s.paid_amount_paise / 100)}`
+                            : `₹${planPriceInr}`}
                         </span>
                         <h2 className="font-serif text-[20px] leading-[28px] md:text-[24px] md:leading-[32px] font-medium text-charcoal">
                           {giftTitle}
                         </h2>
-                        <p className="text-[14px] leading-[20px] text-mutedInk tabular-nums">
+                        <p className="text-[13px] leading-[19px] text-mutedInk tabular-nums">
                           {isPublished
                             ? `${engagement.viewCount} ${
                                 engagement.viewCount === 1 ? 'open' : 'opens'
@@ -444,6 +478,17 @@ const MyGiftsPage = () => {
                                 s.receiver_name ? `For ${s.receiver_name}` : 'Draft in progress'
                               } • Ready to preview`}
                         </p>
+                        {(s.purchased_at || s.updated_at) && (
+                          <p className="text-[11px] text-mutedInk/85 tabular-nums">
+                            {s.purchased_at
+                              ? `Purchased ${new Date(s.purchased_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                              : ''}
+                            {s.purchased_at && s.updated_at ? ' • ' : ''}
+                            {s.updated_at
+                              ? `Edited ${new Date(s.updated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                              : ''}
+                          </p>
+                        )}
 
                         {/* Shareable Link Row */}
                         {isPublished ? (
@@ -508,7 +553,7 @@ const MyGiftsPage = () => {
                             to={previewPath}
                             className="flex-1 text-center rounded-full border border-charcoal py-2 md:py-2.5 px-4 text-[13px] font-medium text-charcoal transition-colors duration-150 hover:bg-stitchSecondary"
                           >
-                            Preview
+                            {isPublished ? 'View Gift' : 'Preview'}
                           </Link>
 
                           {isPublished ? (
@@ -540,29 +585,38 @@ const MyGiftsPage = () => {
                             </Link>
                           )}
 
-                          <button
-                            type="button"
-                            disabled={actionBusyId === s.id}
-                            onClick={() => handleDuplicate(s.id)}
-                            title="Duplicate as new draft"
-                            aria-label={`Duplicate ${giftTitle}`}
-                            className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-borderWarm bg-white text-mutedInk hover:text-charcoal hover:border-charcoal transition shrink-0 disabled:opacity-50"
-                          >
-                            <CopyPlus size={15} aria-hidden="true" />
-                          </button>
-
-                          {!isPublished && (
+                          {isPublished && (s.template_slug || s.config?.templateSlug) ? (
+                            <Link
+                              to={`/create?template=${encodeURIComponent(s.template_slug || s.config?.templateSlug)}${s.occasion ? `&occasion=${encodeURIComponent(s.occasion)}` : ''}`}
+                              title="Create another independent gift with this template (requires separate purchase)"
+                              aria-label={`Create another gift with ${s.template_name || 'this template'}`}
+                              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-borderWarm bg-white text-mutedInk hover:text-charcoal hover:border-charcoal transition shrink-0"
+                            >
+                              <CopyPlus size={15} aria-hidden="true" />
+                            </Link>
+                          ) : (
                             <button
                               type="button"
                               disabled={actionBusyId === s.id}
-                              onClick={() => setConfirmDeleteId(s.id)}
-                              title="Delete draft"
-                              aria-label={`Delete ${giftTitle}`}
-                              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-borderWarm bg-white text-mutedInk hover:text-rose-600 hover:border-rose-300 transition shrink-0 disabled:opacity-50"
+                              onClick={() => handleDuplicate(s.id)}
+                              title="Duplicate as new draft"
+                              aria-label={`Duplicate ${giftTitle}`}
+                              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-borderWarm bg-white text-mutedInk hover:text-charcoal hover:border-charcoal transition shrink-0 disabled:opacity-50"
                             >
-                              <Trash2 size={15} aria-hidden="true" />
+                              <CopyPlus size={15} aria-hidden="true" />
                             </button>
                           )}
+
+                          <button
+                            type="button"
+                            disabled={actionBusyId === s.id}
+                            onClick={() => handleDeleteGift(s)}
+                            title={isPublished ? 'Delete gift' : 'Delete draft'}
+                            aria-label={`Delete ${giftTitle}`}
+                            className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-borderWarm bg-white text-mutedInk hover:text-rose-600 hover:border-rose-300 transition shrink-0 disabled:opacity-50"
+                          >
+                            <Trash2 size={15} aria-hidden="true" />
+                          </button>
                         </div>
                       )}
                     </footer>
@@ -594,7 +648,7 @@ const MyGiftsPage = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6">
-              {QUICK_START_OCCASIONS.map((item, idx) => (
+              {quickStartOccasions.map((item, idx) => (
                 <Link
                   key={item.slug}
                   to={`/create?occasion=${item.slug}`}

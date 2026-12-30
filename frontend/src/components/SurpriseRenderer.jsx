@@ -107,6 +107,7 @@ const SurpriseRenderer = ({
   unlockToken = '',
   studioEdit = null,
 }) => {
+  void selectedSectionId;
   const cfg = surprise?.config || {};
   const layoutType = propLayout || cfg.layout || cfg.templateLayout || '';
   const resolvedUniversal =

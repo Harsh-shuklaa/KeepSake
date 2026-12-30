@@ -8,7 +8,6 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
   Check,
 } from 'lucide-react';
 import { KeepsakeLogoMark } from '../Navbar';

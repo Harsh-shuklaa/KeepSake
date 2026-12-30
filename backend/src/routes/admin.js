@@ -65,8 +65,52 @@ export async function handleAdminRoutes(req, res, url, query, send) {
   // Enforce server-side admin verification on all /api/admin/* endpoints
   await requireAdmin(req);
 
-  // 1. Platform Analytics & BI
+  // 1. Platform Analytics & BI (prefers PostgreSQL RPC `get_admin_analytics` from migration 023)
   if (req.method === 'GET' && url === '/api/admin/analytics') {
+    let rpcCounts = null;
+    try {
+      const rpcRes = await supaRest('rpc/get_admin_analytics', { method: 'POST', body: {} });
+      if (rpcRes && typeof rpcRes === 'object' && !Array.isArray(rpcRes)) {
+        rpcCounts = rpcRes;
+      }
+    } catch {
+      rpcCounts = null;
+    }
+
+    if (rpcCounts) {
+      const totalUsers = Number(rpcCounts.totalUsers || 0);
+      const totalSurprises = Number(rpcCounts.totalSurprises || 0);
+      const publishedSurprises = Number(rpcCounts.publishedSurprises || 0);
+      const totalOrders = Number(rpcCounts.totalOrders || 0);
+      const successfulPayments = Number(rpcCounts.successfulPayments || 0);
+      const failedPayments = Number(rpcCounts.failedPayments || 0);
+      const revenuePaise = Number(rpcCounts.revenuePaise || 0);
+      const conversionRate =
+        totalSurprises > 0 ? Number(((publishedSurprises / totalSurprises) * 100).toFixed(2)) : 0;
+      const averageOrderValuePaise =
+        successfulPayments > 0 ? Math.round(revenuePaise / successfulPayments) : 0;
+
+      return send(200, {
+        analytics: {
+          totalUsers,
+          totalSurprises,
+          publishedSurprises,
+          totalOrders,
+          successfulPayments,
+          failedPayments,
+          revenuePaise,
+          revenueInr: Number((revenuePaise / 100).toFixed(2)),
+          conversionRatePercent: conversionRate,
+          averageOrderValuePaise,
+          popularOccasions: [],
+          popularTemplates: [],
+          orderStatusBreakdown: {},
+          source: 'rpc',
+        },
+      });
+    }
+
+    // Fallback when migration 023 RPC is not yet deployed
     const [profiles, surprises, orders, payments, occasions, templates] = await Promise.all([
       supaRest('profiles?select=id'),
       supaRest('surprises?select=id,status,occasion_id,template_id,is_paid'),
@@ -216,12 +260,67 @@ export async function handleAdminRoutes(req, res, url, query, send) {
   }
 
   // 6. Users, Orders, Payments, Surprises, Reviews (Paginated)
-  const limit = Math.min(Number(query.get('limit') || 50), 100);
+  const limit = Math.min(Number(query.get('limit') || 50), 200);
   const offset = Math.max(Number(query.get('offset') || 0), 0);
 
   if (req.method === 'GET' && url === '/api/admin/users') {
-    const rows = await supaRest(`profiles?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`);
-    return send(200, { users: rows || [] });
+    const profileRows = await supaRest(
+      `profiles?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`
+    ).catch(() => []);
+
+    // Also pull from Supabase Auth Admin API so users without a profiles row are never hidden
+    let authUsers = [];
+    if (env.supabaseUrl && env.supabaseServiceKey) {
+      try {
+        const page = Math.floor(offset / limit) + 1;
+        const authRes = await fetchWithTimeout(
+          `${env.supabaseUrl}/auth/v1/admin/users?page=${page}&per_page=${limit}`,
+          {
+            method: 'GET',
+            headers: {
+              apikey: env.supabaseServiceKey,
+              Authorization: `Bearer ${env.supabaseServiceKey}`,
+            },
+          },
+          env.requestTimeoutMs
+        );
+        if (authRes.ok) {
+          const parsed = await authRes.json().catch(() => null);
+          if (Array.isArray(parsed?.users)) authUsers = parsed.users;
+        }
+      } catch {
+        // Fall back to profiles rows only
+      }
+    }
+
+    if (authUsers.length === 0) {
+      return send(200, { users: profileRows || [], total: (profileRows || []).length });
+    }
+
+    const profileById = new Map((profileRows || []).map((p) => [p.id, p]));
+    const merged = authUsers.map((u) => {
+      const p = profileById.get(u.id);
+      return {
+        id: u.id,
+        email: p?.email || u.email || '',
+        full_name: p?.full_name || u.user_metadata?.full_name || u.user_metadata?.name || '',
+        avatar_url: p?.avatar_url || u.user_metadata?.avatar_url || u.user_metadata?.picture || null,
+        phone: p?.phone || u.phone || null,
+        created_at: p?.created_at || u.created_at,
+        updated_at: p?.updated_at || u.updated_at || u.created_at,
+        last_sign_in_at: u.last_sign_in_at || null,
+        has_profile: Boolean(p),
+      };
+    });
+
+    // Include any profile rows not returned in this auth page (safety)
+    const seen = new Set(merged.map((m) => m.id));
+    for (const p of profileRows || []) {
+      if (!seen.has(p.id)) merged.push({ ...p, has_profile: true });
+    }
+
+    merged.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    return send(200, { users: merged, total: merged.length });
   }
   if (req.method === 'GET' && url === '/api/admin/orders') {
     const rows = await supaRest(`orders?order=created_at.desc&limit=${limit}&offset=${offset}&select=*`);

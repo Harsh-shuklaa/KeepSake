@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { env } from '../config/env.js';
 import { normalizePlanId } from '../config/pricing.js';
 import { AppError, readJsonBody, sanitizeText } from '../lib/errors.js';
-import { supaRest } from '../lib/supabaseAdmin.js';
+import { supaRest, supaStorageDelete } from '../lib/supabaseAdmin.js';
 import { assertSurpriseOwnerOrGuest, extractGuestSessionId } from '../lib/surpriseAccess.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import {
@@ -377,11 +377,32 @@ export async function handleSurpriseRoutes(req, res, url, send) {
     if (!existing) throw new AppError(404, 'Surprise not found', 'NOT_FOUND');
     if (existing.user_id !== user.id) throw new AppError(403, 'Forbidden', 'FORBIDDEN');
 
+    // Best-effort cleanup of storage assets linked to this surprise before deleting DB row
+    const linkedAssets = await supaRest(
+      `surprise_assets?surprise_id=eq.${encodeURIComponent(id)}&select=id,bucket,object_path`
+    ).catch(() => []);
+
     await supaRest(`surprises?id=eq.${encodeURIComponent(id)}`, {
       method: 'DELETE',
       token: user.accessToken,
     });
-    return send(200, { deleted: true, id });
+
+    if (Array.isArray(linkedAssets) && linkedAssets.length > 0) {
+      await Promise.allSettled(
+        linkedAssets.map(async (asset) => {
+          if (asset?.bucket && asset?.object_path) {
+            await supaStorageDelete(asset.bucket, asset.object_path).catch(() => {});
+          }
+          if (asset?.id) {
+            await supaRest(`surprise_assets?id=eq.${encodeURIComponent(asset.id)}`, {
+              method: 'DELETE',
+            }).catch(() => {});
+          }
+        })
+      );
+    }
+
+    return send(200, { deleted: true, id, cleanedAssets: Array.isArray(linkedAssets) ? linkedAssets.length : 0 });
   }
 
   // Update Surprise (Plan, ownership or guest session, and atomic edit limit enforced)

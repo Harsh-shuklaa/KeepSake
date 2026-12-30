@@ -5,18 +5,14 @@ export default function OrderSummary({
   giftTitle,
   receiverName,
   occasionLabel,
+  templateName = '',
   coverImage,
-  plan,
   grossAmountPaise,
   discountPaise = 0,
   finalAmountPaise,
   appliedCoupon = null,
-  isSignaturePrice = false,
   compact = false,
 }) {
-  const validityDays = Number(plan?.validity_days || 180);
-  const validityLabel = validityDays >= 365 ? '1 full year' : `${validityDays} days`;
-
   return (
     <div
       className={`rounded-2xl bg-surfaceLow/80 border border-borderWarm ${
@@ -27,11 +23,6 @@ export default function OrderSummary({
         <h3 className="font-serif text-lg sm:text-xl font-medium text-charcoal">
           Order Summary
         </h3>
-        {isSignaturePrice && (
-          <span className="rounded-full bg-charcoal text-[#F2CA50] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
-            Signature Edition
-          </span>
-        )}
       </div>
 
       <div className="flex items-center gap-3.5 pb-4 border-b border-borderWarm">
@@ -50,17 +41,15 @@ export default function OrderSummary({
             {giftTitle}
           </p>
           <p className="text-xs text-mutedInk truncate">
-            For {receiverName} · {plan?.name || 'Plan'} ({validityLabel})
+            For {receiverName}
+            {templateName ? ` · ${templateName}` : ''}
           </p>
         </div>
       </div>
 
       <dl className="space-y-2.5 text-sm">
         <div className="flex items-center justify-between gap-2 text-mutedInk">
-          <dt>
-            {plan?.name || 'Selected'} Plan
-            {isSignaturePrice ? ' (Signature Template)' : ''}
-          </dt>
+          <dt className="truncate">{templateName || 'Selected Template'}</dt>
           <dd className="tabular-nums font-medium text-charcoal">
             {formatInr(grossAmountPaise)}
           </dd>

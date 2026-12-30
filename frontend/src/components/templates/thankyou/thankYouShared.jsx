@@ -20,7 +20,7 @@ import {
   Camera,
 } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';
-import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';
+import { EditableText, EditableImage } from '../../studio/StudioEditContext';
 
 const CARD_ICONS = {
   heart: Heart,

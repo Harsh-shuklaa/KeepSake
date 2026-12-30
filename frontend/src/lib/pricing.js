@@ -305,6 +305,148 @@ export const getTemplatePlanAvailability = (template = {}, plans = GLOBAL_PLANS)
 };
 
 /**
+ * Determine whether a template is available for selection/purchase using its
+ * actual database availability/status fields. Never hardcodes IDs or names.
+ */
+export const isTemplateAvailable = (template = {}) => {
+  if (!template || typeof template !== 'object') return false;
+  const raw = template.raw || template;
+
+  const status = String(
+    raw.availability_status ??
+      raw.availabilityStatus ??
+      raw.status ??
+      template.availability_status ??
+      template.availabilityStatus ??
+      template.status ??
+      ''
+  )
+    .trim()
+    .toLowerCase();
+
+  if (
+    status === 'coming_soon' ||
+    status === 'coming-soon' ||
+    status === 'unavailable' ||
+    status === 'draft' ||
+    status === 'inactive'
+  ) {
+    return false;
+  }
+
+  if (
+    raw.is_available === false ||
+    raw.isAvailable === false ||
+    template.is_available === false ||
+    template.isAvailable === false
+  ) {
+    return false;
+  }
+
+  if (
+    raw.is_active === false ||
+    raw.isActive === false ||
+    template.is_active === false ||
+    template.isActive === false
+  ) {
+    return false;
+  }
+
+  if (
+    raw.is_published === false ||
+    raw.isPublished === false ||
+    template.is_published === false ||
+    template.isPublished === false
+  ) {
+    return false;
+  }
+
+  return true;
+};
+
+export const getEffectiveTemplatePricePaise = (template = {}, plans = GLOBAL_PLANS) => {
+  const availability = getTemplatePlanAvailability(template?.raw || template, plans);
+  return Number(availability?.startingPricePaise || 0);
+};
+
+/**
+ * Authoritative single template price (DB `price_paise` first, falling back to
+ * plan-availability calculation). Used across Create Surprise, Preview, Checkout,
+ * My Gifts, and Dashboard.
+ */
+export const getTemplateActualPricePaise = (template = {}, plans = GLOBAL_PLANS) => {
+  const raw = template?.raw || template || {};
+  const explicitPrice = Number(raw.price_paise ?? template?.price_paise ?? raw.starting_price_paise ?? 0);
+  if (Number.isFinite(explicitPrice) && explicitPrice > 0) {
+    return Math.round(explicitPrice);
+  }
+  return getEffectiveTemplatePricePaise(template, plans);
+};
+
+/**
+ * Dynamically sort templates with strict priority:
+ * 1. Available templates first
+ * 2. Available templates sorted by price ascending (cheapest to most expensive)
+ * 3. All Coming Soon templates after every available template, regardless of price
+ * Secondary tie-breakers: display_order asc, then name asc.
+ */
+export const sortTemplatesByPriceAsc = (templates = [], plans = GLOBAL_PLANS) => {
+  if (!Array.isArray(templates)) return [];
+  return [...templates].sort((a, b) => {
+    const availA = isTemplateAvailable(a);
+    const availB = isTemplateAvailable(b);
+    if (availA !== availB) return availA ? -1 : 1;
+
+    if (availA && availB) {
+      const priceDiff =
+        getEffectiveTemplatePricePaise(a, plans) - getEffectiveTemplatePricePaise(b, plans);
+      if (priceDiff !== 0) return priceDiff;
+    }
+
+    const orderA = Number(a?.displayOrder ?? a?.display_order ?? a?.raw?.display_order ?? 999);
+    const orderB = Number(b?.displayOrder ?? b?.display_order ?? b?.raw?.display_order ?? 999);
+    if (orderA !== orderB) return orderA - orderB;
+    return String(a?.name || '').localeCompare(String(b?.name || ''));
+  });
+};
+
+/**
+ * Sort templates keeping all available templates ahead of Coming Soon templates,
+ * applying `compareFn` within each group (defaulting to price ascending).
+ */
+export const sortTemplatesByAvailability = (templates = [], compareFn = null) => {
+  if (!Array.isArray(templates)) return [];
+  return [...templates].sort((a, b) => {
+    const availA = isTemplateAvailable(a);
+    const availB = isTemplateAvailable(b);
+    if (availA !== availB) return availA ? -1 : 1;
+    if (typeof compareFn === 'function') return compareFn(a, b);
+    return 0;
+  });
+};
+
+/**
+ * Return 1 available template per distinct price point, sorted by price ascending.
+ * Prefers featured templates within the same price tier when available.
+ */
+export const pickOneTemplatePerPrice = (templates = [], plans = GLOBAL_PLANS) => {
+  const sorted = sortTemplatesByPriceAsc(templates, plans).filter((t) =>
+    isTemplateAvailable(t)
+  );
+  const byPrice = new Map();
+  for (const tpl of sorted) {
+    const price = getEffectiveTemplatePricePaise(tpl, plans);
+    const existing = byPrice.get(price);
+    const isFeatured = Boolean(tpl?.isFeatured || tpl?.is_featured);
+    const existingFeatured = Boolean(existing?.isFeatured || existing?.is_featured);
+    if (!existing || (isFeatured && !existingFeatured)) {
+      byPrice.set(price, tpl);
+    }
+  }
+  return Array.from(byPrice.values());
+};
+
+/**
  * Filter plan features against what the selected template actually supports,
  * so the Studio never promises music/timeline features on a template that lacks them.
  */

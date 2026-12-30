@@ -71,9 +71,16 @@ const MiniLivePreview = ({
         </button>
       </div>
 
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={onExpand}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onExpand?.();
+          }
+        }}
         ref={containerRef}
         className="relative w-full block text-left overflow-hidden bg-canvas cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-roseAccent"
         style={{ height: `${containerHeight}px` }}
@@ -100,7 +107,7 @@ const MiniLivePreview = ({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/15 to-transparent"
         />
-      </button>
+      </div>
     </section>
   );
 };

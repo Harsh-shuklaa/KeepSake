@@ -4,6 +4,7 @@ import {
   DEFAULT_PLAN_MAP,
   formatPlanForResponse,
   getTemplatePlanAvailability,
+  isTemplateAvailable,
   normalizePlanId,
 } from '../config/pricing.js';
 import { getAllCatalogTemplates } from '../lib/templateCatalog.js';
@@ -74,6 +75,137 @@ export const verifyPaymentBinding = ({
 
 const isFounderCouponEnabled = () => Boolean(env.founderCouponCode && env.founderEmail);
 
+const derivePlanIdFromPrice = (pricePaise, tpl = null) => {
+  const num = Number(pricePaise || 0);
+  if (num >= 9900) return 'ultimate';
+  if (num >= 7900) return 'premium';
+  if (tpl?.tier) return normalizePlanId(tpl.tier);
+  return 'basic';
+};
+
+/**
+ * Single source of truth for template pricing & availability.
+ * Queries the database `templates` table first (falling back to the local catalog
+ * only when the DB is unavailable), validates availability, and returns the exact
+ * authoritative price in paise.
+ */
+export const resolveAuthoritativeTemplatePrice = async ({
+  templateId = null,
+  templateSlug = null,
+  supaRestFn = supaRest,
+} = {}) => {
+  let dbTpl = null;
+  const isUuid = (val) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(val || ''));
+
+  if (templateId && isUuid(templateId)) {
+    const rows = await supaRestFn(
+      `templates?id=eq.${encodeURIComponent(templateId)}&select=*`
+    ).catch(() => []);
+    dbTpl = Array.isArray(rows) ? rows[0] || null : null;
+  }
+
+  if (!dbTpl && templateSlug) {
+    const rows = await supaRestFn(
+      `templates?slug=eq.${encodeURIComponent(templateSlug)}&select=*`
+    ).catch(() => []);
+    dbTpl = Array.isArray(rows) ? rows[0] || null : null;
+  }
+
+  const catalogTpl =
+    getAllCatalogTemplates().find(
+      (t) =>
+        (templateSlug && (t.slug === templateSlug || t.id === templateSlug)) ||
+        (templateId && (t.id === templateId || t.slug === templateId)) ||
+        (dbTpl?.slug && t.slug === dbTpl.slug)
+    ) || null;
+
+  const tpl = dbTpl || catalogTpl;
+  if (!tpl) {
+    return null;
+  }
+
+  if (!isTemplateAvailable(tpl)) {
+    throw new AppError(
+      400,
+      'This template is coming soon and cannot be purchased yet.',
+      'TEMPLATE_UNAVAILABLE'
+    );
+  }
+
+  const rawPrice = Number(tpl.price_paise);
+  const pricePaise =
+    Number.isFinite(rawPrice) && rawPrice > 0
+      ? Math.round(rawPrice)
+      : getTemplatePlanAvailability(tpl).startingPricePaise;
+
+  const planId = derivePlanIdFromPrice(pricePaise, tpl);
+  const plan = formatPlanForResponse(DEFAULT_PLAN_MAP[planId]);
+
+  return {
+    template: tpl,
+    templateId: dbTpl?.id || tpl.id || null,
+    templateSlug: tpl.slug || templateSlug || null,
+    templateName: tpl.name || tpl.slug || 'Custom Template',
+    pricePaise,
+    planId,
+    plan,
+    source: dbTpl ? 'database' : 'catalog',
+  };
+};
+
+const applyCouponToAmount = async ({ grossAmount, couponCode, userEmail = null }) => {
+  let discountPaise = 0;
+  let couponId = null;
+  let isLifetimeFree = false;
+
+  if (couponCode) {
+    const code = sanitizeText(couponCode).toUpperCase();
+    if (isFounderCouponEnabled() && code === env.founderCouponCode) {
+      const normalizedEmail = String(userEmail || '').trim().toLowerCase();
+      if (!normalizedEmail || normalizedEmail !== env.founderEmail) {
+        throw new AppError(403, 'This coupon is restricted to an authorized account.', 'COUPON_RESTRICTED');
+      }
+      isLifetimeFree = true;
+      discountPaise = grossAmount;
+      return {
+        couponId: null,
+        discountPaise,
+        finalAmount: 0,
+        isLifetimeFree,
+      };
+    }
+
+    const coupons = await supaRest(
+      `coupons?code=eq.${encodeURIComponent(code)}&is_active=eq.true&select=*`
+    ).catch(() => []);
+    const coupon = coupons?.[0];
+    if (!coupon) throw new AppError(400, 'Invalid coupon code', 'INVALID_COUPON');
+    if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
+      throw new AppError(400, 'Coupon expired', 'COUPON_EXPIRED');
+    }
+    if (coupon.max_uses !== null && coupon.used_count >= coupon.max_uses) {
+      throw new AppError(400, 'Coupon usage limit reached', 'COUPON_EXHAUSTED');
+    }
+    if (grossAmount < coupon.min_order_paise) {
+      throw new AppError(400, 'Minimum order amount not met for coupon', 'MIN_ORDER_NOT_MET');
+    }
+
+    couponId = coupon.id;
+    discountPaise =
+      coupon.discount_type === 'percentage'
+        ? Math.floor((grossAmount * coupon.discount_value) / 100)
+        : Math.min(coupon.discount_value, grossAmount);
+  }
+
+  return {
+    couponId,
+    discountPaise,
+    finalAmount: Math.max(0, grossAmount - discountPaise),
+    isLifetimeFree,
+  };
+};
+
 const resolvePlanAndAmount = async (rawPlanId, couponCode, userEmail = null) => {
   const planId = normalizePlanId(rawPlanId, { strict: true });
   let dbPlan = null;
@@ -94,60 +226,13 @@ const resolvePlanAndAmount = async (rawPlanId, couponCode, userEmail = null) => 
     throw new AppError(400, `Invalid planId: ${planId}`, 'INVALID_PLAN');
   }
 
-  let discountPaise = 0;
-  let couponId = null;
-
-  let isLifetimeFree = false;
-
-  if (couponCode) {
-    const code = sanitizeText(couponCode).toUpperCase();
-    if (isFounderCouponEnabled() && code === env.founderCouponCode) {
-      const normalizedEmail = String(userEmail || '').trim().toLowerCase();
-      if (!normalizedEmail || normalizedEmail !== env.founderEmail) {
-        throw new AppError(403, 'This coupon is restricted to an authorized account.', 'COUPON_RESTRICTED');
-      }
-      isLifetimeFree = true;
-      discountPaise = grossAmount;
-      return {
-        plan,
-        planId,
-        couponId: null,
-        grossAmount,
-        discountPaise,
-        finalAmount: 0,
-        isLifetimeFree,
-      };
-    }
-
-    const coupons = await supaRest(`coupons?code=eq.${encodeURIComponent(code)}&is_active=eq.true&select=*`).catch(() => []);
-    const coupon = coupons?.[0];
-    if (!coupon) throw new AppError(400, 'Invalid coupon code', 'INVALID_COUPON');
-    if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
-      throw new AppError(400, 'Coupon expired', 'COUPON_EXPIRED');
-    }
-    if (coupon.max_uses !== null && coupon.used_count >= coupon.max_uses) {
-      throw new AppError(400, 'Coupon usage limit reached', 'COUPON_EXHAUSTED');
-    }
-    if (grossAmount < coupon.min_order_paise) {
-      throw new AppError(400, 'Minimum order amount not met for coupon', 'MIN_ORDER_NOT_MET');
-    }
-
-    couponId = coupon.id;
-    discountPaise =
-      coupon.discount_type === 'percentage'
-        ? Math.floor((grossAmount * coupon.discount_value) / 100)
-        : Math.min(coupon.discount_value, grossAmount);
-  }
-
-    return {
-      plan,
-      planId,
-      couponId,
-      grossAmount,
-      discountPaise,
-      finalAmount: Math.max(0, grossAmount - discountPaise),
-      isLifetimeFree,
-    };
+  const couponResult = await applyCouponToAmount({ grossAmount, couponCode, userEmail });
+  return {
+    plan,
+    planId,
+    grossAmount,
+    ...couponResult,
+  };
 };
 
 const incrementCouponUsageAtomic = async (couponId) => {
@@ -210,40 +295,73 @@ export async function handlePaymentRoutes(req, res, url, send) {
       throw new AppError(400, 'surpriseId is required', 'VALIDATION_ERROR');
     }
 
-    const surpriseRows = await supaRest(`surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,slug,user_id,is_paid,status,title,config,plan_id`);
+    const surpriseRows = await supaRest(
+      `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,slug,user_id,is_paid,status,title,config,plan_id,template_id`
+    );
     const surprise = surpriseRows?.[0];
     if (!surprise) {
       throw new AppError(404, 'Surprise draft not found', 'NOT_FOUND');
     }
     assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
 
-    let { plan, planId, couponId, grossAmount, discountPaise, finalAmount, isLifetimeFree } = await resolvePlanAndAmount(rawPlanId, couponCode, user?.email || null);
-    const tplSlug = surprise.config?.templateSlug;
-    if (tplSlug) {
-      const catalogTpl = getAllCatalogTemplates().find((t) => t.slug === tplSlug || t.id === tplSlug);
-      if (catalogTpl) {
-        const availability = getTemplatePlanAvailability(catalogTpl);
-        if (!availability.availablePlans.includes(planId)) {
-          throw new AppError(
-            400,
-            `This template requires the ${availability.minPlanId} plan or higher (${availability.availabilityLabel})`,
-            'PLAN_TIER_REQUIRED'
-          );
-        }
-        // Signature/special-edition template pricing (e.g. ₹149 Nocturnal Luxury)
-        if (Number(catalogTpl.price_paise) > grossAmount) {
-          grossAmount = Number(catalogTpl.price_paise);
-          if (isLifetimeFree) {
-            discountPaise = grossAmount;
-            finalAmount = 0;
-          } else {
-            finalAmount = Math.max(0, grossAmount - discountPaise);
-          }
-        }
+    // Authoritative template-based pricing (DB price is the single source of truth).
+    const tplSlug = surprise.config?.templateSlug || null;
+    const tplAuth = await resolveAuthoritativeTemplatePrice({
+      templateId: surprise.template_id || null,
+      templateSlug: tplSlug,
+    });
+
+    let plan;
+    let planId;
+    let couponId;
+    let grossAmount;
+    let discountPaise;
+    let finalAmount;
+    let isLifetimeFree;
+    let templateName;
+
+    if (tplAuth) {
+      grossAmount = tplAuth.pricePaise;
+      planId = tplAuth.planId;
+      plan = tplAuth.plan;
+      templateName = tplAuth.templateName;
+      const couponRes = await applyCouponToAmount({
+        grossAmount,
+        couponCode,
+        userEmail: user?.email || null,
+      });
+      couponId = couponRes.couponId;
+      discountPaise = couponRes.discountPaise;
+      finalAmount = couponRes.finalAmount;
+      isLifetimeFree = couponRes.isLifetimeFree;
+    } else {
+      const legacyRes = await resolvePlanAndAmount(rawPlanId, couponCode, user?.email || null);
+      plan = legacyRes.plan;
+      planId = legacyRes.planId;
+      couponId = legacyRes.couponId;
+      grossAmount = legacyRes.grossAmount;
+      discountPaise = legacyRes.discountPaise;
+      finalAmount = legacyRes.finalAmount;
+      isLifetimeFree = legacyRes.isLifetimeFree;
+      templateName = surprise.config?.templateName || tplSlug || surprise.title || 'Custom Template';
+    }
+
+    // Never trust any price/amount sent by the frontend — reject tampered amounts immediately.
+    const clientSentAmount =
+      body.amount ?? body.amountPaise ?? body.pricePaise ?? body.finalAmountPaise ?? null;
+    if (clientSentAmount !== null && clientSentAmount !== undefined) {
+      const parsedClient = Number(clientSentAmount);
+      if (!Number.isFinite(parsedClient) || Math.round(parsedClient) !== finalAmount) {
+        throw new AppError(
+          400,
+          'Submitted amount does not match the authoritative template price.',
+          'PRICE_MISMATCH',
+          { expectedAmountPaise: finalAmount }
+        );
       }
     }
+
     const occasion = surprise.config?.occasion || 'surprise';
-    const templateName = surprise.config?.templateName || surprise.config?.templateSlug || surprise.title || 'Custom Template';
     if (finalAmount === 0) {
       if (couponId) {
         await incrementCouponUsageAtomic(couponId);
@@ -546,12 +664,17 @@ export async function handlePaymentRoutes(req, res, url, send) {
 
     const surpriseId = url.split('/')[3];
     const rows = await supaRest(
-      `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,slug,user_id,status,is_paid,title,config,plan_id,razorpay_order_id,razorpay_payment_id,updated_at`
+      `surprises?id=eq.${encodeURIComponent(surpriseId)}&select=id,slug,user_id,status,is_paid,title,config,plan_id,template_id,razorpay_order_id,razorpay_payment_id,updated_at`
     );
     const surprise = rows?.[0];
     assertSurpriseOwnerOrGuest(surprise, user, guestSessionId);
 
-    const effectivePlanId = normalizePlanId(surprise.plan_id || 'basic');
+    const tplAuth = await resolveAuthoritativeTemplatePrice({
+      templateId: surprise.template_id || null,
+      templateSlug: surprise.config?.templateSlug || null,
+    }).catch(() => null);
+
+    const effectivePlanId = tplAuth?.planId || normalizePlanId(surprise.plan_id || 'basic');
     const plans = await supaRest(`plans?id=eq.${encodeURIComponent(effectivePlanId)}&select=*`).catch(() => []);
     const plan = formatPlanForResponse(plans?.[0] || DEFAULT_PLAN_MAP[effectivePlanId]);
 
@@ -567,12 +690,12 @@ export async function handlePaymentRoutes(req, res, url, send) {
       slug: surprise.slug || surprise.id,
       transactionId: payment?.razorpay_payment_id || surprise.razorpay_payment_id || null,
       orderId: payment?.razorpay_order_id || surprise.razorpay_order_id || null,
-      amountPaise: payment?.amount_paise ?? plan.price_paise ?? 0,
+      amountPaise: payment?.amount_paise ?? tplAuth?.pricePaise ?? plan.price_paise ?? 0,
       currency: payment?.currency || 'INR',
       planId: effectivePlanId,
       planName: plan.name,
       occasion: surprise.config?.occasion || 'surprise',
-      templateName: surprise.config?.templateName || surprise.config?.templateSlug || surprise.title || 'Custom Template',
+      templateName: tplAuth?.templateName || surprise.config?.templateName || surprise.config?.templateSlug || surprise.title || 'Custom Template',
       updatedAt: surprise.updated_at,
     });
   }

@@ -3,7 +3,6 @@ import {
   apiRequest,
   getStoredToken,
   setStoredToken,
-  getStoredRefreshToken,
   setStoredRefreshToken,
 } from '../lib/apiClient';
 

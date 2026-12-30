@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
+import { useFeedback } from '../context/FeedbackContext';
 import { API_BASE, apiRequest, getStoredToken } from '../lib/apiClient';
 
 const uploadAdminAsset = async (bucket, file) => {
@@ -142,6 +143,10 @@ const AdminDashboard = () => {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [loadingTab, setLoadingTab] = useState(false);
+  const [showOccAdvanced, setShowOccAdvanced] = useState(false);
+  const loadedTabsRef = useState(() => new Set())[0];
+  const { confirm, toast } = useFeedback();
 
   // Occasion Filters & Pagination
   const [occSearch, setOccSearch] = useState('');
@@ -183,58 +188,105 @@ const AdminDashboard = () => {
     }
   }, [authLoading, user, navigate]);
 
-  const loadAll = async () => {
+  const loadDbHealth = async () => {
+    const health = await apiRequest('/api/admin/db-health', { auth: true }).catch((err) => ({
+      status: 'critical',
+      state: 'DATABASE_UNAVAILABLE',
+      schemaVersion: 'unknown',
+      expectedSchemaVersion: '023',
+      pendingMigrations: [],
+      missingTables: [],
+      missingColumns: [],
+      missingTemplates: [],
+      missingRelationships: [],
+      invalidMappings: [],
+      warnings: [err?.message || 'Unable to load database diagnostics'],
+    }));
+    setDbHealth(health || null);
+  };
+
+  // Lazy per-tab loader: avoids firing all 12 admin API requests on initial mount or after every edit
+  const loadTab = async (targetTab, { force = false } = {}) => {
+    if (!force && loadedTabsRef.has(targetTab)) return;
     setError('');
+    setLoadingTab(true);
     try {
-      const [ana, occ, tpl, pln, ord, pay, usr, srp, rev, cpn, tkt, health] = await Promise.all([
-        apiRequest('/api/admin/analytics', { auth: true }),
-        apiRequest('/api/admin/occasions?limit=200', { auth: true }),
-        apiRequest('/api/admin/templates', { auth: true }),
-        apiRequest('/api/admin/plans', { auth: true }),
-        apiRequest('/api/admin/orders', { auth: true }),
-        apiRequest('/api/admin/payments', { auth: true }).catch(() => ({ payments: [] })),
-        apiRequest('/api/admin/users', { auth: true }).catch(() => ({ users: [] })),
-        apiRequest('/api/admin/surprises', { auth: true }).catch(() => ({ surprises: [] })),
-        apiRequest('/api/admin/reviews', { auth: true }).catch(() => ({ reviews: [] })),
-        apiRequest('/api/admin/coupons', { auth: true }),
-        apiRequest('/api/admin/support', { auth: true }).catch(() => ({ tickets: [] })),
-        apiRequest('/api/admin/db-health', { auth: true }).catch((err) => ({
-          status: 'critical',
-          state: 'DATABASE_UNAVAILABLE',
-          schemaVersion: 'unknown',
-          expectedSchemaVersion: '013',
-          pendingMigrations: [],
-          missingTables: [],
-          missingColumns: [],
-          missingTemplates: [],
-          missingRelationships: [],
-          invalidMappings: [],
-          warnings: [err?.message || 'Unable to load database diagnostics'],
-        })),
-      ]);
-      setAnalytics(ana.analytics);
-      setOccasions(occ.occasions || []);
-      setTemplates(tpl.templates || []);
-      setPlans(pln.plans || []);
-      setOrders(ord.orders || []);
-      setPayments(pay.payments || []);
-      setUsers(usr.users || []);
-      setSurprisesList(srp.surprises || []);
-      setReviews(rev.reviews || []);
-      setCoupons(cpn.coupons || []);
-      setSupportTickets(tkt.tickets || []);
-      setDbHealth(health || null);
+      if (targetTab === 'analytics') {
+        const [ana] = await Promise.all([
+          apiRequest('/api/admin/analytics', { auth: true }),
+          loadDbHealth(),
+        ]);
+        setAnalytics(ana.analytics);
+      } else if (targetTab === 'occasions') {
+        const [occ, tpl] = await Promise.all([
+          apiRequest('/api/admin/occasions?limit=200', { auth: true }),
+          loadedTabsRef.has('templates')
+            ? Promise.resolve(null)
+            : apiRequest('/api/admin/templates', { auth: true }),
+        ]);
+        setOccasions(occ.occasions || []);
+        if (tpl) {
+          setTemplates(tpl.templates || []);
+          loadedTabsRef.add('templates');
+        }
+      } else if (targetTab === 'templates') {
+        const [tpl, occ] = await Promise.all([
+          apiRequest('/api/admin/templates', { auth: true }),
+          loadedTabsRef.has('occasions')
+            ? Promise.resolve(null)
+            : apiRequest('/api/admin/occasions?limit=200', { auth: true }),
+        ]);
+        setTemplates(tpl.templates || []);
+        if (occ) {
+          setOccasions(occ.occasions || []);
+          loadedTabsRef.add('occasions');
+        }
+      } else if (targetTab === 'plans') {
+        const pln = await apiRequest('/api/admin/plans', { auth: true });
+        setPlans(pln.plans || []);
+      } else if (targetTab === 'coupons') {
+        const cpn = await apiRequest('/api/admin/coupons', { auth: true });
+        setCoupons(cpn.coupons || []);
+      } else if (targetTab === 'orders') {
+        const ord = await apiRequest('/api/admin/orders', { auth: true });
+        setOrders(ord.orders || []);
+      } else if (targetTab === 'payments') {
+        const pay = await apiRequest('/api/admin/payments', { auth: true }).catch(() => ({ payments: [] }));
+        setPayments(pay.payments || []);
+      } else if (targetTab === 'users') {
+        const usr = await apiRequest('/api/admin/users?limit=200', { auth: true }).catch(() => ({ users: [] }));
+        setUsers(usr.users || []);
+      } else if (targetTab === 'surprises') {
+        const srp = await apiRequest('/api/admin/surprises', { auth: true }).catch(() => ({ surprises: [] }));
+        setSurprisesList(srp.surprises || []);
+      } else if (targetTab === 'reviews') {
+        const rev = await apiRequest('/api/admin/reviews', { auth: true }).catch(() => ({ reviews: [] }));
+        setReviews(rev.reviews || []);
+      } else if (targetTab === 'support') {
+        const tkt = await apiRequest('/api/admin/support', { auth: true }).catch(() => ({ tickets: [] }));
+        setSupportTickets(tkt.tickets || []);
+      }
+      loadedTabsRef.add(targetTab);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoadingTab(false);
     }
+  };
+
+  // Backwards-compatible helper called by existing mutations: refreshes only the active tab
+  const loadAll = async () => {
+    await loadTab(tab, { force: true });
   };
 
   const adminUserId = user?.id || null;
   const isAdminUser = Boolean(user?.isAdmin);
 
   useEffect(() => {
-    if (adminUserId && isAdminUser) loadAll();
-  }, [adminUserId, isAdminUser]);
+    if (adminUserId && isAdminUser) {
+      loadTab(tab);
+    }
+  }, [adminUserId, isAdminUser, tab]);
 
   const handleSaveOccasion = async (e) => {
     e.preventDefault();
@@ -248,6 +300,7 @@ const AdminDashboard = () => {
           body: occForm,
         });
         setSuccessMsg('Occasion updated.');
+        toast.success('Occasion updated!');
       } else {
         await apiRequest('/api/admin/occasions', {
           method: 'POST',
@@ -255,11 +308,14 @@ const AdminDashboard = () => {
           body: occForm,
         });
         setSuccessMsg('Occasion created.');
+        toast.success('Occasion created!');
       }
       setOccForm(EMPTY_OCCASION);
+      setShowOccAdvanced(false);
       await loadAll();
     } catch (err) {
       setError(err.message);
+      toast.error(err.message || 'Could not save occasion.');
     }
   };
 
@@ -296,9 +352,21 @@ const AdminDashboard = () => {
   };
 
   const handleDeleteOccasion = async (id) => {
-    if (!window.confirm('Delete this occasion?')) return;
-    await apiRequest(`/api/admin/occasions/${id}`, { method: 'DELETE', auth: true });
-    loadAll();
+    const ok = await confirm({
+      title: 'Delete this occasion?',
+      message: 'This occasion will be removed from the marketplace catalog.',
+      confirmText: 'Yes, delete',
+      cancelText: 'Keep it',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await apiRequest(`/api/admin/occasions/${id}`, { method: 'DELETE', auth: true });
+      toast.success('Occasion deleted.');
+      loadAll();
+    } catch (err) {
+      toast.error(err.message || 'Could not delete occasion.');
+    }
   };
 
   const handleMoveOrder = async (idx, dir) => {
@@ -449,9 +517,21 @@ const AdminDashboard = () => {
   };
 
   const handleDeleteTemplate = async (id) => {
-    if (!window.confirm('Delete this template?')) return;
-    await apiRequest(`/api/admin/templates/${id}`, { method: 'DELETE', auth: true });
-    loadAll();
+    const ok = await confirm({
+      title: 'Delete this template?',
+      message: 'This template will be removed from the catalog.',
+      confirmText: 'Yes, delete',
+      cancelText: 'Keep it',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await apiRequest(`/api/admin/templates/${id}`, { method: 'DELETE', auth: true });
+      toast.success('Template deleted.');
+      loadAll();
+    } catch (err) {
+      toast.error(err.message || 'Could not delete template.');
+    }
   };
 
   const handleCreateCoupon = async (e) => {
@@ -484,7 +564,22 @@ const AdminDashboard = () => {
       <Navbar />
       <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-serif text-3xl font-semibold text-charcoal">Admin Console</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="font-serif text-3xl font-semibold text-charcoal">Admin Console</h1>
+            {loadingTab && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-surfaceLow border border-borderWarm px-3 py-1 text-[11px] font-medium text-mutedInk">
+                Loading…
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={loadingTab}
+              onClick={() => loadTab(tab, { force: true })}
+              className="rounded-full bg-white border border-borderWarm px-3 py-1 text-[11px] font-semibold text-charcoal hover:border-charcoal disabled:opacity-50"
+            >
+              Refresh
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             {[
               { id: 'analytics', label: 'Analytics', icon: BarChart3 },
@@ -743,225 +838,390 @@ const AdminDashboard = () => {
 
         {tab === 'occasions' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Create / Edit Occasion Form */}
-            <form onSubmit={handleSaveOccasion} className="lg:col-span-4 saas-card p-6 space-y-3.5 h-fit text-xs">
-              <div className="flex items-center justify-between">
-                <h2 className="font-serif text-xl font-semibold text-charcoal">
-                  {occForm.id ? 'Edit Occasion' : 'Create Occasion'}
-                </h2>
+            {/* Create / Edit Occasion Form (Clean + Live Preview + Theme Presets + Collapsible Advanced) */}
+            <form onSubmit={handleSaveOccasion} className="lg:col-span-4 saas-card p-5 sm:p-6 space-y-4 h-fit text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-serif text-xl font-semibold text-charcoal">
+                    {occForm.id ? 'Edit Occasion' : 'Create Occasion'}
+                  </h2>
+                  <p className="text-[11px] text-mutedInk">
+                    {occForm.id ? 'Update card details & live appearance' : 'Quick setup — takes under 30 seconds'}
+                  </p>
+                </div>
                 {occForm.id && (
                   <button
                     type="button"
-                    onClick={() => setOccForm(EMPTY_OCCASION)}
-                    className="text-xs text-roseAccent underline"
+                    onClick={() => {
+                      setOccForm(EMPTY_OCCASION);
+                      setShowOccAdvanced(false);
+                    }}
+                    className="rounded-full border border-borderWarm px-3 py-1 text-[11px] font-medium text-roseAccent hover:bg-roseSoft transition"
                   >
-                    New
+                    + New
                   </button>
                 )}
               </div>
 
-              <input
-                value={occForm.name}
-                onChange={(e) => {
-                  const name = e.target.value;
-                  setOccForm((prev) => ({
-                    ...prev,
-                    name,
-                    slug: prev.id ? prev.slug : name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-                  }));
-                }}
-                placeholder="Occasion Name *"
-                required
-                className="w-full px-3 py-2 rounded-lg border border-borderWarm"
-              />
-              <input
-                value={occForm.slug}
-                onChange={(e) => setOccForm({ ...occForm, slug: e.target.value })}
-                placeholder="unique-slug *"
-                required
-                className="w-full px-3 py-2 rounded-lg border border-borderWarm font-mono"
-              />
-              <input
-                value={occForm.short_description}
-                onChange={(e) => setOccForm({ ...occForm, short_description: e.target.value })}
-                placeholder="Short description"
-                className="w-full px-3 py-2 rounded-lg border border-borderWarm"
-              />
-              <textarea
-                rows={2}
-                value={occForm.description}
-                onChange={(e) => setOccForm({ ...occForm, description: e.target.value })}
-                placeholder="Full description"
-                className="w-full px-3 py-2 rounded-lg border border-borderWarm"
-              />
+              {/* Live Occasion Card Preview */}
+              <div
+                className="rounded-2xl overflow-hidden border border-borderWarm shadow-sm"
+                style={{ backgroundColor: occForm.background_color || '#FAF8F5' }}
+              >
+                <div className="relative h-28 w-full overflow-hidden bg-surfaceLow">
+                  {occForm.thumbnail_url ? (
+                    <img
+                      src={occForm.thumbnail_url}
+                      alt={occForm.name || 'Occasion preview'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full flex items-center justify-center text-[11px] font-medium text-white/90"
+                      style={{
+                        background: `linear-gradient(135deg, ${occForm.primary_color || occForm.theme_color || '#D96C83'}, ${occForm.secondary_color || '#E9DFD2'})`,
+                      }}
+                    >
+                      Live Card Preview
+                    </div>
+                  )}
+                  <div className="absolute top-2 left-2 flex gap-1.5">
+                    {occForm.is_featured && (
+                      <span className="rounded-full bg-stitchGold text-charcoal px-2 py-0.5 text-[10px] font-semibold">
+                        Featured
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        occForm.is_active ? 'bg-white/90 text-charcoal' : 'bg-charcoal/80 text-white'
+                      }`}
+                    >
+                      {occForm.is_active ? 'Active' : 'Hidden'}
+                    </span>
+                  </div>
+                </div>
+                <div className="p-3">
+                  <p className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: occForm.accent_color || '#D96C83' }}>
+                    {occForm.category || 'Category'}
+                  </p>
+                  <p className="font-serif text-base font-medium text-charcoal truncate">
+                    {occForm.name || 'Occasion Name'}
+                  </p>
+                  <p className="text-[11px] text-mutedInk truncate">
+                    {occForm.short_description || 'Short description will appear here'}
+                  </p>
+                </div>
+              </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={occForm.category}
-                  onChange={(e) => setOccForm({ ...occForm, category: e.target.value })}
-                  className="px-3 py-2 rounded-lg border border-borderWarm bg-white"
+              {/* Core Fields with Clear Labels */}
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-charcoal mb-1">Occasion Name *</label>
+                  <input
+                    value={occForm.name}
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      setOccForm((prev) => ({
+                        ...prev,
+                        name,
+                        slug: prev.id ? prev.slug : name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+                      }));
+                    }}
+                    placeholder="e.g. Mother's Day"
+                    required
+                    className="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white focus:border-charcoal outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-charcoal mb-1">
+                    URL Slug * <span className="font-normal text-mutedInk">(auto-filled)</span>
+                  </label>
+                  <input
+                    value={occForm.slug}
+                    onChange={(e) =>
+                      setOccForm({
+                        ...occForm,
+                        slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+                      })
+                    }
+                    placeholder="mothers-day"
+                    required
+                    className="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white font-mono text-[11px] focus:border-charcoal outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-charcoal mb-1">Short Tagline</label>
+                  <input
+                    value={occForm.short_description}
+                    onChange={(e) => setOccForm({ ...occForm, short_description: e.target.value })}
+                    placeholder="One crisp line shown on occasion cards"
+                    className="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white focus:border-charcoal outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-charcoal mb-1">Full Description</label>
+                  <textarea
+                    rows={2}
+                    value={occForm.description}
+                    onChange={(e) => setOccForm({ ...occForm, description: e.target.value })}
+                    placeholder="Shown on the occasion detail page header"
+                    className="w-full px-3 py-2 rounded-xl border border-borderWarm bg-white focus:border-charcoal outline-none resize-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-charcoal mb-1">Category</label>
+                    <select
+                      value={occForm.category}
+                      onChange={(e) => setOccForm({ ...occForm, category: e.target.value })}
+                      className="w-full px-2.5 py-2 rounded-xl border border-borderWarm bg-white"
+                    >
+                      {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-charcoal mb-1">Icon</label>
+                    <select
+                      value={occForm.icon}
+                      onChange={(e) => setOccForm({ ...occForm, icon: e.target.value })}
+                      className="w-full px-2.5 py-2 rounded-xl border border-borderWarm bg-white"
+                    >
+                      {ICONS.map((ic) => <option key={ic} value={ic}>{ic}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* One-Click Color Palette Presets */}
+              <div className="space-y-2 pt-2 border-t border-borderWarm">
+                <p className="font-semibold text-[11px] uppercase tracking-wider text-mutedInk">Quick Color Theme</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { name: 'Rose', primary: '#D96C83', secondary: '#F8ECEF', bg: '#FAF8F5', accent: '#D96C83' },
+                    { name: 'Gold', primary: '#C6A46D', secondary: '#FFEED9', bg: '#FAF7F0', accent: '#9A7739' },
+                    { name: 'Lavender', primary: '#8478B8', secondary: '#F1EFF8', bg: '#F8F7FC', accent: '#6B5EA5' },
+                    { name: 'Sage', primary: '#4B7B5E', secondary: '#E8F2EC', bg: '#F6FAF7', accent: '#3B644B' },
+                    { name: 'Noir', primary: '#25221F', secondary: '#E9DFD2', bg: '#F5F1EC', accent: '#C6A46D' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() =>
+                        setOccForm((prev) => ({
+                          ...prev,
+                          theme_color: preset.primary,
+                          primary_color: preset.primary,
+                          secondary_color: preset.secondary,
+                          background_color: preset.bg,
+                          accent_color: preset.accent,
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full border border-borderWarm bg-white px-2.5 py-1 text-[11px] font-medium text-charcoal hover:border-charcoal transition"
+                    >
+                      <span className="w-3 h-3 rounded-full border border-black/10" style={{ backgroundColor: preset.primary }} />
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Thumbnail & Banner Uploads with Preview */}
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <div className="space-y-1">
+                  <label className="block p-2.5 rounded-xl border border-dashed border-borderWarm text-center cursor-pointer hover:border-charcoal bg-canvas/50 transition">
+                    {occForm.thumbnail_url ? (
+                      <img src={occForm.thumbnail_url} alt="Thumbnail" className="w-full h-14 object-cover rounded-lg mb-1" />
+                    ) : (
+                      <Upload size={15} className="mx-auto mb-1 text-roseAccent" />
+                    )}
+                    <span className="block font-medium text-charcoal">
+                      {occForm.thumbnail_url ? 'Change Thumb' : 'Thumbnail (4:3)'}
+                    </span>
+                    <input type="file" accept="image/*" onChange={(e) => handleImageUpload('thumbnail_url', e.target.files?.[0])} className="hidden" />
+                  </label>
+                  {occForm.thumbnail_url && (
+                    <button
+                      type="button"
+                      onClick={() => setOccForm((prev) => ({ ...prev, thumbnail_url: '' }))}
+                      className="w-full text-[10px] text-roseAccent hover:underline"
+                    >
+                      Remove thumbnail
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block p-2.5 rounded-xl border border-dashed border-borderWarm text-center cursor-pointer hover:border-charcoal bg-canvas/50 transition">
+                    {occForm.banner_url ? (
+                      <img src={occForm.banner_url} alt="Banner" className="w-full h-14 object-cover rounded-lg mb-1" />
+                    ) : (
+                      <Upload size={15} className="mx-auto mb-1 text-roseAccent" />
+                    )}
+                    <span className="block font-medium text-charcoal">
+                      {occForm.banner_url ? 'Change Banner' : 'Banner (16:9)'}
+                    </span>
+                    <input type="file" accept="image/*" onChange={(e) => handleImageUpload('banner_url', e.target.files?.[0])} className="hidden" />
+                  </label>
+                  {occForm.banner_url && (
+                    <button
+                      type="button"
+                      onClick={() => setOccForm((prev) => ({ ...prev, banner_url: '' }))}
+                      className="w-full text-[10px] text-roseAccent hover:underline"
+                    >
+                      Remove banner
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Collapsible Advanced Design, Typography & Sections */}
+              <div className="pt-2 border-t border-borderWarm">
+                <button
+                  type="button"
+                  onClick={() => setShowOccAdvanced((v) => !v)}
+                  className="w-full flex items-center justify-between py-1.5 text-[11px] font-semibold uppercase tracking-wider text-mutedInk hover:text-charcoal"
                 >
-                  {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <select
-                  value={occForm.icon}
-                  onChange={(e) => setOccForm({ ...occForm, icon: e.target.value })}
-                  className="px-3 py-2 rounded-lg border border-borderWarm bg-white"
-                >
-                  {ICONS.map((ic) => <option key={ic} value={ic}>{ic}</option>)}
-                </select>
-              </div>
+                  <span>Advanced Design & Sections</span>
+                  <span>{showOccAdvanced ? '▲ Hide' : '▼ Customize'}</span>
+                </button>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] text-mutedInk mb-1">Primary Color</label>
-                  <input
-                    type="color"
-                    value={occForm.primary_color || occForm.theme_color || '#D96C83'}
-                    onChange={(e) => setOccForm({ ...occForm, primary_color: e.target.value, theme_color: e.target.value })}
-                    className="w-full h-9 rounded border border-borderWarm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-mutedInk mb-1">Secondary Color</label>
-                  <input
-                    type="color"
-                    value={occForm.secondary_color || '#F4C2C2'}
-                    onChange={(e) => setOccForm({ ...occForm, secondary_color: e.target.value })}
-                    className="w-full h-9 rounded border border-borderWarm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-mutedInk mb-1">Background Color</label>
-                  <input
-                    type="color"
-                    value={occForm.background_color || '#FAF8F5'}
-                    onChange={(e) => setOccForm({ ...occForm, background_color: e.target.value })}
-                    className="w-full h-9 rounded border border-borderWarm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-mutedInk mb-1">Accent Color</label>
-                  <input
-                    type="color"
-                    value={occForm.accent_color || '#D96C83'}
-                    onChange={(e) => setOccForm({ ...occForm, accent_color: e.target.value })}
-                    className="w-full h-9 rounded border border-borderWarm"
-                  />
-                </div>
-              </div>
-
-              {/* Typography & Layout Controls */}
-              <div className="pt-2 border-t border-borderWarm space-y-2">
-                <p className="font-semibold text-[11px] uppercase tracking-wider text-mutedInk">Typography & Showcase</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={occForm.heading_font || 'Playfair Display'}
-                    onChange={(e) => setOccForm({ ...occForm, heading_font: e.target.value })}
-                    className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
-                    title="Heading Font"
-                  >
-                    {FONT_OPTIONS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-                  </select>
-                  <select
-                    value={occForm.body_font || 'Manrope'}
-                    onChange={(e) => setOccForm({ ...occForm, body_font: e.target.value })}
-                    className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
-                    title="Body Font"
-                  >
-                    {FONT_OPTIONS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={occForm.hero_layout || 'split-editorial'}
-                    onChange={(e) => setOccForm({ ...occForm, hero_layout: e.target.value })}
-                    className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
-                    title="Hero Layout"
-                  >
-                    {HERO_LAYOUT_OPTIONS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-                  </select>
-                  <select
-                    value={occForm.card_style || 'editorial-framed'}
-                    onChange={(e) => setOccForm({ ...occForm, card_style: e.target.value })}
-                    className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
-                    title="Card Style"
-                  >
-                    {CARD_STYLE_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={occForm.animation_style || 'smooth-silk'}
-                    onChange={(e) => setOccForm({ ...occForm, animation_style: e.target.value })}
-                    className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
-                    title="Animation Style"
-                  >
-                    {ANIMATION_STYLE_OPTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
-                  </select>
-                  <select
-                    value={occForm.cta_style || 'velvet-burgundy'}
-                    onChange={(e) => setOccForm({ ...occForm, cta_style: e.target.value })}
-                    className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
-                    title="CTA Style"
-                  >
-                    {CTA_STYLE_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  </select>
-                </div>
-                <input
-                  value={occForm.design_config?.tagline || ''}
-                  onChange={(e) =>
-                    setOccForm((prev) => ({
-                      ...prev,
-                      design_config: { ...(prev.design_config || {}), tagline: e.target.value },
-                    }))
-                  }
-                  placeholder="Hero Eyebrow Tagline"
-                  className="w-full px-3 py-2 rounded-lg border border-borderWarm"
-                />
-              </div>
-
-              {/* Section Order & Enable/Disable */}
-              <div className="pt-2 border-t border-borderWarm space-y-1.5">
-                <p className="font-semibold text-[11px] uppercase tracking-wider text-mutedInk">Showcase Sections</p>
-                {(occForm.design_config?.section_order || DEFAULT_SECTION_ORDER).map((sec, idx) => {
-                  const isOn = occForm.design_config?.enabled_sections?.[sec] !== false;
-                  return (
-                    <div key={sec} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-borderWarm bg-canvas">
-                      <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" checked={isOn} onChange={() => toggleOccSection(sec)} />
-                        <span className="capitalize">{sec.replace(/_/g, ' ')}</span>
-                      </label>
-                      <div className="flex gap-1">
-                        <button type="button" onClick={() => moveOccSection(idx, -1)} className="p-1 rounded hover:bg-white"><ArrowUp size={11} /></button>
-                        <button type="button" onClick={() => moveOccSection(idx, 1)} className="p-1 rounded hover:bg-white"><ArrowDown size={11} /></button>
+                {showOccAdvanced && (
+                  <div className="mt-2.5 space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] text-mutedInk mb-1">Primary Color</label>
+                        <input
+                          type="color"
+                          value={occForm.primary_color || occForm.theme_color || '#D96C83'}
+                          onChange={(e) => setOccForm({ ...occForm, primary_color: e.target.value, theme_color: e.target.value })}
+                          className="w-full h-8 rounded border border-borderWarm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-mutedInk mb-1">Secondary Color</label>
+                        <input
+                          type="color"
+                          value={occForm.secondary_color || '#F4C2C2'}
+                          onChange={(e) => setOccForm({ ...occForm, secondary_color: e.target.value })}
+                          className="w-full h-8 rounded border border-borderWarm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-mutedInk mb-1">Background Color</label>
+                        <input
+                          type="color"
+                          value={occForm.background_color || '#FAF8F5'}
+                          onChange={(e) => setOccForm({ ...occForm, background_color: e.target.value })}
+                          className="w-full h-8 rounded border border-borderWarm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-mutedInk mb-1">Accent Color</label>
+                        <input
+                          type="color"
+                          value={occForm.accent_color || '#D96C83'}
+                          onChange={(e) => setOccForm({ ...occForm, accent_color: e.target.value })}
+                          className="w-full h-8 rounded border border-borderWarm"
+                        />
                       </div>
                     </div>
-                  );
-                })}
-              </div>
 
-              {/* Thumbnail & Banner Uploads */}
-              <div className="grid grid-cols-2 gap-2">
-                <label className="p-2.5 rounded-lg border border-dashed border-borderWarm text-center cursor-pointer hover:border-charcoal">
-                  <Upload size={14} className="mx-auto mb-1 text-roseAccent" />
-                  <span>{occForm.thumbnail_url ? 'Thumbnail Ready' : 'Upload Thumbnail'}</span>
-                  <input type="file" accept="image/*" onChange={(e) => handleImageUpload('thumbnail_url', e.target.files?.[0])} className="hidden" />
-                </label>
-                <label className="p-2.5 rounded-lg border border-dashed border-borderWarm text-center cursor-pointer hover:border-charcoal">
-                  <Upload size={14} className="mx-auto mb-1 text-roseAccent" />
-                  <span>{occForm.banner_url ? 'Banner Ready' : 'Upload Banner'}</span>
-                  <input type="file" accept="image/*" onChange={(e) => handleImageUpload('banner_url', e.target.files?.[0])} className="hidden" />
-                </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        value={occForm.heading_font || 'Playfair Display'}
+                        onChange={(e) => setOccForm({ ...occForm, heading_font: e.target.value })}
+                        className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
+                        title="Heading Font"
+                      >
+                        {FONT_OPTIONS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                      </select>
+                      <select
+                        value={occForm.body_font || 'Manrope'}
+                        onChange={(e) => setOccForm({ ...occForm, body_font: e.target.value })}
+                        className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
+                        title="Body Font"
+                      >
+                        {FONT_OPTIONS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                      </select>
+                      <select
+                        value={occForm.hero_layout || 'split-editorial'}
+                        onChange={(e) => setOccForm({ ...occForm, hero_layout: e.target.value })}
+                        className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
+                        title="Hero Layout"
+                      >
+                        {HERO_LAYOUT_OPTIONS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
+                      </select>
+                      <select
+                        value={occForm.card_style || 'editorial-framed'}
+                        onChange={(e) => setOccForm({ ...occForm, card_style: e.target.value })}
+                        className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
+                        title="Card Style"
+                      >
+                        {CARD_STYLE_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                      </select>
+                      <select
+                        value={occForm.animation_style || 'smooth-silk'}
+                        onChange={(e) => setOccForm({ ...occForm, animation_style: e.target.value })}
+                        className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
+                        title="Animation Style"
+                      >
+                        {ANIMATION_STYLE_OPTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+                      </select>
+                      <select
+                        value={occForm.cta_style || 'velvet-burgundy'}
+                        onChange={(e) => setOccForm({ ...occForm, cta_style: e.target.value })}
+                        className="px-2.5 py-2 rounded-lg border border-borderWarm bg-white"
+                        title="CTA Style"
+                      >
+                        {CTA_STYLE_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                      </select>
+                    </div>
+
+                    <input
+                      value={occForm.design_config?.tagline || ''}
+                      onChange={(e) =>
+                        setOccForm((prev) => ({
+                          ...prev,
+                          design_config: { ...(prev.design_config || {}), tagline: e.target.value },
+                        }))
+                      }
+                      placeholder="Hero Eyebrow Tagline"
+                      className="w-full px-3 py-2 rounded-lg border border-borderWarm bg-white"
+                    />
+
+                    <div className="space-y-1.5">
+                      <p className="font-semibold text-[10px] uppercase tracking-wider text-mutedInk">Showcase Sections</p>
+                      {(occForm.design_config?.section_order || DEFAULT_SECTION_ORDER).map((sec, idx) => {
+                        const isOn = occForm.design_config?.enabled_sections?.[sec] !== false;
+                        return (
+                          <div key={sec} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-borderWarm bg-canvas">
+                            <label className="inline-flex items-center gap-2 cursor-pointer">
+                              <input type="checkbox" checked={isOn} onChange={() => toggleOccSection(sec)} />
+                              <span className="capitalize">{sec.replace(/_/g, ' ')}</span>
+                            </label>
+                            <div className="flex gap-1">
+                              <button type="button" onClick={() => moveOccSection(idx, -1)} className="p-1 rounded hover:bg-white"><ArrowUp size={11} /></button>
+                              <button type="button" onClick={() => moveOccSection(idx, 1)} className="p-1 rounded hover:bg-white"><ArrowDown size={11} /></button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <label className="inline-flex items-center gap-1.5">
-                  <input type="checkbox" checked={occForm.is_featured} onChange={(e) => setOccForm({ ...occForm, is_featured: e.target.checked })} />
-                  Featured
+                <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-charcoal">
+                  <input type="checkbox" className="accent-roseAccent" checked={occForm.is_featured} onChange={(e) => setOccForm({ ...occForm, is_featured: e.target.checked })} />
+                  Featured on Home
                 </label>
-                <label className="inline-flex items-center gap-1.5">
-                  <input type="checkbox" checked={occForm.is_active} onChange={(e) => setOccForm({ ...occForm, is_active: e.target.checked })} />
+                <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-charcoal">
+                  <input type="checkbox" className="accent-charcoal" checked={occForm.is_active} onChange={(e) => setOccForm({ ...occForm, is_active: e.target.checked })} />
                   Active
                 </label>
               </div>
@@ -971,7 +1231,7 @@ const AdminDashboard = () => {
                 disabled={uploadingImg}
                 className="w-full py-2.5 rounded-xl bg-charcoal text-white font-semibold hover:bg-roseAccent transition disabled:opacity-50"
               >
-                {uploadingImg ? 'Uploading...' : occForm.id ? 'Update Occasion' : 'Create Occasion'}
+                {uploadingImg ? 'Uploading Image…' : occForm.id ? 'Update Occasion' : 'Create Occasion'}
               </button>
             </form>
 
@@ -1591,13 +1851,22 @@ const AdminDashboard = () => {
                       {p.status === 'captured' && (
                         <button
                           onClick={async () => {
-                            if (!window.confirm('Issue full refund via Razorpay?')) return;
+                            const ok = await confirm({
+                              title: 'Issue full refund?',
+                              message: 'This will refund the payment via Razorpay and unpublish the associated keepsake.',
+                              confirmText: 'Issue refund',
+                              cancelText: 'Cancel',
+                              variant: 'danger',
+                            });
+                            if (!ok) return;
                             try {
                               await apiRequest(`/api/admin/payments/${p.id}/refund`, { method: 'POST', auth: true });
                               setSuccessMsg('Refund processed.');
+                              toast.success('Refund issued and keepsake unpublished.');
                               loadAll();
                             } catch (err) {
                               setError(err.message);
+                              toast.error(err.message || 'Refund failed.');
                             }
                           }}
                           className="px-2.5 py-1 rounded border border-borderWarm text-xs hover:text-red-600"

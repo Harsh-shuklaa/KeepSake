@@ -198,8 +198,7 @@ export async function handleResponseRoutes(req, res, url, send) {
     const surpriseMap = new Map(ownedList.map((s) => [s.id, s]));
     const inFilter = ownedList.map((s) => encodeURIComponent(s.id)).join(',');
     const rows = await supaRest(
-      `recipient_responses?surprise_id=in.(${inFilter})&order=created_at.desc&limit=${limit}&offset=${offset}&select=id,surprise_id,response_type,reaction,message,voice_storage_path,voice_mime_type,voice_size_bytes,voice_duration_sec,is_read,created_at`,
-      { token: user.accessToken }
+      `recipient_responses?surprise_id=in.(${inFilter})&order=created_at.desc&limit=${limit}&offset=${offset}&select=id,surprise_id,response_type,reaction,message,voice_storage_path,voice_mime_type,voice_size_bytes,voice_duration_sec,is_read,created_at`
     );
 
     const responseRows = Array.isArray(rows) ? rows : [];
@@ -242,15 +241,13 @@ export async function handleResponseRoutes(req, res, url, send) {
     const isRead = body?.isRead !== undefined ? Boolean(body.isRead) : true;
 
     const existingRows = await supaRest(
-      `recipient_responses?id=eq.${encodeURIComponent(responseId)}&select=id,surprise_id`,
-      { token: user.accessToken }
+      `recipient_responses?id=eq.${encodeURIComponent(responseId)}&select=id,surprise_id`
     );
     const existing = existingRows?.[0];
     if (!existing) throw new AppError(404, 'Response not found', 'NOT_FOUND');
 
     const surpriseRows = await supaRest(
-      `surprises?id=eq.${encodeURIComponent(existing.surprise_id)}&select=id,user_id`,
-      { token: user.accessToken }
+      `surprises?id=eq.${encodeURIComponent(existing.surprise_id)}&select=id,user_id`
     );
     const surprise = surpriseRows?.[0];
     if (!surprise || surprise.user_id !== user.id) {
@@ -259,7 +256,6 @@ export async function handleResponseRoutes(req, res, url, send) {
 
     const updated = await supaRest(`recipient_responses?id=eq.${encodeURIComponent(responseId)}`, {
       method: 'PATCH',
-      token: user.accessToken,
       prefer: 'return=representation',
       body: { is_read: isRead, updated_at: new Date().toISOString() },
     });
@@ -283,7 +279,6 @@ export async function handleResponseRoutes(req, res, url, send) {
     const inFilter = ids.map((id) => encodeURIComponent(id)).join(',');
     await supaRest(`recipient_responses?surprise_id=in.(${inFilter})&is_read=eq.false`, {
       method: 'PATCH',
-      token: user.accessToken,
       body: { is_read: true, updated_at: new Date().toISOString() },
     });
 

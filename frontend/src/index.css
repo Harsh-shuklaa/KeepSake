@@ -77,6 +77,40 @@
   font-family: 'Caveat', 'Shadows Into Light', cursive;
 }
 
+@keyframes ks-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.ks-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    #F5F1EC 0%,
+    #FAF8F5 40%,
+    #F8ECEF 55%,
+    #F5F1EC 100%
+  );
+  background-size: 200% 100%;
+  animation: ks-shimmer 1.7s ease-in-out infinite;
+}
+
+@keyframes ks-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.ks-float {
+  animation: ks-float 2.8s ease-in-out infinite;
+}
+
 .font-retro-mono {
   font-family: 'Space Mono', monospace;
 }

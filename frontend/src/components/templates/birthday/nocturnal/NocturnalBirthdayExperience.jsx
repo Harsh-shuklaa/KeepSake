@@ -92,16 +92,7 @@ export function NocturnalBirthdayExperience({ content = {} }) {
   const romanMilestone = toRomanNumeral(config.ageMilestone);
   const theme = config.theme;
   const sealInitial = (config.recipientName || 'A').charAt(0).toUpperCase();
-  const activeAnim = animationsMap || content?._animations || {};
-  const animDuration = Number(activeAnim.duration) > 0 ? Number(activeAnim.duration) : 0.7;
-  const animDelay = Number(activeAnim.delay) >= 0 ? Number(activeAnim.delay) : 0;
-  const photoAnimVariants = {
-    fade: { initial: { opacity: 0 }, whileInView: { opacity: 1 } },
-    zoom: { initial: { opacity: 0, scale: 0.92 }, whileInView: { opacity: 1, scale: 1 } },
-    flip: { initial: { opacity: 0, rotateY: 18 }, whileInView: { opacity: 1, rotateY: 0 } },
-    stagger: { initial: { opacity: 0, y: 20 }, whileInView: { opacity: 1, y: 0 } },
-  };
-  const activePhotoAnim = photoAnimVariants[activeAnim.photoPreset] || photoAnimVariants.fade;
+  void animationsMap;
 
   const [activeChapter, setActiveChapter] = useState('intro');
   const [envelopeOpen, setEnvelopeOpen] = useState(false);

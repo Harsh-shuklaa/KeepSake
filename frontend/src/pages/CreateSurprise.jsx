@@ -9,19 +9,13 @@ import {
   CheckCircle2,
   Smartphone,
   Monitor,
-  Plus,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
   Save,
   CreditCard,
   Copy,
   Check,
   ExternalLink,
-  Upload,
   Lock,
   Play,
-  Pause,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -39,10 +33,10 @@ import {
   normalizePlanId,
   getPlanById,
   getPlanFeatureBreakdown,
+  getTemplateActualPricePaise,
   getTemplatePlanAvailability,
   formatInr,
 } from '../lib/pricing';
-import { GlobalPricingCards } from '../components/pricing/GlobalPricingSection';
 import Navbar from '../components/Navbar';
 import SurpriseRenderer from '../components/SurpriseRenderer';
 import TemplateFieldEditor from '../components/studio/TemplateFieldEditor';
@@ -57,6 +51,7 @@ import MobilePreviewFrame from '../components/studio/MobilePreviewFrame';
 import EditorOnboardingTour from '../components/studio/EditorOnboardingTour';
 import GuidedCustomizationWizard from '../components/studio/GuidedCustomizationWizard';
 import { useAuth } from '../context/AuthContext';
+import { useFeedback } from '../context/FeedbackContext';
 import { apiRequest } from '../lib/apiClient';
 import { uploadSurprisePhoto } from '../lib/supabaseClient';
 import { optimizeImageFile, validateImageFile } from '../lib/imageOptimizer';
@@ -193,12 +188,15 @@ const CreateSurprise = () => {
   const [toastMessage, setToastMessage] = useState('');
   const [editUsage, setEditUsage] = useState({ editCount: 0, maxEdits: null, remainingEdits: null });
 
+  const { confirm, toast } = useFeedback();
+
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
+    toast.info(msg);
     setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? '' : prev));
     }, 3000);
-  }, []);
+  }, [toast]);
 
   const [senderName, setSenderName] = useState('');
   const [receiverName, setReceiverName] = useState('');
@@ -221,7 +219,6 @@ const CreateSurprise = () => {
   const [layoutType, setLayoutType] = useState('');
   const [layoutArrangement, setLayoutArrangement] = useState('default');
   const [includeStoryText, setIncludeStoryText] = useState(true);
-  const [draggedPhotoIdx, setDraggedPhotoIdx] = useState(null);
   const [typographyStyle, setTypographyStyle] = useState('serif');
   const [password, setPassword] = useState('');
   const [passwordHint, setPasswordHint] = useState('');
@@ -453,13 +450,15 @@ const CreateSurprise = () => {
     }));
   };
 
-  const handleResetTemplate = () => {
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm('Reset this template back to its original default design and text?')
-    ) {
-      return;
-    }
+  const handleResetTemplate = async () => {
+    const ok = await confirm({
+      title: 'Reset this template?',
+      message: 'All your text, photos, and styling edits will reset back to the original default design.',
+      confirmText: 'Reset template',
+      cancelText: 'Keep editing',
+      variant: 'danger',
+    });
+    if (!ok) return;
     pushHistorySnapshot();
     const demo =
       activeTemplate?.layout_configuration?.demo ||
@@ -803,15 +802,9 @@ const CreateSurprise = () => {
 
   const templateAvailability = getTemplatePlanAvailability(activeTemplate?.raw || activeTemplate, plans);
   const currentPlan = getPlanById(plans, selectedPlan);
-  const specialPricePaise =
-    templateAvailability?.startingPricePaise > 9900
-      ? templateAvailability.startingPricePaise
-      : 0;
-  const effectiveGrossPaise = Math.max(
-    Number(currentPlan.price_paise || 0),
-    Number(specialPricePaise || 0)
-  );
-  const isSignaturePrice = specialPricePaise > Number(currentPlan.price_paise || 0);
+  const effectiveGrossPaise = activeTemplate
+    ? getTemplateActualPricePaise(activeTemplate?.raw || activeTemplate, plans)
+    : Number(currentPlan.price_paise || 4900);
   const planBreakdown = getPlanFeatureBreakdown(currentPlan, activeTemplate);
 
   useEffect(() => {
@@ -1170,6 +1163,24 @@ const CreateSurprise = () => {
     // NEVER allow silent/automatic server PATCH requests to consume a paid gift's edit limit
     if (silent && isPaid) return null;
     if (saving && !silent) return null;
+    // Ask explicit confirmation before consuming a paid edit slot (no extra charge ever)
+    if (!silent && isPaid && surpriseId) {
+      const remaining =
+        typeof editUsage.remainingEdits === 'number'
+          ? editUsage.remainingEdits
+          : null;
+      const ok = await confirm({
+        title: 'Save changes to your gift?',
+        message:
+          remaining !== null
+            ? `No additional payment is required. Saving will update your existing gift and use 1 edit slot (${remaining} remaining).`
+            : 'No additional payment is required. Saving will update your existing gift.',
+        confirmText: 'Save Changes',
+        cancelText: 'Keep editing',
+        variant: 'gold',
+      });
+      if (!ok) return null;
+    }
     const effectiveSender = senderName.trim() || String(templateContent?.senderName || '').trim();
     const effectiveReceiver =
       receiverName.trim() ||
@@ -1654,7 +1665,12 @@ const CreateSurprise = () => {
     try {
       const res = await apiRequest('/api/coupons/validate', {
         method: 'POST',
-        body: { code: couponCode.trim(), planId: selectedPlan },
+        body: {
+          code: couponCode.trim(),
+          planId: selectedPlan,
+          templateId: activeTemplate?.id || null,
+          templateSlug: activeTemplate?.slug || null,
+        },
       });
       setCouponDiscount(res.discountPaise || 0);
       setCouponMessage(`Coupon ${res.code} applied! Saved ₹${Math.round((res.discountPaise || 0) / 100)}.`);
@@ -1763,7 +1779,7 @@ const CreateSurprise = () => {
         amount: orderRes.amount,
         currency: orderRes.currency,
         name: 'Keepsake',
-        description: `${currentPlan.name} Plan · Personalized Surprise`,
+        description: `${activeTemplate?.name || 'Keepsake'} · Personalized Surprise`,
         order_id: orderRes.orderId,
         handler: async (response) => {
           setPublishStage('verifying');
@@ -2223,7 +2239,7 @@ const CreateSurprise = () => {
             {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
             <span>{saving ? 'Saving...' : 'Save Draft'}</span>
           </button>
-          {!(hasTemplateFields && step !== 6 && studioMode === 'visual') && (
+          {!(hasTemplateFields && step !== 6 && (studioMode === 'visual' || studioMode === 'guided')) && (
             <div className="lg:hidden flex rounded-lg border border-borderWarm overflow-hidden" role="tablist" aria-label="Studio view mode">
               <button
                 type="button"
@@ -3040,42 +3056,16 @@ const CreateSurprise = () => {
                   )}
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-mutedInk">Select Plan</label>
-                    {templateAvailability.minPlanId !== 'basic' && (
-                      <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                        {templateAvailability.availabilityLabel}
-                      </span>
-                    )}
+                <div className="rounded-xl bg-canvas border border-borderWarm p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">Selected Template</p>
+                    <p className="text-sm font-semibold text-charcoal truncate">
+                      {activeTemplate?.name || mainHeading || 'Custom Template'}
+                    </p>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 mt-1">
-                    {plans.map((p) => {
-                      const isAllowed = templateAvailability.availablePlans.includes(p.id);
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          disabled={!isAllowed}
-                          onClick={() => handleSelectPlan(p.id)}
-                          className={`py-2 px-2 rounded-xl border text-xs font-semibold transition ${
-                            !isAllowed
-                              ? 'bg-stone-100 text-stone-400 border-stone-200 cursor-not-allowed opacity-70'
-                              : selectedPlan === p.id
-                              ? 'bg-charcoal text-white border-charcoal'
-                              : 'bg-white border-borderWarm hover:border-charcoal'
-                          }`}
-                        >
-                          <div>{p.name}</div>
-                          <div className="text-[10px] opacity-80">
-                            {isAllowed
-                              ? formatInr(Math.max(Number(p.price_paise || 0), Number(specialPricePaise || 0)))
-                              : 'Tier locked'}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <span className="font-serif text-xl font-semibold text-charcoal tabular-nums shrink-0">
+                    {formatInr(effectiveGrossPaise)}
+                  </span>
                 </div>
               </div>
             )}
@@ -3155,15 +3145,8 @@ const CreateSurprise = () => {
               <div className="space-y-4">
                 <h2 className="font-serif text-xl font-semibold text-charcoal">Step 3: Background Music</h2>
                 {!currentPlan.allow_music ? (
-                  <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-2">
-                    <p className="font-semibold">Music selection is available on Premium (₹79) and Ultimate (₹99).</p>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectPlan('premium')}
-                      className="px-3 py-1.5 rounded-lg bg-charcoal text-white font-semibold"
-                    >
-                      Switch to Premium (₹79)
-                    </button>
+                  <div className="p-4 rounded-xl bg-surfaceLow border border-borderWarm text-xs text-mutedInk">
+                    <p className="font-semibold text-charcoal">Background music is not included with this template.</p>
                   </div>
                 ) : (
                   <MusicSelector
@@ -3324,20 +3307,26 @@ const CreateSurprise = () => {
             {step === 6 && (
               <div className="space-y-5">
                 <div>
-                  <h2 className="font-serif text-xl font-semibold text-charcoal">Step 6: Choose Your Plan & Checkout</h2>
+                  <h2 className="font-serif text-xl font-semibold text-charcoal">Step 6: Review &amp; Checkout</h2>
                   <p className="text-xs text-mutedInk mt-1">
-                    Same fixed pricing across every occasion and template. Prices are validated server-side before Razorpay payment.
+                    Final price matches your selected template and is verified server-side before Razorpay payment.
                   </p>
                 </div>
 
-                {/* Pricing Selection (All 3 Plans + Comparison) */}
-                <GlobalPricingCards
-                  plans={plans}
-                  selectedPlanId={selectedPlan}
-                  onSelectPlan={handleSelectPlan}
-                  showComparison={true}
-                  compact={true}
-                />
+                <div className="rounded-2xl bg-canvas border border-borderWarm p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-mutedInk">Selected Template</p>
+                    <p className="font-serif text-lg font-semibold text-charcoal truncate">
+                      {activeTemplate?.name || mainHeading || 'Custom Template'}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-mutedInk">Price</p>
+                    <p className="font-serif text-2xl font-semibold text-charcoal tabular-nums">
+                      {formatInr(effectiveGrossPaise)}
+                    </p>
+                  </div>
+                </div>
 
                 <button
                   type="button"
@@ -3444,10 +3433,9 @@ const CreateSurprise = () => {
                     <span className="font-medium">{activeTemplate?.name || mainHeading || 'Custom Template'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-mutedInk">Selected Plan</span>
+                    <span className="text-mutedInk">Template Price</span>
                     <span className="font-semibold text-charcoal">
-                      {currentPlan.name} – {formatInr(effectiveGrossPaise)}
-                      {isSignaturePrice ? ' (Signature Edition)' : currentPlan.is_recommended ? ' (Recommended)' : ''}
+                      {formatInr(effectiveGrossPaise)}
                     </span>
                   </div>
                   <div className="pt-2 border-t border-borderWarm/60 space-y-1">

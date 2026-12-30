@@ -27,7 +27,7 @@ import MusicSelector from './MusicSelector';
 import CroppedPhoto from './CroppedPhoto';
 import MobilePreviewFrame from './MobilePreviewFrame';
 import { KeepsakeLogoMark } from '../Navbar';
-import { formatInr } from '../../lib/pricing';
+import { formatInr, getTemplateActualPricePaise } from '../../lib/pricing';
 import { getSlotSpecForTemplate } from '../../lib/templatePhotoSlots';
 import { ALLOWED_IMAGE_ACCEPT } from '../../lib/imageOptimizer';
 
@@ -97,7 +97,12 @@ export default function GuidedCustomizationWizard({
   );
 
   const allowMusic = Boolean(template?.customization_options?.allowMusic);
-  const pricePaise = Number(template?.price_paise) || 4900;
+  const pricePaise =
+    (typeof getTemplateActualPricePaise === 'function'
+      ? getTemplateActualPricePaise(template)
+      : 0) ||
+    Number(template?.starting_price_paise || template?.price_paise) ||
+    4900;
   const templateSlug = template?.slug || '';
 
   const steps = useMemo(() => {

@@ -28,7 +28,7 @@ const ParallaxSection = () => {
                          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-80" />
                          <div className="absolute bottom-0 left-0 w-full p-8 md:p-12">
                              <p className="text-[#2d1b2e] text-xl md:text-2xl font-serif italic border-l-4 border-pink-500 pl-4 py-2">
-                                 "{slide.caption}"
+                                 &ldquo;{slide.caption}&rdquo;
                              </p>
                          </div>
                      </div>

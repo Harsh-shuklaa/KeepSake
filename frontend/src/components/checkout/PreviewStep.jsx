@@ -1,5 +1,6 @@
 import { ArrowRight, Edit3, Music, CalendarHeart, User, Sparkles } from 'lucide-react';
 import SurpriseRenderer from '../SurpriseRenderer';
+import { formatInr } from '../../lib/pricing';
 
 export default function PreviewStep({
   surprise,
@@ -8,6 +9,7 @@ export default function PreviewStep({
   senderName,
   occasionLabel,
   templateName,
+  templatePricePaise = 4900,
   editUrl,
   onContinue,
 }) {
@@ -30,11 +32,14 @@ export default function PreviewStep({
             {giftTitle}
           </h1>
           <p className="text-sm text-mutedInk mt-1">
-            Review the exact experience your recipient will open before choosing a plan.
+            Review the exact experience your recipient will open before proceeding to payment.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-mutedInk">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-charcoal text-white px-3.5 py-1.5 font-semibold tabular-nums">
+            {formatInr(templatePricePaise)}
+          </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-borderWarm px-3 py-1.5 text-charcoal">
             <CalendarHeart size={13} className="text-roseAccent" aria-hidden="true" />
             {occasionLabel || 'Digital Gift'}
@@ -100,7 +105,7 @@ export default function PreviewStep({
           onClick={onContinue}
           className="inline-flex items-center justify-center gap-2 rounded-full bg-stitchAccent text-charcoal px-8 py-3.5 text-[15px] font-semibold shadow-sm hover:-translate-y-0.5 transition-transform"
         >
-          <span>Continue to Plan</span>
+          <span>Continue to Payment ({formatInr(templatePricePaise)})</span>
           <ArrowRight size={17} aria-hidden="true" />
         </button>
       </div>

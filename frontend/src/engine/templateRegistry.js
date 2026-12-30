@@ -9,7 +9,7 @@ import { OPEN_WHEN_SAD_TEMPLATES } from '../lib/openWhenSadTemplates';
 import { THANK_YOU_TEMPLATES } from '../lib/thankYouTemplates';
 import { CONGRATULATIONS_TEMPLATES } from '../lib/congratulationsTemplates';
 import { AESTHETIC_LAYOUT_CATEGORIES } from '../lib/aestheticTemplates';
-import { getTemplatePlanAvailability } from '../lib/pricing';
+import { getTemplatePlanAvailability, isTemplateAvailable } from '../lib/pricing';
 
 // Component family keys mapped in UniversalTemplateRenderer
 export const REGISTERED_COMPONENT_KEYS = new Set([
@@ -121,7 +121,11 @@ const normalizeTemplateEntry = (raw, componentKey, defaultOccasion) => {
       };
     })(),
     isActive: raw.is_active !== false,
+    isPublished: raw.is_published !== false,
+    isAvailable: isTemplateAvailable(raw),
+    availabilityStatus: isTemplateAvailable(raw) ? 'available' : 'coming_soon',
     isFeatured: Boolean(raw.is_featured),
+    displayOrder: Number(raw.display_order ?? 999),
     // Keep raw fields for backward compatibility with existing pages
     raw,
   };
@@ -217,6 +221,12 @@ export function resolveTemplate(identifier, dbTemplate = null) {
   }
   if (!dbTemplate) return registered;
 
+  const mergedRaw = {
+    ...(registered.raw || {}),
+    ...dbTemplate,
+  };
+  const available = isTemplateAvailable(mergedRaw);
+
   return {
     ...registered,
     id: dbTemplate.id || registered.id,
@@ -225,6 +235,10 @@ export function resolveTemplate(identifier, dbTemplate = null) {
     thumbnail: dbTemplate.thumbnail_url || dbTemplate.preview_image_url || registered.thumbnail,
     occasionId: dbTemplate.occasion_id || registered.occasionId,
     isActive: dbTemplate.is_active !== false,
+    isPublished: dbTemplate.is_published !== false,
+    isAvailable: available,
+    availabilityStatus: available ? 'available' : 'coming_soon',
+    displayOrder: Number(dbTemplate.display_order ?? registered.displayOrder ?? 999),
     pricingCompatibility: {
       ...registered.pricingCompatibility,
       tier: (dbTemplate.tier || registered.pricingCompatibility.tier).toLowerCase(),
@@ -234,6 +248,7 @@ export function resolveTemplate(identifier, dbTemplate = null) {
       Array.isArray(dbTemplate.customization_options?.fields) && dbTemplate.customization_options.fields.length > 0
         ? dbTemplate.customization_options.fields
         : registered.editableFields,
+    raw: mergedRaw,
   };
 }
 

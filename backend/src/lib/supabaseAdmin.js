@@ -192,6 +192,47 @@ export async function supaStorageSignUrlsBatch(bucket, objectPaths, expiresInSec
   return map;
 }
 
+export async function supaStorageCreateSignedUploadUrl(bucket, objectPath, timeoutMs = env.requestTimeoutMs) {
+  if (!env.supabaseUrl || !env.supabaseServiceKey) {
+    throw new AppError(500, 'SUPABASE_SERVICE_ROLE_KEY is required for signed upload URLs', 'CONFIG_ERROR');
+  }
+  const safePath = String(objectPath)
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const res = await fetchWithTimeout(
+    `${env.supabaseUrl}/storage/v1/object/upload/sign/${encodeURIComponent(bucket)}/${safePath}`,
+    {
+      method: 'POST',
+      headers: headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+    },
+    timeoutMs
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new AppError(
+      res.status >= 400 && res.status < 500 ? res.status : 502,
+      errText || 'Failed to create signed upload URL',
+      'STORAGE_ERROR'
+    );
+  }
+  const data = await res.json().catch(() => null);
+  const signedRelUrl = data?.url || '';
+  if (!signedRelUrl) {
+    throw new AppError(502, 'Storage did not return a signed upload URL', 'STORAGE_ERROR');
+  }
+  const signedUploadUrl = signedRelUrl.startsWith('http')
+    ? signedRelUrl
+    : `${env.supabaseUrl}/storage/v1${signedRelUrl.startsWith('/') ? '' : '/'}${signedRelUrl}`;
+  return {
+    signedUploadUrl,
+    token: data?.token || null,
+    objectPath,
+    bucket,
+  };
+}
+
 export async function supaStorageDelete(bucket, objectPath) {
   if (!env.supabaseUrl) {
     throw new AppError(500, 'Supabase Storage not configured', 'CONFIG_ERROR');

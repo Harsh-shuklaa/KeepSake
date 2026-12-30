@@ -6,13 +6,12 @@ export default function PaymentStep({
   giftTitle,
   receiverName,
   occasionLabel,
+  templateName = '',
   coverImage,
-  plan,
   grossAmountPaise,
   discountPaise,
   finalAmountPaise,
   appliedCoupon,
-  isSignaturePrice,
   processing,
   alreadyPaid,
   payError,
@@ -27,7 +26,7 @@ export default function PaymentStep({
       <div className="text-center max-w-2xl mx-auto">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-stitchSecondary px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-charcoal">
           <Lock size={12} aria-hidden="true" />
-          Step 04 · Secure Payment
+          Step 03 · Secure Payment
         </span>
         <h1 className="font-serif text-3xl sm:text-4xl font-medium text-charcoal mt-2.5">
           {alreadyPaid ? 'Ready to Publish' : 'Complete Your Payment'}
@@ -46,13 +45,12 @@ export default function PaymentStep({
             giftTitle={giftTitle}
             receiverName={receiverName}
             occasionLabel={occasionLabel}
+            templateName={templateName}
             coverImage={coverImage}
-            plan={plan}
             grossAmountPaise={grossAmountPaise}
             discountPaise={discountPaise}
             finalAmountPaise={finalAmountPaise}
             appliedCoupon={appliedCoupon}
-            isSignaturePrice={isSignaturePrice}
           />
         </div>
 

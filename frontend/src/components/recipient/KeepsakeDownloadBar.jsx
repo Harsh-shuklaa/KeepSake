@@ -1,5 +1,4 @@
 import React, { useState, useRef } from 'react';
-import html2canvas from 'html2canvas';
 import {
   Download,
   FileText,
@@ -326,6 +325,7 @@ const KeepsakeDownloadBar = ({ surprise, theme = null, unlockToken = '' }) => {
         throw new Error('Image export is not supported in this browser.');
       }
 
+      const { default: html2canvas } = await import('html2canvas');
       const canvas = await html2canvas(offscreenRef.current, {
         scale: 2,
         useCORS: true,

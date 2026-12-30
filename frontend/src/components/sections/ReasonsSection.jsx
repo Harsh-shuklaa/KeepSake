@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { valentineData } from '../../data/valentineData';
 
 const ReasonsSection = () => {
@@ -23,7 +22,7 @@ const ReasonsSection = () => {
               {/* Back Side */}
               <div className="absolute inset-0 bg-gradient-to-br from-pink-500 to-rose-500 rounded-2xl border border-pink-300 shadow-xl flex items-center justify-center p-8 [transform:rotateY(180deg)] [backface-visibility:hidden]">
                 <p className="text-lg md:text-xl font-medium text-center text-white leading-relaxed">
-                  "{reason.detail}"
+                  &ldquo;{reason.detail}&rdquo;
                 </p>
               </div>
               

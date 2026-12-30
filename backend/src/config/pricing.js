@@ -189,6 +189,98 @@ export const getTemplatePlanAvailability = (template = {}, dbRows = []) => {
   };
 };
 
+/**
+ * Determine whether a template is available for selection/purchase using its
+ * actual database availability/status fields. Never hardcodes IDs or names.
+ */
+export const isTemplateAvailable = (template = {}) => {
+  if (!template || typeof template !== 'object') return false;
+  const raw = template.raw || template;
+
+  const status = String(
+    raw.availability_status ??
+      raw.availabilityStatus ??
+      raw.status ??
+      template.availability_status ??
+      template.availabilityStatus ??
+      template.status ??
+      ''
+  )
+    .trim()
+    .toLowerCase();
+
+  if (
+    status === 'coming_soon' ||
+    status === 'coming-soon' ||
+    status === 'unavailable' ||
+    status === 'draft' ||
+    status === 'inactive'
+  ) {
+    return false;
+  }
+
+  if (
+    raw.is_available === false ||
+    raw.isAvailable === false ||
+    template.is_available === false ||
+    template.isAvailable === false
+  ) {
+    return false;
+  }
+
+  if (
+    raw.is_active === false ||
+    raw.isActive === false ||
+    template.is_active === false ||
+    template.isActive === false
+  ) {
+    return false;
+  }
+
+  if (
+    raw.is_published === false ||
+    raw.isPublished === false ||
+    template.is_published === false ||
+    template.isPublished === false
+  ) {
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * Sort templates with strict priority:
+ * 1. Available templates first
+ * 2. Available templates sorted by price ascending (cheapest -> most expensive)
+ * 3. All Coming Soon / unavailable templates after every available template, regardless of price
+ * Tie-breakers: display_order asc, then name asc.
+ */
+export const sortTemplatesByAvailabilityAndPrice = (templates = [], dbRows = []) => {
+  if (!Array.isArray(templates)) return [];
+  return [...templates].sort((a, b) => {
+    const availA = isTemplateAvailable(a);
+    const availB = isTemplateAvailable(b);
+    if (availA !== availB) return availA ? -1 : 1;
+
+    if (availA && availB) {
+      const priceA = Number(
+        a?.starting_price_paise ?? getTemplatePlanAvailability(a, dbRows).startingPricePaise ?? 0
+      );
+      const priceB = Number(
+        b?.starting_price_paise ?? getTemplatePlanAvailability(b, dbRows).startingPricePaise ?? 0
+      );
+      if (priceA !== priceB) return priceA - priceB;
+    }
+
+    const orderA = Number(a?.display_order ?? a?.displayOrder ?? 999);
+    const orderB = Number(b?.display_order ?? b?.displayOrder ?? 999);
+    if (orderA !== orderB) return orderA - orderB;
+
+    return String(a?.name || '').localeCompare(String(b?.name || ''));
+  });
+};
+
 export const clampPlanPricePaise = (value) => {
   const num = Number(value);
   if (!Number.isFinite(num)) return PRICE_LIMITS.MIN_PAISE;

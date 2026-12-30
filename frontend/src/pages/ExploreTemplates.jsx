@@ -14,6 +14,8 @@ import {
   formatInr,
   getTemplatePlanAvailability,
   normalizePlanId,
+  sortTemplatesByAvailability,
+  sortTemplatesByPriceAsc,
 } from '../lib/pricing';
 
 const TIER_TABS = [
@@ -48,7 +50,7 @@ const ExploreTemplates = () => {
   );
   const [styleFilter, setStyleFilter] = useState(searchParams.get('style') || searchParams.get('category') || 'all');
   const [occasionFilter, setOccasionFilter] = useState(searchParams.get('occasion') || 'all');
-  const [sortBy, setSortBy] = useState('popular');
+  const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'price-asc');
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -57,9 +59,13 @@ const ExploreTemplates = () => {
     const occParam = searchParams.get('occasion') || 'all';
     const styleParam = searchParams.get('style') || searchParams.get('category') || 'all';
     const tierParam = searchParams.get('tier');
+    const sortParam = searchParams.get('sort');
     setOccasionFilter(occParam);
     setStyleFilter(styleParam);
     setTierFilter(tierParam && tierParam !== 'all' ? normalizePlanId(tierParam) : 'all');
+    if (sortParam && ['price-asc', 'popular', 'name'].includes(sortParam)) {
+      setSortBy(sortParam);
+    }
   }, [searchParams]);
 
   const userId = user?.id || null;
@@ -95,7 +101,8 @@ const ExploreTemplates = () => {
     setSearchParams(next, { replace: true });
   };
 
-  // Merge centralized registry with DB overrides/metadata (never duplicates)
+  // Merge centralized registry with DB overrides/metadata (never duplicates).
+  // Keep Coming Soon (inactive) templates visible so they sort after available templates.
   const unifiedTemplates = useMemo(() => {
     const bySlug = new Map();
     for (const reg of ALL_REGISTERED_TEMPLATES) {
@@ -105,7 +112,7 @@ const ExploreTemplates = () => {
       const merged = resolveTemplate(dbTpl.slug, dbTpl);
       if (merged) bySlug.set(merged.slug, merged);
     }
-    return Array.from(bySlug.values()).filter((t) => t.isActive !== false);
+    return Array.from(bySlug.values()).filter((t) => t.isPublished !== false);
   }, [dbTemplates]);
 
   const filteredTemplates = useMemo(() => {
@@ -133,13 +140,15 @@ const ExploreTemplates = () => {
     });
 
     if (sortBy === 'price-asc') {
-      list.sort((a, b) => (a.pricingCompatibility?.pricePaise || 0) - (b.pricingCompatibility?.pricePaise || 0));
-    } else if (sortBy === 'popular') {
-      list.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
-    } else if (sortBy === 'name') {
-      list.sort((a, b) => a.name.localeCompare(b.name));
+      return sortTemplatesByPriceAsc(list, GLOBAL_PLANS);
     }
-    return list;
+    if (sortBy === 'popular') {
+      return sortTemplatesByAvailability(list, (a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+    }
+    if (sortBy === 'name') {
+      return sortTemplatesByAvailability(list, (a, b) => a.name.localeCompare(b.name));
+    }
+    return sortTemplatesByPriceAsc(list, GLOBAL_PLANS);
   }, [unifiedTemplates, dbOccasions, occasionFilter, tierFilter, styleFilter, search, sortBy]);
 
   const toggleWishlist = async (templateId, occasionId) => {
@@ -273,11 +282,18 @@ const ExploreTemplates = () => {
             name="template-sort"
             aria-label="Sort templates"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            onChange={(e) => {
+              const nextSort = e.target.value;
+              setSortBy(nextSort);
+              const next = new URLSearchParams(searchParams);
+              if (nextSort === 'price-asc') next.delete('sort');
+              else next.set('sort', nextSort);
+              setSearchParams(next, { replace: true });
+            }}
             className="px-3.5 py-2.5 rounded-xl border border-borderWarm text-sm bg-white focus:outline-none focus:border-charcoal"
           >
-            <option value="popular">Featured First</option>
             <option value="price-asc">Price: Low to High</option>
+            <option value="popular">Featured First</option>
             <option value="name">Alphabetical (A–Z)</option>
           </select>
         </div>

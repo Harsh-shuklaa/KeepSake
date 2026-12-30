@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useParams, Link } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
+import { PageLoader } from './components/ui/KeepsakeLoader';
 
 const ScrollToTop = () => {
   const { pathname, hash } = useLocation();
@@ -171,6 +172,9 @@ const OccasionTemplatesRedirect = ({ forcedSlug = null }) => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   params.set('occasion', forcedSlug || slug || 'all');
+  if (!params.has('sort')) {
+    params.set('sort', 'price-asc');
+  }
   if (params.has('category') && !params.has('style')) {
     params.set('style', params.get('category'));
     params.delete('category');
@@ -183,7 +187,7 @@ const AnimatedRoutes = () => {
 
   return (
     <AppErrorBoundary resetKey={location.pathname}>
-      <Suspense fallback={<RouteLoader />}>
+      <Suspense fallback={<PageLoader />}>
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>
         {/* Commercial SaaS Platform Routes */}

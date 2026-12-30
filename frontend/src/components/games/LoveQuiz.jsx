@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { HelpCircle, CheckCircle, XCircle, RotateCcw } from 'lucide-react';
 import { valentineData } from '../../data/valentineData';
 import confetti from 'canvas-confetti';

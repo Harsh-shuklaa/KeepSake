@@ -1,13 +1,10 @@
 import {
-  Upload,
   Trash2,
   ArrowUp,
   ArrowDown,
   Plus,
   Music,
   AlertCircle,
-  RefreshCw,
-  Loader2,
 } from 'lucide-react';
 import { STICKER_PRESETS } from '../../lib/bestFriendTemplates';
 import MusicSelector from './MusicSelector';

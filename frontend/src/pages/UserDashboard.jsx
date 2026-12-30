@@ -1,19 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, FileEdit, LogOut, Mail, Plus } from 'lucide-react';
+import { Eye, FileEdit, LogOut, Mail, Mic, Plus } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/apiClient';
 import { getEngagementInfo, getSurpriseTemplateMeta } from '../lib/dashboardMetrics';
-import { getPlanById, GLOBAL_PLANS, normalizePlanId } from '../lib/pricing';
+import { getPlanById, getTemplateActualPricePaise, GLOBAL_PLANS, normalizePlanId } from '../lib/pricing';
+import { resolveTemplate } from '../engine/templateRegistry';
 import { getStitchOccasionImage } from '../lib/stitchOccasionImages';
-
-const UPCOMING_MOMENTS = [
-  { title: 'Diwali Gratitude', subtitle: 'Festival Keepsake', occasion: 'diwali' },
-  { title: 'New Year Reflection', subtitle: 'Year in Review', occasion: 'new-year' },
-  { title: 'Best Friend Note', subtitle: 'Just Because', occasion: 'best-friend' },
-];
 
 const formatRelativeTime = (isoDate) => {
   if (!isoDate) return '';
@@ -28,13 +23,24 @@ const formatRelativeTime = (isoDate) => {
   return `${diffDays}d ago`;
 };
 
+const formatVoiceDuration = (sec) => {
+  if (sec === null || sec === undefined || Number.isNaN(Number(sec))) return '';
+  const total = Math.max(0, Math.round(Number(sec)));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+};
+
 const UserDashboard = () => {
   const { user, loading: authLoading, logout } = useAuth();
   const navigate = useNavigate();
 
   const [surprises, setSurprises] = useState([]);
   const [responses, setResponses] = useState([]);
+  const [featuredOccasions, setFeaturedOccasions] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [showAllReplies, setShowAllReplies] = useState(false);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
   const [toast, setToast] = useState('');
@@ -50,6 +56,28 @@ const UserDashboard = () => {
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60_000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/occasions/featured')
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.occasions) ? res.occasions : [];
+        setFeaturedOccasions(
+          rows.slice(0, 3).map((o) => ({
+            occasion: o.slug,
+            title: o.name,
+            subtitle: o.short_description || o.category || 'Popular Keepsake',
+          }))
+        );
+      })
+      .catch(() => {
+        if (active) setFeaturedOccasions([]);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -117,6 +145,24 @@ const UserDashboard = () => {
     }
   };
 
+  const handleMarkAllAsRead = async () => {
+    if (markingAllRead || unreadCount === 0) return;
+    setMarkingAllRead(true);
+    try {
+      await apiRequest('/api/responses/mark-all-read', {
+        method: 'POST',
+        auth: true,
+      });
+      setResponses((prev) => prev.map((r) => ({ ...r, is_read: true, isRead: true })));
+      setUnreadCount(0);
+      showToast('All replies marked as read.');
+    } catch {
+      showToast('Could not mark all replies as read.');
+    } finally {
+      setMarkingAllRead(false);
+    }
+  };
+
   const handleSignOut = () => {
     logout();
     navigate('/');
@@ -132,7 +178,7 @@ const UserDashboard = () => {
     0
   );
   const recentGifts = surprises.slice(0, 3);
-  const latestReplies = responses.slice(0, 2);
+  const visibleReplies = showAllReplies ? responses : responses.slice(0, 2);
 
   if (authLoading || (!user && loading)) {
     return (
@@ -233,7 +279,10 @@ const UserDashboard = () => {
             </span>
           </div>
 
-          <div className="h-full rounded-2xl bg-white border border-borderWarm p-4 lg:p-6 flex flex-col justify-between gap-1.5 lg:gap-2">
+          <a
+            href="#recipient-replies"
+            className="h-full rounded-2xl bg-white border border-borderWarm hover:border-charcoal/30 transition-colors p-4 lg:p-6 flex flex-col justify-between gap-1.5 lg:gap-2"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[12px] font-semibold uppercase tracking-[0.8px] text-mutedInk">
                 <span className="lg:hidden">REPLIES</span>
@@ -247,7 +296,7 @@ const UserDashboard = () => {
             <span className="hidden lg:block text-[14px] text-mutedInk">
               {unreadCount > 0 ? `${unreadCount} unread note${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
             </span>
-          </div>
+          </a>
 
           <div className="h-full rounded-2xl bg-white border border-borderWarm p-4 lg:p-6 flex flex-col justify-between gap-1.5 lg:gap-2">
             <div className="flex items-center justify-between">
@@ -310,6 +359,15 @@ const UserDashboard = () => {
                     const engagement = getEngagementInfo(s, nowMs);
                     const planId = normalizePlanId(s.plan_id || 'basic');
                     const plan = getPlanById(GLOBAL_PLANS, planId);
+                    const tplSlug = s.config?.templateSlug;
+                    const resolvedGiftTpl = tplSlug ? resolveTemplate(tplSlug) : null;
+                    const actualPricePaise =
+                      Number(s.amount_paise) > 0
+                        ? Number(s.amount_paise)
+                        : resolvedGiftTpl
+                        ? getTemplateActualPricePaise(resolvedGiftTpl.raw || resolvedGiftTpl, GLOBAL_PLANS)
+                        : Number(plan?.price_paise || 4900);
+                    const actualPriceInr = Math.round(actualPricePaise / 100);
                     const cover =
                       tplMeta.thumbnail || getStitchOccasionImage(tplMeta.occasionSlug);
                     const sharePath = `/s/${s.slug || s.id}`;
@@ -350,7 +408,7 @@ const UserDashboard = () => {
                             </div>
                             <span className="text-[13px] lg:text-[14px] text-mutedInk tabular-nums truncate">
                               {isPublished
-                                ? `${engagement.viewCount} opens • ${plan?.name || 'Live'} (₹${plan?.price_inr ?? 49})`
+                                ? `${engagement.viewCount} opens • ₹${actualPriceInr}`
                                 : `Draft • ${s.receiver_name ? `For ${s.receiver_name}` : 'In progress'}`}
                             </span>
                           </div>
@@ -389,70 +447,153 @@ const UserDashboard = () => {
             </div>
 
             {/* Recipient Replies Inbox */}
-            <div className="rounded-2xl bg-white border border-borderWarm p-4 lg:p-8 flex flex-col gap-4 lg:gap-6">
-              <div className="flex items-center justify-between">
+            <div
+              id="recipient-replies"
+              className="scroll-mt-24 rounded-2xl bg-white border border-borderWarm p-4 lg:p-8 flex flex-col gap-4 lg:gap-6"
+            >
+              <div className="flex items-center justify-between gap-3 flex-wrap">
                 <h2 className="font-serif text-[20px] lg:text-[24px] font-medium text-charcoal">
                   <span className="lg:hidden">Thank-You Replies</span>
                   <span className="hidden lg:inline">Recipient Replies</span>
                 </h2>
-                <span className="rounded-full bg-stitchAccentSoft text-charcoal px-2.5 lg:px-3 py-0.5 lg:py-1 text-[12px] font-semibold">
-                  {unreadCount} {unreadCount === 1 ? 'Unread' : 'Unread'}
-                </span>
+                <div className="flex items-center gap-2.5">
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllAsRead}
+                      disabled={markingAllRead}
+                      className="text-[12px] font-semibold text-mutedInk hover:text-charcoal underline underline-offset-4 disabled:opacity-50"
+                    >
+                      {markingAllRead ? 'Marking…' : 'Mark all read'}
+                    </button>
+                  )}
+                  <span className="rounded-full bg-stitchAccentSoft text-charcoal px-2.5 lg:px-3 py-0.5 lg:py-1 text-[12px] font-semibold">
+                    {unreadCount} Unread
+                  </span>
+                </div>
               </div>
 
-              {latestReplies.length === 0 ? (
+              {visibleReplies.length === 0 ? (
                 <div className="rounded-xl bg-surfaceLow border border-borderWarm p-5 text-center">
                   <p className="text-sm text-mutedInk">
                     When recipients react or send a thank-you note, their replies will appear here.
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4 items-stretch">
-                  {latestReplies.map((resp) => {
-                    const isRead = Boolean(resp.is_read ?? resp.isRead);
-                    return (
-                      <article
-                        key={resp.id}
-                        className={`h-full rounded-xl border border-borderWarm p-4 lg:p-6 flex flex-col justify-between gap-3 ${
-                          isRead ? 'bg-canvas' : 'bg-surfaceLow'
-                        }`}
-                      >
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-serif text-[16px] lg:text-[20px] font-medium text-charcoal truncate">
-                              From {resp.receiver_name || resp.sender_label || 'Recipient'}
-                            </span>
-                            <span className="text-[12px] font-semibold text-mutedInk shrink-0">
-                              {formatRelativeTime(resp.created_at || resp.createdAt)}
-                            </span>
-                          </div>
-                          {resp.reaction && (
-                            <span className="text-xs font-semibold text-charcoal">
-                              {resp.reaction}
-                            </span>
-                          )}
-                          {resp.message && (
-                            <p className="text-[14px] leading-[20px] text-charcoal/90 text-pretty">
-                              &ldquo;{resp.message}&rdquo;
-                            </p>
-                          )}
-                        </div>
+                <>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4 items-stretch">
+                    {visibleReplies.map((resp) => {
+                      const isRead = Boolean(resp.is_read ?? resp.isRead);
+                      const fromName =
+                        resp.receiverName || resp.receiver_name || resp.sender_label || 'Recipient';
+                      const surpriseSlug = resp.surpriseSlug || resp.surprise_slug || '';
+                      const surpriseTitle = resp.surpriseTitle || resp.surprise_title || '';
+                      const hasVoice = Boolean(resp.hasVoiceNote || resp.voicePlaybackUrl);
+                      const voiceUrl = resp.voicePlaybackUrl || '';
+                      const durationLabel = formatVoiceDuration(resp.voiceDurationSec);
 
-                        {isRead ? (
-                          <span className="text-[12px] font-semibold text-mutedInk">Read</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleMarkAsRead(resp.id)}
-                            className="self-start text-[12px] font-semibold text-mutedInk hover:text-charcoal underline underline-offset-4"
-                          >
-                            Mark as read
-                          </button>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
+                      return (
+                        <article
+                          key={resp.id}
+                          className={`h-full rounded-xl border border-borderWarm p-4 lg:p-6 flex flex-col justify-between gap-3 ${
+                            isRead ? 'bg-canvas' : 'bg-surfaceLow'
+                          }`}
+                        >
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex flex-col gap-0.5">
+                                <span className="font-serif text-[16px] lg:text-[20px] font-medium text-charcoal truncate">
+                                  From {fromName}
+                                </span>
+                                {surpriseTitle && (
+                                  surpriseSlug ? (
+                                    <Link
+                                      to={`/surprise/${encodeURIComponent(surpriseSlug)}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="text-[12px] text-mutedInk hover:text-charcoal truncate underline-offset-2 hover:underline"
+                                    >
+                                      On: {surpriseTitle}
+                                    </Link>
+                                  ) : (
+                                    <span className="text-[12px] text-mutedInk truncate">
+                                      On: {surpriseTitle}
+                                    </span>
+                                  )
+                                )}
+                              </div>
+                              <span className="text-[12px] font-semibold text-mutedInk shrink-0">
+                                {formatRelativeTime(resp.created_at || resp.createdAt)}
+                              </span>
+                            </div>
+
+                            {resp.reaction && (
+                              <span className="self-start rounded-full bg-white border border-borderWarm px-2.5 py-0.5 text-xs font-semibold text-charcoal">
+                                {resp.reaction}
+                              </span>
+                            )}
+
+                            {resp.message && (
+                              <p className="text-[14px] leading-[20px] text-charcoal/90 text-pretty">
+                                &ldquo;{resp.message}&rdquo;
+                              </p>
+                            )}
+
+                            {hasVoice && (
+                              <div className="rounded-lg bg-white border border-borderWarm p-2.5 flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between text-[12px] font-medium text-mutedInk">
+                                  <span className="inline-flex items-center gap-1.5 text-charcoal">
+                                    <Mic size={13} aria-hidden="true" />
+                                    Voice note
+                                  </span>
+                                  {durationLabel && <span className="tabular-nums">{durationLabel}</span>}
+                                </div>
+                                {voiceUrl ? (
+                                  <audio
+                                    controls
+                                    preload="none"
+                                    src={voiceUrl}
+                                    className="w-full h-9"
+                                  >
+                                    Your browser does not support audio playback.
+                                  </audio>
+                                ) : (
+                                  <p className="text-[12px] text-mutedInk">
+                                    Voice note unavailable right now. Refresh the page to reload playback.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {isRead ? (
+                            <span className="text-[12px] font-semibold text-mutedInk">Read</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleMarkAsRead(resp.id)}
+                              className="self-start text-[12px] font-semibold text-mutedInk hover:text-charcoal underline underline-offset-4"
+                            >
+                              Mark as read
+                            </button>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                  {responses.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllReplies((prev) => !prev)}
+                      className="self-center rounded-full border border-borderWarm bg-white hover:bg-surfaceLow px-5 py-2 text-[13px] font-semibold text-charcoal transition-colors"
+                    >
+                      {showAllReplies
+                        ? 'Show fewer replies'
+                        : `View all ${responses.length} replies`}
+                    </button>
+                  )}
+                </>
               )}
             </div>
 
@@ -509,7 +650,7 @@ const UserDashboard = () => {
               </h2>
 
               <div className="flex flex-col gap-2">
-                {UPCOMING_MOMENTS.map((item, idx) => (
+                {featuredOccasions.map((item, idx) => (
                   <div
                     key={item.occasion}
                     className={`rounded-xl bg-white border border-borderWarm p-3.5 lg:p-4 items-center justify-between gap-2 ${

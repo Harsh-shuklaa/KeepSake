@@ -281,6 +281,13 @@ test('rateLimit namespaces isolate per-route limits and POST /api/auth/logout re
     });
     assert.equal(adminUploadRes.status, 401);
 
+    const signedUrlRes = await fetch(`${baseUrl}/api/storage/signed-upload-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileName: 'clip.mp4', mimeType: 'video/mp4', sizeBytes: 1024 }),
+    });
+    assert.equal(signedUrlRes.status, 401);
+
     // Ensure photo download route is wired and never throws ReferenceError
     const dlRes = await fetch(`${baseUrl}/api/public/surprises/nonexistent-slug/photos/0/download`);
     assert.notEqual(dlRes.status, 500);

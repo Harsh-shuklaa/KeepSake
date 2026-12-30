@@ -104,7 +104,6 @@ export default function ContextualEditPanel({
   selectedPlan = 'basic',
   availablePlans = ['basic', 'premium', 'ultimate'],
   onSelectPlan,
-  onOpenExtras,
   onContinue,
   isMobileSheet = false,
 }) {
@@ -783,10 +782,6 @@ export default function ContextualEditPanel({
     // 3. SECTION SELECTED (Timeline, Open When, Promises, Music)
     if (selectedElement?.type === 'section') {
       const targetField = fields.find((f) => f.key === selectedElement.key);
-      const sectionTemplate = targetField
-        ? { ...template, editableFields: [targetField], customization_options: { ...(template?.customization_options || {}), fields: [targetField] } }
-        : template;
-
       return (
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-borderWarm pb-3">

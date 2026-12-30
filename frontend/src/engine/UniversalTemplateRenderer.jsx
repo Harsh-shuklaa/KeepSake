@@ -1,18 +1,68 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { resolveTemplate } from './templateRegistry';
-import { BirthdayTemplateRenderer } from '../components/templates/birthday/BirthdayTemplateRenderer';
-import { AnniversaryTemplateRenderer } from '../components/templates/anniversary/AnniversaryTemplateRenderer';
-import { BestFriendTemplateRenderer } from '../components/templates/bestfriend/BestFriendTemplateRenderer';
-import { ValentineTemplateRenderer } from '../components/templates/valentine/ValentineTemplateRenderer';
-import { ApologyTemplateRenderer } from '../components/templates/apology/ApologyTemplateRenderer';
-import { ProposalTemplateRenderer } from '../components/templates/proposal/ProposalTemplateRenderer';
-import { LongDistanceTemplateRenderer } from '../components/templates/longdistance/LongDistanceTemplateRenderer';
-import { OpenWhenSadTemplateRenderer } from '../components/templates/openwhensad/OpenWhenSadTemplateRenderer';
-import { ThankYouTemplateRenderer } from '../components/templates/thankyou/ThankYouTemplateRenderer';
-import { CongratulationsTemplateRenderer } from '../components/templates/congratulations';
 import { AestheticGalleryRenderer } from '../components/templates/TemplateLayouts';
 import { resolveMusicSelection } from '../lib/musicLibrary';
 import { StudioEditProvider, EditableText } from '../components/studio/StudioEditContext';
+
+const BirthdayTemplateRenderer = lazy(() =>
+  import('../components/templates/birthday/BirthdayTemplateRenderer').then((m) => ({
+    default: m.BirthdayTemplateRenderer,
+  }))
+);
+const AnniversaryTemplateRenderer = lazy(() =>
+  import('../components/templates/anniversary/AnniversaryTemplateRenderer').then((m) => ({
+    default: m.AnniversaryTemplateRenderer,
+  }))
+);
+const BestFriendTemplateRenderer = lazy(() =>
+  import('../components/templates/bestfriend/BestFriendTemplateRenderer').then((m) => ({
+    default: m.BestFriendTemplateRenderer,
+  }))
+);
+const ValentineTemplateRenderer = lazy(() =>
+  import('../components/templates/valentine/ValentineTemplateRenderer').then((m) => ({
+    default: m.ValentineTemplateRenderer,
+  }))
+);
+const ApologyTemplateRenderer = lazy(() =>
+  import('../components/templates/apology/ApologyTemplateRenderer').then((m) => ({
+    default: m.ApologyTemplateRenderer,
+  }))
+);
+const ProposalTemplateRenderer = lazy(() =>
+  import('../components/templates/proposal/ProposalTemplateRenderer').then((m) => ({
+    default: m.ProposalTemplateRenderer,
+  }))
+);
+const LongDistanceTemplateRenderer = lazy(() =>
+  import('../components/templates/longdistance/LongDistanceTemplateRenderer').then((m) => ({
+    default: m.LongDistanceTemplateRenderer,
+  }))
+);
+const OpenWhenSadTemplateRenderer = lazy(() =>
+  import('../components/templates/openwhensad/OpenWhenSadTemplateRenderer').then((m) => ({
+    default: m.OpenWhenSadTemplateRenderer,
+  }))
+);
+const ThankYouTemplateRenderer = lazy(() =>
+  import('../components/templates/thankyou/ThankYouTemplateRenderer').then((m) => ({
+    default: m.ThankYouTemplateRenderer,
+  }))
+);
+const CongratulationsTemplateRenderer = lazy(() =>
+  import('../components/templates/congratulations').then((m) => ({
+    default: m.CongratulationsTemplateRenderer,
+  }))
+);
+
+const TemplateChunkFallback = () => (
+  <div className="w-full min-h-[240px] flex items-center justify-center bg-canvas/60 p-6">
+    <div className="flex flex-col items-center gap-3">
+      <div className="w-8 h-8 rounded-full border-2 border-borderWarm border-t-roseAccent animate-spin" />
+      <span className="text-xs text-mutedInk">Loading template…</span>
+    </div>
+  </div>
+);
 
 export const RENDER_MODES = {
   HOMEPAGE_DEMO: 'homepage-demo',
@@ -384,12 +434,14 @@ const UniversalTemplateRenderer = ({
               transform: 'scale(0.5)',
             }}
           >
-            <CoreTemplateComponent
-              resolved={resolved}
-              mergedContent={mergedContent}
-              userData={userData}
-              mode={mode}
-            />
+            <Suspense fallback={<TemplateChunkFallback />}>
+              <CoreTemplateComponent
+                resolved={resolved}
+                mergedContent={mergedContent}
+                userData={userData}
+                mode={mode}
+              />
+            </Suspense>
           </div>
         </div>
       </TemplateErrorBoundary>
@@ -401,12 +453,14 @@ const UniversalTemplateRenderer = ({
       <TemplateErrorBoundary>
         <div className="relative w-full h-[360px] overflow-hidden rounded-2xl border border-borderWarm bg-white">
           <div className="h-full overflow-y-auto">
-            <CoreTemplateComponent
-              resolved={resolved}
-              mergedContent={mergedContent}
-              userData={userData}
-              mode={mode}
-            />
+            <Suspense fallback={<TemplateChunkFallback />}>
+              <CoreTemplateComponent
+                resolved={resolved}
+                mergedContent={mergedContent}
+                userData={userData}
+                mode={mode}
+              />
+            </Suspense>
           </div>
         </div>
       </TemplateErrorBoundary>
@@ -427,12 +481,14 @@ const UniversalTemplateRenderer = ({
         animationsMap={mergedContent?._animations || {}}
       >
         <TemplateSurfaceWrapper mergedContent={mergedContent}>
-          <CoreTemplateComponent
-            resolved={resolved}
-            mergedContent={mergedContent}
-            userData={userData}
-            mode={mode}
-          />
+          <Suspense fallback={<TemplateChunkFallback />}>
+            <CoreTemplateComponent
+              resolved={resolved}
+              mergedContent={mergedContent}
+              userData={userData}
+              mode={mode}
+            />
+          </Suspense>
         </TemplateSurfaceWrapper>
       </StudioEditProvider>
     </TemplateErrorBoundary>
