@@ -1,4 +1,3 @@
-import React from 'react';
 import OurLoveStoryTemplate from './OurLoveStoryTemplate';
 import MemoriesTimelineTemplate from './MemoriesTimelineTemplate';
 import LoveScrapbookTemplate from './LoveScrapbookTemplate';

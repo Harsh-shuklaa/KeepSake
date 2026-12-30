@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { HelpCircle, CheckCircle, XCircle, RotateCcw } from 'lucide-react';
 import { valentineData } from '../../data/valentineData';

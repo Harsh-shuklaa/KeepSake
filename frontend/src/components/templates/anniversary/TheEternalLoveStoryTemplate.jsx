@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, ImagePlus, Infinity as InfinityIcon, Sparkles } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';

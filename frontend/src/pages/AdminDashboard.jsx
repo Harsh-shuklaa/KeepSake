@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -229,9 +229,12 @@ const AdminDashboard = () => {
     }
   };
 
+  const adminUserId = user?.id || null;
+  const isAdminUser = Boolean(user?.isAdmin);
+
   useEffect(() => {
-    if (user?.isAdmin) loadAll();
-  }, [user]);
+    if (adminUserId && isAdminUser) loadAll();
+  }, [adminUserId, isAdminUser]);
 
   const handleSaveOccasion = async (e) => {
     e.preventDefault();

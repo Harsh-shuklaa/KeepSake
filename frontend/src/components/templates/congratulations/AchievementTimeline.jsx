@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Calendar } from 'lucide-react';
 import { CONGRATS_COLORS, CONGRATS_FONTS } from './congratulationsShared';
 import { EditableSection } from '../../studio/StudioEditContext';

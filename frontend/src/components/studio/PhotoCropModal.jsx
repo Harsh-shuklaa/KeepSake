@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, ZoomIn, ZoomOut, RotateCcw, RotateCw, Check, Move, Crop } from 'lucide-react';
 import {
   ASPECT_RATIO_PRESETS,

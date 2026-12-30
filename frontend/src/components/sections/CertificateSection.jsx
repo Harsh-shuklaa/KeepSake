@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Download, Award } from 'lucide-react';
 import html2canvas from 'html2canvas';

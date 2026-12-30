@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, Unlock, KeyRound, MailOpen, Mail, Sparkles, CheckCircle2, Gift } from 'lucide-react';
 import { EditableText, EditableImage, useStudioEdit } from '../../studio/StudioEditContext';

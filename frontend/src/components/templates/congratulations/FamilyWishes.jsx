@@ -1,4 +1,3 @@
-import React from 'react';
 import { HeartHandshake, Quote } from 'lucide-react';
 import { CONGRATS_COLORS, CONGRATS_FONTS } from './congratulationsShared';
 import { EditableSection } from '../../studio/StudioEditContext';

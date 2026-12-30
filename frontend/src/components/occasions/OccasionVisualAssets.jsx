@@ -1,4 +1,3 @@
-import React from 'react';
 
 export const OccasionHeroIllustration = ({ design, occasionName }) => {
   const { presetKey, primaryColor, secondaryColor, accentColor, isDark } = design;

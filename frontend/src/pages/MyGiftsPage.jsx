@@ -109,8 +109,10 @@ const MyGiftsPage = () => {
     }
   }, [authLoading, user, navigate]);
 
+  const userId = user?.id || null;
+
   const fetchGifts = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     setLoading(true);
     setError('');
     try {
@@ -121,13 +123,13 @@ const MyGiftsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
-    if (user) {
+    if (userId) {
       fetchGifts();
     }
-  }, [user, fetchGifts]);
+  }, [userId, fetchGifts]);
 
   const handleCopyLink = async (surpriseId, fullUrl) => {
     try {

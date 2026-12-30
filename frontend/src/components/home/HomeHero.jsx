@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Lock, Heart, Mail } from 'lucide-react';
@@ -94,7 +93,7 @@ export default function HomeHero() {
                   <img
                     src="/images/stitch/hero-or-card-1.jpg"
                     alt="Birthday cake with sparkler candles"
-                    fetchPriority="high"
+                    fetchpriority="high"
                     decoding="async"
                     className="w-full h-44 object-cover rounded"
                   />

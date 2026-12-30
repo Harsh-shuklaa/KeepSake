@@ -1,4 +1,3 @@
-import React from 'react';
 import LittleComfortTemplate from './LittleComfortTemplate';
 import WarmHugsTemplate from './WarmHugsTemplate';
 import ForeverWithYouTemplate from './ForeverWithYouTemplate';

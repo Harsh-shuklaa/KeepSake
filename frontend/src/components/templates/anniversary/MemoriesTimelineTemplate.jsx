@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import CroppedPhoto from '../../studio/CroppedPhoto';
 import { EditableText, EditableImage, EditableSection } from '../../studio/StudioEditContext';

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, Unlock, Key, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';

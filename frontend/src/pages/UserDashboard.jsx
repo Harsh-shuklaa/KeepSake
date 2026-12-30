@@ -58,8 +58,10 @@ const UserDashboard = () => {
     }
   }, [authLoading, user, navigate]);
 
+  const userId = user?.id || null;
+
   const loadDashboard = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     setLoading(true);
     try {
       const [dash, resp] = await Promise.all([
@@ -82,7 +84,7 @@ const UserDashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     loadDashboard();

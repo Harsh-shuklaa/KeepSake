@@ -18,36 +18,94 @@ const ScrollToTop = () => {
   return null;
 };
 
+const isChunkLoadError = (error) => {
+  const msg = String(error?.message || error || '').toLowerCase();
+  return (
+    msg.includes('failed to fetch dynamically imported module') ||
+    msg.includes('error loading dynamically imported module') ||
+    msg.includes('importing a module script failed') ||
+    msg.includes('loading chunk') ||
+    msg.includes('chunkloaderror')
+  );
+};
+
+const lazyWithRetry = (importer, key) =>
+  lazy(() =>
+    importer()
+      .then((mod) => {
+        try {
+          window.sessionStorage.removeItem(`keepsake_chunk_retry_${key}`);
+        } catch {
+          // ignore storage errors
+        }
+        return mod;
+      })
+      .catch((err) => {
+        if (typeof window !== 'undefined' && isChunkLoadError(err)) {
+          const storageKey = `keepsake_chunk_retry_${key}`;
+          const alreadyRetried = window.sessionStorage.getItem(storageKey) === '1';
+          if (!alreadyRetried) {
+            try {
+              window.sessionStorage.setItem(storageKey, '1');
+            } catch {
+              // ignore storage errors
+            }
+            window.location.reload();
+            return new Promise(() => {});
+          }
+        }
+        throw err;
+      })
+  );
+
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, isChunkError: false };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return { hasError: true, isChunkError: isChunkLoadError(error) };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, isChunkError: false });
+    }
   }
 
   componentDidCatch(error) {
     console.error('Unhandled UI error:', error);
   }
 
+  handleRetry = () => {
+    if (this.state.isChunkError) {
+      window.location.reload();
+      return;
+    }
+    this.setState({ hasError: false, isChunkError: false });
+  };
+
   render() {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-canvas text-charcoal flex items-center justify-center p-6">
           <div className="editorial-card p-8 sm:p-10 max-w-md w-full text-center space-y-4">
-            <h1 className="font-serif text-3xl font-medium">Something went wrong</h1>
+            <h1 className="font-serif text-3xl font-medium">
+              {this.state.isChunkError ? 'App Updated' : 'Something went wrong'}
+            </h1>
             <p className="text-sm text-mutedInk leading-relaxed">
-              We encountered an unexpected error loading this page. Please refresh or return home.
+              {this.state.isChunkError
+                ? 'A newer version of Keepsake is available. Please reload once to continue smoothly.'
+                : 'We encountered an unexpected error loading this page. Try again or return home.'}
             </p>
             <div className="flex items-center justify-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => window.location.reload()}
+                onClick={this.handleRetry}
                 className="rounded-full bg-charcoal text-white px-5 py-2.5 text-sm font-medium hover:opacity-90 transition"
               >
-                Reload Page
+                {this.state.isChunkError ? 'Reload Page' : 'Try Again'}
               </button>
               <a
                 href="/"
@@ -64,26 +122,26 @@ class AppErrorBoundary extends Component {
   }
 }
 
-// SaaS Pages (route-level code splitting for faster initial load)
-const LandingPage = lazy(() => import('./pages/LandingPage'));
-const OccasionsPage = lazy(() => import('./pages/OccasionsPage'));
-const OccasionDetailPage = lazy(() => import('./pages/OccasionDetailPage'));
-const BirthdayLandingPage = lazy(() => import('./pages/BirthdayLandingPage'));
-const BestFriendLandingPage = lazy(() => import('./pages/BestFriendLandingPage'));
-const AnniversaryLandingPage = lazy(() => import('./pages/AnniversaryLandingPage'));
-const ValentineLandingPage = lazy(() => import('./pages/ValentineLandingPage'));
-const ExploreTemplates = lazy(() => import('./pages/ExploreTemplates'));
-const TemplatePreview = lazy(() => import('./pages/TemplatePreview'));
-const CreateSurprise = lazy(() => import('./pages/CreateSurprise'));
-const AuthPage = lazy(() => import('./pages/AuthPage'));
-const UserDashboard = lazy(() => import('./pages/UserDashboard'));
-const MyGiftsPage = lazy(() => import('./pages/MyGiftsPage'));
-const CheckoutPublishPage = lazy(() => import('./pages/CheckoutPublishPage'));
-const HowItWorksPricingPage = lazy(() => import('./pages/HowItWorksPricingPage'));
-const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
-const SharedSurprise = lazy(() => import('./pages/SharedSurprise'));
-const InfoPage = lazy(() => import('./pages/InfoPage'));
-const NocturnalBirthdayExperience = lazy(() => import('./components/templates/birthday/nocturnal/NocturnalBirthdayExperience'));
+// SaaS Pages (route-level code splitting with automatic chunk-error retry)
+const LandingPage = lazyWithRetry(() => import('./pages/LandingPage'), 'landing');
+const OccasionsPage = lazyWithRetry(() => import('./pages/OccasionsPage'), 'occasions');
+const OccasionDetailPage = lazyWithRetry(() => import('./pages/OccasionDetailPage'), 'occasion-detail');
+const BirthdayLandingPage = lazyWithRetry(() => import('./pages/BirthdayLandingPage'), 'birthday-landing');
+const BestFriendLandingPage = lazyWithRetry(() => import('./pages/BestFriendLandingPage'), 'best-friend-landing');
+const AnniversaryLandingPage = lazyWithRetry(() => import('./pages/AnniversaryLandingPage'), 'anniversary-landing');
+const ValentineLandingPage = lazyWithRetry(() => import('./pages/ValentineLandingPage'), 'valentine-landing');
+const ExploreTemplates = lazyWithRetry(() => import('./pages/ExploreTemplates'), 'explore');
+const TemplatePreview = lazyWithRetry(() => import('./pages/TemplatePreview'), 'template-preview');
+const CreateSurprise = lazyWithRetry(() => import('./pages/CreateSurprise'), 'create');
+const AuthPage = lazyWithRetry(() => import('./pages/AuthPage'), 'auth');
+const UserDashboard = lazyWithRetry(() => import('./pages/UserDashboard'), 'dashboard');
+const MyGiftsPage = lazyWithRetry(() => import('./pages/MyGiftsPage'), 'my-gifts');
+const CheckoutPublishPage = lazyWithRetry(() => import('./pages/CheckoutPublishPage'), 'checkout');
+const HowItWorksPricingPage = lazyWithRetry(() => import('./pages/HowItWorksPricingPage'), 'pricing');
+const AdminDashboard = lazyWithRetry(() => import('./pages/AdminDashboard'), 'admin');
+const SharedSurprise = lazyWithRetry(() => import('./pages/SharedSurprise'), 'shared-surprise');
+const InfoPage = lazyWithRetry(() => import('./pages/InfoPage'), 'info');
+const NocturnalBirthdayExperience = lazyWithRetry(() => import('./components/templates/birthday/nocturnal/NocturnalBirthdayExperience'), 'nocturnal-birthday');
 
 const RouteLoader = () => (
   <div className="min-h-screen flex items-center justify-center bg-canvas text-charcoal">
@@ -96,19 +154,15 @@ const RouteLoader = () => (
 
 function App() {
   return (
-    <AppErrorBoundary>
-      <AuthProvider>
-        <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <a href="#top" className="skip-link">
-            Skip to main content
-          </a>
-          <ScrollToTop />
-          <Suspense fallback={<RouteLoader />}>
-            <AnimatedRoutes />
-          </Suspense>
-        </Router>
-      </AuthProvider>
-    </AppErrorBoundary>
+    <AuthProvider>
+      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <a href="#top" className="skip-link">
+          Skip to main content
+        </a>
+        <ScrollToTop />
+        <AnimatedRoutes />
+      </Router>
+    </AuthProvider>
   );
 }
 
@@ -128,8 +182,10 @@ const AnimatedRoutes = () => {
   const location = useLocation();
 
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
+    <AppErrorBoundary resetKey={location.pathname}>
+      <Suspense fallback={<RouteLoader />}>
+        <AnimatePresence mode="wait">
+          <Routes location={location} key={location.pathname}>
         {/* Commercial SaaS Platform Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/occasions" element={<OccasionsPage />} />
@@ -180,8 +236,37 @@ const AnimatedRoutes = () => {
             </div>
           }
         />
+        <Route
+          path="*"
+          element={
+            <div className="min-h-screen bg-canvas text-charcoal flex items-center justify-center p-6">
+              <div className="editorial-card p-8 sm:p-10 max-w-md w-full text-center space-y-4">
+                <h1 className="font-serif text-3xl font-medium">Page Not Found</h1>
+                <p className="text-sm text-mutedInk leading-relaxed">
+                  The page you&apos;re looking for doesn&apos;t exist or may have moved.
+                </p>
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  <Link
+                    to="/"
+                    className="rounded-full bg-charcoal text-white px-5 py-2.5 text-sm font-medium hover:opacity-90 transition"
+                  >
+                    Go Home
+                  </Link>
+                  <Link
+                    to="/explore"
+                    className="rounded-full border border-borderWarm bg-white text-charcoal px-5 py-2.5 text-sm font-medium hover:bg-surfaceLow transition"
+                  >
+                    Explore Templates
+                  </Link>
+                </div>
+              </div>
+            </div>
+          }
+        />
       </Routes>
-    </AnimatePresence>
+        </AnimatePresence>
+      </Suspense>
+    </AppErrorBoundary>
   );
 };
 

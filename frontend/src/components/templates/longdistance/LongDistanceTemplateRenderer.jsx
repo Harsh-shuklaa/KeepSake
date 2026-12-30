@@ -1,4 +1,3 @@
-import React from 'react';
 import MilesApartTemplate from './MilesApartTemplate';
 import CountdownToUsTemplate from './CountdownToUsTemplate';
 import AcrossTimezonesTemplate from './AcrossTimezonesTemplate';

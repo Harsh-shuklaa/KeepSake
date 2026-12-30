@@ -31,7 +31,7 @@ const STEPS = [
       'Drop in favorite polaroids, write from the heart, pair an acoustic melody, or invite friends to contribute.',
     mobileDescription:
       'Add polaroids, heartfelt letters, and an acoustic melody.',
-    image: '/images/stitch/hero-or-card-4.jpg',
+    image: '/images/stitch/auth-couple.jpg',
   },
   {
     desktopLabel: 'STEP THREE',

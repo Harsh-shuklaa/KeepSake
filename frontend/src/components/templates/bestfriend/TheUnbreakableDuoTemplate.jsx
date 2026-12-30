@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Music, Play, Pause, Volume2, VolumeX, Sparkles } from 'lucide-react';
 import { resolveBirthdayPhotos, PhotoLightbox } from '../birthday/birthdayShared';

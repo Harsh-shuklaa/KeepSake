@@ -90,6 +90,8 @@ const CheckoutPublishPage = () => {
   const hydratedRef = useRef(false);
   const inFlightPaymentRef = useRef(false);
 
+  const paramPlan = searchParams.get('plan') || '';
+
   // Load plans (backend-authoritative) + surprise + payment status
   useEffect(() => {
     let active = true;
@@ -148,7 +150,6 @@ const CheckoutPublishPage = () => {
         }
 
         const saved = readSavedState(surpriseId);
-        const paramPlan = searchParams.get('plan');
         const initialPlan = normalizePlanId(
           saved?.selectedPlanId || paramPlan || payRes?.planId || data?.plan_id || 'premium'
         );
@@ -184,7 +185,7 @@ const CheckoutPublishPage = () => {
     return () => {
       active = false;
     };
-  }, [surpriseId, searchParams]);
+  }, [surpriseId, paramPlan]);
 
   // Persist step, plan & coupon across refreshes safely (never stores payment secrets)
   useEffect(() => {

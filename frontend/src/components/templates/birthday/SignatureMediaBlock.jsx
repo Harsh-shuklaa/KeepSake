@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Upload, Loader2, Mic, Video, Play, Pause, Volume2 } from 'lucide-react';
 import { API_BASE, getStoredToken } from '../../../lib/apiClient';
 import { useStudioEdit } from '../../studio/StudioEditContext';

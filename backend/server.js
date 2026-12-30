@@ -109,6 +109,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+
 export { server };
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
@@ -125,6 +128,39 @@ if (isMain) {
     );
     process.exit(1);
   }
+
+  process.on('unhandledRejection', (reason) => {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        ts: new Date().toISOString(),
+        event: 'unhandledRejection',
+        error: reason?.message || String(reason),
+      })
+    );
+  });
+
+  process.on('uncaughtException', (err) => {
+    console.error(
+      JSON.stringify({
+        level: 'fatal',
+        ts: new Date().toISOString(),
+        event: 'uncaughtException',
+        error: err?.message || String(err),
+      })
+    );
+    server.close(() => process.exit(1));
+    setTimeout(() => process.exit(1), 5000).unref();
+  });
+
+  const shutdown = (signal) => {
+    console.log(JSON.stringify({ level: 'info', ts: new Date().toISOString(), event: 'shutdown', signal }));
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 5000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+
   server.listen(env.port, () => {
     console.log(`🚀 Surprise SaaS Backend running on http://localhost:${env.port}`);
   });

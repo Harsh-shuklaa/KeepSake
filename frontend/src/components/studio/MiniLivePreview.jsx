@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Maximize2, Loader2, Eye } from 'lucide-react';
 import SurpriseRenderer from '../SurpriseRenderer';
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Heart, Gift, Sparkles, PlayCircle, Link2 } from 'lucide-react';
 

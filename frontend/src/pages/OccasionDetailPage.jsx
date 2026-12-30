@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Sparkles, ChevronDown, Check, Clock } from 'lucide-react';
 import Navbar from '../components/Navbar';

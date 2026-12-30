@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 export function GoldenParticlesCanvas({ color = '#F2CA50', accent = '#F9B4BF' }) {
   const canvasRef = useRef(null);

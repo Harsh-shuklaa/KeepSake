@@ -62,21 +62,30 @@ const ExploreTemplates = () => {
     setTierFilter(tierParam && tierParam !== 'all' ? normalizePlanId(tierParam) : 'all');
   }, [searchParams]);
 
+  const userId = user?.id || null;
+
   useEffect(() => {
+    let active = true;
     document.title = 'Template Marketplace — Keepsake';
     setLoading(true);
     Promise.all([
       apiRequest('/api/occasions').catch(() => ({ occasions: [] })),
       apiRequest('/api/templates').catch(() => ({ templates: [] })),
-      user ? apiRequest('/api/wishlists', { auth: true }).catch(() => ({ wishlists: [] })) : Promise.resolve({ wishlists: [] }),
+      userId ? apiRequest('/api/wishlists', { auth: true }).catch(() => ({ wishlists: [] })) : Promise.resolve({ wishlists: [] }),
     ])
       .then(([occRes, tplRes, wishRes]) => {
+        if (!active) return;
         setDbOccasions(occRes.occasions || []);
         setDbTemplates(tplRes.templates || []);
         setWishlists(wishRes.wishlists || []);
       })
-      .finally(() => setLoading(false));
-  }, [user]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   const handleOccasionChange = (slug) => {
     setOccasionFilter(slug);
@@ -228,6 +237,8 @@ const ExploreTemplates = () => {
           <div className="relative">
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mutedInk" />
             <input
+              id="template-search"
+              name="template-search"
               type="text"
               aria-label="Search templates"
               value={search}
@@ -238,6 +249,8 @@ const ExploreTemplates = () => {
           </div>
 
           <select
+            id="template-tier-filter"
+            name="template-tier-filter"
             aria-label="Filter by plan"
             value={tierFilter}
             onChange={(e) => {
@@ -256,6 +269,8 @@ const ExploreTemplates = () => {
           </select>
 
           <select
+            id="template-sort"
+            name="template-sort"
             aria-label="Sort templates"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}

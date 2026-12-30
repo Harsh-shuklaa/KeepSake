@@ -1,4 +1,3 @@
-import React from 'react';
 import BirthdayMoodboardTemplate from './BirthdayMoodboardTemplate';
 import MemoryScrapbookTemplate from './MemoryScrapbookTemplate';
 import SurpriseBoxTemplate from './SurpriseBoxTemplate';

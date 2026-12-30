@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { Feather } from 'lucide-react';
 import CroppedPhoto from '../../studio/CroppedPhoto';

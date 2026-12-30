@@ -1,4 +1,3 @@
-import React from 'react';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import {
   CONGRATS_COLORS,

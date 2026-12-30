@@ -31,6 +31,23 @@ export const setStoredRefreshToken = (token) => {
 
 let refreshPromise = null;
 
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+  }, timeoutMs);
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: options.signal || controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function refreshAccessToken() {
   if (refreshPromise) return refreshPromise;
   const refreshToken = getStoredRefreshToken();
@@ -38,14 +55,21 @@ async function refreshAccessToken() {
 
   refreshPromise = (async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
-      });
-      if (!res.ok) {
+      const res = await fetchWithTimeout(
+        `${API_BASE}/api/auth/refresh`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken }),
+        },
+        10_000
+      );
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
         setStoredToken(null);
         setStoredRefreshToken(null);
+        return null;
+      }
+      if (!res.ok) {
         return null;
       }
       const data = await res.json().catch(() => null);
@@ -72,7 +96,18 @@ const isAuthRefreshExcludedPath = (path) =>
   path.startsWith('/api/auth/otp/') ||
   path.startsWith('/api/public/');
 
-export async function apiRequest(path, { method = 'GET', body = null, auth = false, headers: extraHeaders = {}, _retried = false } = {}) {
+export async function apiRequest(
+  path,
+  {
+    method = 'GET',
+    body = null,
+    auth = false,
+    headers: extraHeaders = {},
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    _retried = false,
+    _transientRetried = false,
+  } = {}
+) {
   const headers = { ...extraHeaders };
   if (body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const token = getStoredToken();
@@ -106,16 +141,76 @@ export async function apiRequest(path, { method = 'GET', body = null, auth = fal
     headers['X-Guest-Session'] = guestSessionId;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const isIdempotentGet = method.toUpperCase() === 'GET' && !body;
+  let res;
+  try {
+    res = await fetchWithTimeout(
+      `${API_BASE}${path}`,
+      {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      },
+      timeoutMs
+    );
+  } catch (networkErr) {
+    if (isIdempotentGet && !_transientRetried) {
+      await new Promise((r) => setTimeout(r, 350));
+      return apiRequest(path, {
+        method,
+        body,
+        auth,
+        headers: extraHeaders,
+        timeoutMs,
+        _retried,
+        _transientRetried: true,
+      });
+    }
+    const isTimeout = networkErr?.name === 'AbortError' || networkErr?.name === 'TimeoutError';
+    const err = new Error(
+      isTimeout
+        ? 'The server took too long to respond. Please try again.'
+        : 'Unable to reach the server. Please check your connection and try again.'
+    );
+    err.status = isTimeout ? 408 : 0;
+    err.code = isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR';
+    throw err;
+  }
 
-  if (res.status === 401 && !_retried && !isAuthRefreshExcludedPath(path) && getStoredRefreshToken()) {
+  if (
+    isIdempotentGet &&
+    !_transientRetried &&
+    (res.status === 502 || res.status === 503 || res.status === 504)
+  ) {
+    await new Promise((r) => setTimeout(r, 400));
+    return apiRequest(path, {
+      method,
+      body,
+      auth,
+      headers: extraHeaders,
+      timeoutMs,
+      _retried,
+      _transientRetried: true,
+    });
+  }
+
+  const shouldAttemptRefresh =
+    (res.status === 401 || (res.status === 403 && path === '/api/auth/me')) &&
+    !_retried &&
+    !isAuthRefreshExcludedPath(path) &&
+    getStoredRefreshToken();
+  if (shouldAttemptRefresh) {
     const newToken = await refreshAccessToken();
     if (newToken) {
-      return apiRequest(path, { method, body, auth, headers: extraHeaders, _retried: true });
+      return apiRequest(path, {
+        method,
+        body,
+        auth,
+        headers: extraHeaders,
+        timeoutMs,
+        _retried: true,
+        _transientRetried,
+      });
     }
   }
 

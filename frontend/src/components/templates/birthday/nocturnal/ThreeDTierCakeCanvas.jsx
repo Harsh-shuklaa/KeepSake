@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 const drawEllipse = (ctx, cx, cy, rx, ry, fill, stroke = null, lineWidth = 1) => {
   ctx.beginPath();

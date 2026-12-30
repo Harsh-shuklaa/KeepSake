@@ -1,4 +1,3 @@
-import React from 'react';
 import { normalizeCropData, getPhotoShapeStyle } from '../../lib/templatePhotoSlots';
 
 export function getCroppedImageStyle(crop, extraStyle = {}) {

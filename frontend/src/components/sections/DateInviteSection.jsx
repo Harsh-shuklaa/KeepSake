@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Coffee, Film, Car, MapPin, IceCream, Star, Calendar, Download } from 'lucide-react';
 import confetti from 'canvas-confetti';

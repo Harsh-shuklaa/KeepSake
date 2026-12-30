@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { Camera, Plus, Image as ImageIcon } from 'lucide-react';
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import TheQuestionNoteTemplate from './TheQuestionNoteTemplate';
 import OurStoryToForeverTemplate from './OurStoryToForeverTemplate';
 import TheBigQuestionTemplate from './TheBigQuestionTemplate';
